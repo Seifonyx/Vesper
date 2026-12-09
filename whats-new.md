@@ -6,6 +6,10 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.3
+### New
+- Vesper's playing sign: beside the song that's playing, in playlists, albums and Home's shortcuts, Vesper's mark replaces Spotify's moving bars. Its wave moves while the song plays and stands still when it's paused. Turn it off under Appearance > Vesper's playing sign.
+
 ## 0.62.0.2
 ### New
 - Vesper's mark draws itself wherever Vesper is waiting, in place of the spinning wheel: the player's menu, headphone presets, font downloads, Listen and finding a local file's details.

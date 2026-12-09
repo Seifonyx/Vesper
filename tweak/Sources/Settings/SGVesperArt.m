@@ -73,6 +73,7 @@ static const CFTimeInterval kDrawFor = 1.1, kHoldFor = 0.35, kBeat = 0.9;
     CADisplayLink *_link;
     CFTimeInterval _began;
     BOOL _once;
+    CGSize _beatSize;
 }
 
 + (Class)layerClass {
@@ -120,6 +121,7 @@ static const CFTimeInterval kDrawFor = 1.1, kHoldFor = 0.35, kBeat = 0.9;
 - (void)layoutSubviews {
     [super layoutSubviews];
     [self redraw];
+    [self updateBeat];
 }
 
 - (void)redraw {
@@ -141,13 +143,41 @@ static const CFTimeInterval kDrawFor = 1.1, kHoldFor = 0.35, kBeat = 0.9;
     [self updateLink];
     if (!drawing) self.progress = 1;
     if (_hidesWhenStopped) self.hidden = !drawing;
+    [self updateBeat];
 }
 
 - (void)setBeating:(BOOL)beating {
     if (_beating == beating) return;
     _beating = beating;
-    [self updateLink];
-    if (!beating) [self redraw];
+    [self updateBeat];
+}
+
+// The beat runs in Core Animation, not on the main thread: the shape's path moves through the beat's shapes (each the
+// same stamps, so it blends between them) and starts over. Nothing is drawn per frame here, so a list of playing
+// signs costs nothing while it plays.
+static NSString *const kBeatKey = @"vesper.beat";
+static const int kBeatShapes = 12;
+
+- (void)updateBeat {
+    BOOL want = _beating && !_drawing && self.window && !CGRectIsEmpty(self.bounds);
+    CAAnimation *running = [self.shape animationForKey:kBeatKey];
+    if (!want) {
+        if (running) [self.shape removeAnimationForKey:kBeatKey];
+        return;
+    }
+    if (running && CGSizeEqualToSize(_beatSize, self.bounds.size)) return;
+    _beatSize = self.bounds.size;
+    NSMutableArray *shapes = [NSMutableArray arrayWithCapacity:kBeatShapes + 1];
+    for (int i = 0; i <= kBeatShapes; i++) {
+        CGPathRef path = SGVesperMarkCreateBeatPath(self.bounds, (double)i / kBeatShapes);
+        [shapes addObject:(__bridge_transfer id)path];
+    }
+    CAKeyframeAnimation *beat = [CAKeyframeAnimation animationWithKeyPath:@"path"];
+    beat.values = shapes;
+    beat.duration = kBeat;
+    beat.repeatCount = HUGE_VALF;
+    beat.removedOnCompletion = NO;
+    [self.shape addAnimation:beat forKey:kBeatKey];
 }
 
 - (void)drawOnce {
@@ -172,12 +202,13 @@ static const CFTimeInterval kDrawFor = 1.1, kHoldFor = 0.35, kBeat = 0.9;
 - (void)didMoveToWindow {
     [super didMoveToWindow];
     [self updateLink];
+    [self updateBeat];
 }
 
-// Runs only while drawing or beating and on screen. No frame rate is asked for: a capped link would hold the
+// Runs only while drawing and on screen. No frame rate is asked for: a capped link would hold the
 // screen's refresh down with it.
 - (void)updateLink {
-    BOOL want = (_drawing || _beating) && self.window;
+    BOOL want = _drawing && self.window;
     if (want && !_link) {
         _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick:)];
         [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
@@ -196,13 +227,12 @@ static const CFTimeInterval kDrawFor = 1.1, kHoldFor = 0.35, kBeat = 0.9;
             _once = NO;
             [self updateLink];
             self.progress = 1;
+            [self updateBeat];
             return;
         }
         double t = MIN(fmod(since, kDrawFor + kHoldFor) / kDrawFor, 1);
         self.progress = 1 - pow(1 - t, 2.2);   // quick at first, slowing into the end, as a hand would
-        return;
     }
-    [self showPath:SGVesperMarkCreateBeatPath(self.bounds, fmod(since, kBeat) / kBeat)];
 }
 
 - (void)removeFromSuperview {

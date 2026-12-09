@@ -24,5 +24,6 @@ NSArray<SGModRow *> *SGNativeAppearanceRows(void) {
     return @[
         SGWithSymbol(SGOptionRow(@"AMOLED background", nil, SGKeyAmoled), @"moon"),
         SGWithSymbol(SGStatActionRow(@"Accent colour", nil, ^NSString *{ return SGAccentLabel(); }, ^{ chooseAccent(); }), @"paintpalette"),
+        SGSwitchRow(@"Vesper's playing sign", @"Vesper's mark, its wave moving, beside what's playing", @"spotifyglass.playingsign"),
     ];
 }

@@ -266,12 +266,15 @@ static Bitmap markBitmap(CGSize size, double progress) {
     NSMutableSet<NSString *> *shapes = [NSMutableSet set];
     for (int i = 1; i <= 5; i++) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 0.13 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            CGPathRef path = ((CAShapeLayer *)playing.layer).path;
+            // The beat runs in Core Animation: what is on screen is the presentation layer's path.
+            CAShapeLayer *shown = (CAShapeLayer *)playing.layer.presentationLayer ?: (CAShapeLayer *)playing.layer;
+            CGPathRef path = shown.path;
             [shapes addObject:NSStringFromCGRect(CGPathGetPathBoundingBox(path))];
             if (i < 5) return;
             playing.beating = NO;
             CGPathRef still = SGVesperMarkCreatePath(playing.bounds, 1);
-            BOOL whole = CGRectEqualToRect(CGPathGetPathBoundingBox(((CAShapeLayer *)playing.layer).path), CGPathGetPathBoundingBox(still));
+            BOOL whole = [playing.layer animationKeys].count == 0 &&
+                         CGRectEqualToRect(CGPathGetPathBoundingBox(((CAShapeLayer *)playing.layer).path), CGPathGetPathBoundingBox(still));
             CGPathRelease(still);
             check(shapes.count >= 3 && whole,
                   [NSString stringWithFormat:@"playing view: %lu different shapes in 5 looks over 0.65 s, whole when stopped: %@",

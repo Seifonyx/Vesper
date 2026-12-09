@@ -47,6 +47,8 @@ NSArray<SGModRow *> *SGRAppearanceRows(void) {
     gradient.changed = ^(BOOL on) { SGRSetTabBarGradientVisible(on); };
     SGModRow *autoAccent = SGOptionRow(@"Automatic accent colour", @"Follows the page or song cover", SGRKeyAccentAuto);
     SGModRow *plainCheck = SGOptionRow(@"Plain checkmark", @"Without the circle on saved songs", @"spotifyglass.redesign.plaincheck");
+    SGModRow *playingSign = SGSwitchRow(@"Vesper's playing sign", @"Vesper's mark, its wave moving, beside what's playing",
+                                        @"spotifyglass.redesign.playingsign");
     SGModRow *prettier = SGSwitchRow(@"Prettier icons", @"Apple Music style explicit badge", SGRKeyPrettierIcons);
     SGModRow *explicitMark = SGHideRow(@"Explicit mark", @"The E badge next to explicit tracks", SGKeyHideExplicit);
     return @[
@@ -55,6 +57,7 @@ NSArray<SGModRow *> *SGRAppearanceRows(void) {
         SGWithSymbol(SGStatActionRow(@"Accent colour", nil, ^NSString *{ return SGRAccentLabel(); }, ^{ chooseAccent(); }), @"paintpalette"),
         autoAccent,
         plainCheck,
+        playingSign,
         prettier,
         explicitMark,
     ];

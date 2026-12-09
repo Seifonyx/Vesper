@@ -370,6 +370,14 @@ drawing; never edit the data by hand):
   The update sheet shows the one with the mark on its screen. About shows the listening one over its rows (`SGModPage.headerView`), and the
   notice after an unexpected close (`App/About/CloseNotice.m`) the unplugged one.
 
+**The playing sign** (Appearance > Vesper's playing sign, on by default; each look its own copy,
+`Native/Appearance/PlayingSign.x` and `Redesigned/Kit/SGRPlayingSign.x`): Spotify marks what is playing with a
+`Lottie.LottieAnimationView` in a `StatefulAnimationView<PlayIndicator.State>` under a view identified
+`Components.UI.PlayIndicator` (rows, Home shortcuts, the playing bar's Jam badge alike). The hooks on Lottie's view
+take its alpha to 0 (keeping the alpha Spotify asked for) and put a beating `SGVesperMarkView` over it in the look's
+accent, still while paused. The beat is a Core Animation path animation, so nothing is drawn per frame.
+`harness/playingsign` checks both looks.
+
 Neither copies another app's logo or art. `harness/vesperart` checks them as drawn.
 
 ## Mod Settings
