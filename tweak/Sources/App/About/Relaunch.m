@@ -14,6 +14,7 @@
 #import <stdio.h>
 #import <mach-o/dyld.h>
 #import "Relaunch.h"
+#import "Diagnostics/SGBlackBox.h"
 
 static Class sharedUtils(void) {
     Class utils = NSClassFromString(@"LCSharedUtils");
@@ -36,11 +37,16 @@ BOOL SGCanRelaunch(void) {
     return sharedUtils() != nil && SGRelaunchURL() != nil;
 }
 
+// LiveContainer ends this process on the way: the session is marked as left on purpose first, so the next launch does
+// not offer it as a crash, and taken back when the hand-over did not happen.
 static BOOL handOver(NSURL *url) {
     Class utils = sharedUtils();
     if (!utils || !url) return NO;
     BOOL (*launch)(id, SEL, NSURL *) = (BOOL (*)(id, SEL, NSURL *))[utils methodForSelector:@selector(launchToGuestAppWithURL:)];
-    return launch(utils, @selector(launchToGuestAppWithURL:), url);
+    SGBlackBoxLeaving(@"handed to LiveContainer to open again");
+    BOOL handed = launch(utils, @selector(launchToGuestAppWithURL:), url);
+    if (!handed) SGBlackBoxLeaving(nil);
+    return handed;
 }
 
 BOOL SGRelaunch(void) {

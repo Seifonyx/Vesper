@@ -8,6 +8,7 @@
 #import "Settings/SGPageStyle.h"
 #import "About.h"
 #import "Relaunch.h"
+#import "Diagnostics/SGBlackBox.h"
 
 static NSString *const kGitHubURL = @"https://api.github.com/repos/Seifonyx/Vesper/releases?per_page=20";
 NSString *const SGUpdateCheckedNotification = @"spotifyglass.update.checked.notification";
@@ -531,6 +532,7 @@ static UILabel *sheetLabel(UIFont *font, UIColor *color) {
 
 - (void)installTapped {
     if (_installed) {
+        SGBlackBoxLeaving(@"restarting after an update");
         if (_toList && SGRelaunchToList()) return;
         exit(0);
     }
@@ -678,6 +680,7 @@ void SGSignTweaksAndRestart(NSArray<NSString *> *paths) {
                          ok ? @"LiveContainer did not restart Spotify" : why]
                 preferredStyle:UIAlertControllerStyleAlert];
             [failed addAction:[UIAlertAction actionWithTitle:@"Open LiveContainer" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+                SGBlackBoxLeaving(@"opening LiveContainer's list to sign the update");
                 if (!SGRelaunchToList()) exit(0);
             }]];
             [failed addAction:[UIAlertAction actionWithTitle:@"Not now" style:UIAlertActionStyleCancel handler:nil]];

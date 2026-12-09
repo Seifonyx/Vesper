@@ -28,3 +28,11 @@ NSDate *SGBlackBoxLastDate(void);
 BOOL SGBlackBoxShouldOffer(void);
 void SGBlackBoxMarkOffered(void);
 void SGBlackBoxForget(void);
+// Leaving on purpose (the updater restarting Spotify, a switch that needs a restart): the session is marked ended at
+// once, on the calling thread, so the next launch does not take it for a crash. On 9 December the close notice came up
+// after both updates of the day: the restart ended the app while on screen. nil takes it back (the restart did not
+// happen). An exit() that nothing marked (Core/SGPrefs.m's restart, LiveContainer's) is marked as it happens.
+void SGBlackBoxLeaving(NSString *why);
+// The running session's marker as last written: state (launching, front, back, ended), started, version, left (why it
+// was left on purpose).
+NSDictionary *SGBlackBoxMarker(void);

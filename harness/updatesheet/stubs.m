@@ -2,6 +2,7 @@
 #import <UIKit/UIKit.h>
 
 void SGLogMessage(NSString *message) { NSLog(@"[harness] tweak: %@", message); }
+void SGBlackBoxLeaving(NSString *why) {}
 UIColor *SGGrey(void) { return [UIColor colorWithWhite:0.7 alpha:1]; }
 UIColor *SGGreen(void) { return [UIColor colorWithRed:0.12 green:0.84 blue:0.38 alpha:1]; }
 UIColor *SGOnAccent(void) { return UIColor.blackColor; }

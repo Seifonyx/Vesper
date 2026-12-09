@@ -6,6 +6,11 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.5
+### Fixed
+- After an update, Vesper no longer says it closed unexpectedly: restarting to finish the update is no longer taken for a crash.
+- Test builds: a test's photos show the screen again, instead of black behind the test's banner.
+
 ## 0.62.0.4
 ### Improved
 - Test builds: a test sent for a newer build waits until your phone has that build, instead of running on the one you have.

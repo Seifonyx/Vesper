@@ -4,7 +4,9 @@
 //   2 with it on, the run is taken (the file goes) and its tap reaches the button by its title, as a finger's
 //   3 the results file has each step, the tap, a recorded frame log in which the bar's change shows, and "== done"
 //   4 a step it does not know ends the run with "== failed at step n"
-//   5 a shot step saves a JPEG picture of the screen beside the results
+//   5 a shot step saves a JPEG picture of the screen beside the results, showing the app's window even though that
+//     window drawn from the screen comes out black (as Spotify's did on 9 December: three black pictures but for the
+//     test's banner), and the results say how each window was drawn
 //   6 an ask step says on the banner what to do, and the run goes on once that is on the screen; asked for something
 //     never done, the run stops saying so
 //   7 on video (allowed here; refused, as when the owner says no, for 1-6): each step says where in the video it began,
@@ -24,6 +26,17 @@ extern BOOL HarnessVideoAllowed;
 extern NSMutableArray<NSString *> *HarnessLongLogs;
 extern double SGTestRunnerSlept;
 
+// The app's window, drawn from the screen as last shown, comes out black (the system says it drew it).
+@interface DarkSnapshotWindow : UIWindow
+@end
+
+@implementation DarkSnapshotWindow
+- (BOOL)drawViewHierarchyInRect:(CGRect)rect afterScreenUpdates:(BOOL)afterUpdates {
+    if (!afterUpdates) return YES;
+    return [super drawViewHierarchyInRect:rect afterScreenUpdates:afterUpdates];
+}
+@end
+
 @interface HarnessDelegate : UIResponder <UIApplicationDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @property (nonatomic) NSUInteger taps;
@@ -42,8 +55,10 @@ static void check(BOOL right, NSString *what) {
 
 @implementation HarnessDelegate
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
-    self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    self.window = [[DarkSnapshotWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.window.rootViewController = [UIViewController new];
+    // Navy, so a picture showing the window is told from a black one.
+    self.window.rootViewController.view.backgroundColor = [UIColor colorWithRed:0.12 green:0.22 blue:0.45 alpha:1];
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     [button setTitle:@"Death Metal" forState:UIControlStateNormal];
     button.frame = CGRectMake(95, 300, 200, 60);
@@ -123,10 +138,26 @@ static void check(BOOL right, NSString *what) {
     UIImage *picture = jpeg ? [UIImage imageWithData:jpeg] : nil;
     const unsigned char *bytes = jpeg.bytes;
     BOOL isJPEG = jpeg.length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8;
+    // The picture's colour two thirds down the middle, below the button: the window's navy, not black.
+    uint8_t pixel[4] = {0};
+    if (picture.CGImage) {
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGContextRef one = CGBitmapContextCreate(pixel, 1, 1, 8, 4, space, kCGImageAlphaPremultipliedLast);
+        CGColorSpaceRelease(space);
+        size_t w = CGImageGetWidth(picture.CGImage), h = CGImageGetHeight(picture.CGImage);
+        CGContextDrawImage(one, CGRectMake(-(CGFloat)(w / 2), -(CGFloat)(h / 3), w, h), picture.CGImage);
+        CGContextRelease(one);
+    }
+    BOOL navy = pixel[2] > 80 && pixel[2] > pixel[0] + 40;
+    NSRange said = [out rangeOfString:@"shot 1 windows: "];
+    NSString *windows = said.location == NSNotFound ? @"" : [[out substringFromIndex:NSMaxRange(said)] componentsSeparatedByString:@"\n"].firstObject;
+    BOOL redrawn = [windows containsString:@"DarkSnapshotWindow drawn after a screen update"] ||
+                   [windows containsString:@"DarkSnapshotWindow drawn from its layers"];
     check([out containsString:@"shot 1: shot-1-shot-1.jpg"] && [out containsString:@"== done"] && isJPEG &&
-          picture.size.width * picture.scale >= self.window.bounds.size.width,
-          [NSString stringWithFormat:@"a shot step saves a picture of the screen beside the results: %@ %lu bytes, %.0fx%.0f px", isJPEG ? @"JPEG" : @"no JPEG",
-           (unsigned long)jpeg.length, picture.size.width * picture.scale, picture.size.height * picture.scale]);
+          picture.size.width * picture.scale >= self.window.bounds.size.width && navy && redrawn,
+          [NSString stringWithFormat:@"a shot step saves a picture of the screen beside the results: %@ %lu bytes, %.0fx%.0f px, the window "
+           @"black from the screen shows (rgb %d %d %d), windows: %@", isJPEG ? @"JPEG" : @"no JPEG",
+           (unsigned long)jpeg.length, picture.size.width * picture.scale, picture.size.height * picture.scale, pixel[0], pixel[1], pixel[2], windows]);
     // An ask: when the banner says it, the box is opened (shown) a little later, as a person would.
     [self put:@{@"id": @"ask-1", @"steps": @[@{@"do": @"ask", @"text": @"Open the box", @"until": @{@"id": @"harness.box"}, @"s": @20},
                                              @{@"do": @"wait", @"s": @0.1}]}];

@@ -84,6 +84,36 @@ static void save(void) {
     });
 }
 
+void SGBlackBoxLeaving(NSString *why) {
+    if (!sg_marker) return;
+    if (!why) {
+        [sg_marker removeObjectForKey:@"left"];
+        sg_marker[@"state"] = UIApplication.sharedApplication.applicationState == UIApplicationStateBackground ? kStateBack : kStateFront;
+        save();
+        SGLog(@"blackbox: not leaving after all");
+        return;
+    }
+    if ([sg_marker[@"state"] isEqualToString:kStateEnded]) return;
+    sg_marker[@"state"] = kStateEnded;
+    sg_marker[@"left"] = why;
+    // Written here and now (the process may end before the queue runs), then once more on the queue after any older
+    // write still waiting there.
+    NSDictionary *copy = [sg_marker copy];
+    [NSFileManager.defaultManager createDirectoryAtURL:folder() withIntermediateDirectories:YES attributes:nil error:nil];
+    [copy writeToURL:markerFile() error:nil];
+    if (sg_queue) dispatch_async(sg_queue, ^{ [copy writeToURL:markerFile() error:nil]; });
+    SGLog(@"blackbox: leaving on purpose (%@), not a crash", why);
+}
+
+NSDictionary *SGBlackBoxMarker(void) {
+    return [NSDictionary dictionaryWithContentsOfURL:markerFile()];
+}
+
+// exit() runs this; a crash (a signal, abort, a Swift trap) does not.
+static void leftByExit(void) {
+    if (sg_marker && !sg_marker[@"exception"]) SGBlackBoxLeaving(@"the app ended itself");
+}
+
 static void setState(NSString *state) {
     if ([sg_marker[@"state"] isEqualToString:state]) return;
     sg_marker[@"state"] = state;
@@ -142,6 +172,7 @@ void SGBlackBoxStart(void) {
                        @"memoryWarnings": @0} mutableCopy];
         save();
         installExceptionHandler();
+        atexit(leftByExit);
 
         NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
         [center addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue

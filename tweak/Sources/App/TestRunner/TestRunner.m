@@ -413,7 +413,44 @@ static NSArray<NSString *> *logLines(NSString *filter, NSUInteger n) {
 static NSString *sg_resultPath;
 static NSUInteger sg_shots;
 
-// The app's windows as the screen shows them, bottom to top, at the screen's scale (at most 2x), as a JPEG.
+// The share of a picture that is not near black, from a small copy of it (24 x 48).
+static double litShare(UIImage *image) {
+    CGImageRef picture = image.CGImage;
+    if (!picture) return 0;
+    enum { kWide = 24, kHigh = 48 };
+    uint8_t pixels[kWide * kHigh * 4] = {0};
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGContextRef small = CGBitmapContextCreate(pixels, kWide, kHigh, 8, kWide * 4, space, kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(space);
+    if (!small) return 0;
+    CGContextDrawImage(small, CGRectMake(0, 0, kWide, kHigh), picture);
+    CGContextRelease(small);
+    NSUInteger lit = 0;
+    for (NSUInteger i = 0; i < kWide * kHigh; i++) {
+        const uint8_t *p = pixels + i * 4;
+        if (p[0] > 40 || p[1] > 40 || p[2] > 40) lit++;
+    }
+    return (double)lit / (kWide * kHigh);
+}
+
+// One window drawn on its own: from the screen as last shown (0), after a screen update (1), or from its layers (2).
+// nil when the system says it could not.
+static UIImage *windowPicture(UIWindow *window, CGFloat scale, int way) {
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = scale;
+    format.opaque = NO;
+    __block BOOL drawn = YES;
+    UIImage *image = [[[UIGraphicsImageRenderer alloc] initWithSize:window.bounds.size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        if (way == 2) [window.layer renderInContext:context.CGContext];
+        else drawn = [window drawViewHierarchyInRect:window.bounds afterScreenUpdates:way == 1];
+    }];
+    return drawn ? image : nil;
+}
+
+// The app's windows as the screen shows them, bottom to top, at the screen's scale (at most 2x), as a JPEG. The app's
+// own (normal level) window drawn from the screen as last shown can come out black: on 9 December all three pictures of
+// a run on 0.62.0.4 were black but for the test's banner, Spotify's page plainly behind it (0.62.0.2's were right).
+// Such a window is drawn again after a screen update, then from its layers, and the results say which way it took.
 static NSArray<NSString *> *shot(void) {
     // On video, a shot is the moment in it: the video shows that and what came before and after.
     double inVideo = SGTestVideoNow();
@@ -421,6 +458,7 @@ static NSArray<NSString *> *shot(void) {
         sg_shots++;
         return @[[NSString stringWithFormat:@"  shot %lu: at %.2f s of the video", (unsigned long)sg_shots, inVideo]];
     }
+    __block NSString *windowsSaid = nil;
     NSData *jpeg = onMain(^id {
         UIWindowScene *scene = nil;
         for (UIScene *candidate in UIApplication.sharedApplication.connectedScenes)
@@ -430,16 +468,37 @@ static NSArray<NSString *> *shot(void) {
         }];
         CGRect screen = scene.screen.bounds;
         if (CGRectIsEmpty(screen)) return nil;
+        CGFloat scale = MIN(scene.screen.scale, 2);
+        static NSString *const kWays[] = {@"drawn", @"drawn after a screen update (dark from the screen)",
+                                          @"drawn from its layers (dark from the screen and after an update)"};
+        NSMutableArray<UIImage *> *pictures = [NSMutableArray array];
+        NSMutableArray<UIWindow *> *drawnWindows = [NSMutableArray array];
+        NSMutableArray<NSString *> *said = [NSMutableArray array];
+        for (UIWindow *window in windows) {
+            if (window.hidden || window.alpha < 0.01) continue;
+            BOOL apps = window.windowLevel == UIWindowLevelNormal;
+            UIImage *best = nil;
+            double bestLit = -1;
+            int way = 0, took = 0;
+            for (; way < (apps ? 3 : 1); way++) {
+                UIImage *picture = windowPicture(window, scale, way);
+                double lit = picture && apps ? litShare(picture) : 1;
+                if (picture && lit > bestLit) { best = picture; bestLit = lit; took = way; }
+                if (picture && lit >= 0.01) break;
+            }
+            NSString *how = !best ? @"not drawn" : bestLit < 0.01 ? @"dark every way" : kWays[took];
+            [said addObject:[NSString stringWithFormat:@"%@ %@", NSStringFromClass(window.class), how]];
+            if (took > 0 || bestLit < 0.01) SGLog(@"test runner: shot %lu, %@ %@", (unsigned long)sg_shots + 1, NSStringFromClass(window.class), how);
+            if (best) { [pictures addObject:best]; [drawnWindows addObject:window]; }
+        }
+        windowsSaid = [said componentsJoinedByString:@"; "];
         UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
-        format.scale = MIN(scene.screen.scale, 2);
+        format.scale = scale;
         format.opaque = YES;
         UIImage *image = [[[UIGraphicsImageRenderer alloc] initWithSize:screen.size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
             [UIColor.blackColor setFill];
             UIRectFill(screen);
-            for (UIWindow *window in windows) {
-                if (window.hidden || window.alpha < 0.01) continue;
-                [window drawViewHierarchyInRect:window.frame afterScreenUpdates:NO];
-            }
+            for (NSUInteger i = 0; i < pictures.count; i++) [pictures[i] drawInRect:drawnWindows[i].frame];
         }];
         return UIImageJPEGRepresentation(image, 0.72);
     });
@@ -449,7 +508,8 @@ static NSArray<NSString *> *shot(void) {
     NSString *file = [NSString stringWithFormat:@"%@-shot-%lu.jpg", sg_resultPath.lastPathComponent.stringByDeletingPathExtension, (unsigned long)sg_shots];
     NSString *path = [sg_resultPath.stringByDeletingLastPathComponent stringByAppendingPathComponent:file];
     if (![jpeg writeToFile:path atomically:YES]) fail(@"the picture could not be saved");
-    return @[[NSString stringWithFormat:@"  shot %lu: %@ (%lu KB)", (unsigned long)sg_shots, file, (unsigned long)(jpeg.length / 1024)]];
+    return @[[NSString stringWithFormat:@"  shot %lu: %@ (%lu KB)", (unsigned long)sg_shots, file, (unsigned long)(jpeg.length / 1024)],
+             [NSString stringWithFormat:@"  shot %lu windows: %@", (unsigned long)sg_shots, windowsSaid ?: @"none"]];
 }
 
 static void askBanner(NSString *text, NSTimeInterval limit);

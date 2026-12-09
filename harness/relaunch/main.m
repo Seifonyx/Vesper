@@ -5,16 +5,26 @@
 // container-folder-name this app's data folder. That start skips the signing LiveContainer's list does, so the new
 // libraries are signed first with its signer (a stand-in ZSigner here): 3 copies of the files that exist are signed,
 // with its certificate and password and the host's bundle identifier, and put in place of them, none left over; 4 with no certificate it answers no,
-// and the way back is LiveContainer's list (bundle-name ui). The log ends with "relaunch checks: n of 4 right -- PASS".
+// and the way back is LiveContainer's list (bundle-name ui). With the real black box (Diagnostics/SGBlackBox.m): 5 a
+// restart handed to LiveContainer marks the session as left on purpose, which the next launch judges a normal end (on
+// 9 December the close notice came up after both of the day's updates: the restart had ended the app while on screen);
+// 6 a hand-over LiveContainer refuses takes that back, so a crash after it is still told. The log ends with
+// "relaunch checks: n of 6 right -- PASS".
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 #import "Relaunch.h"
+#import "Diagnostics/SGBlackBox.h"
+
+void SGLogMessage(NSString *message) { NSLog(@"[harness] tweak: %@", message); }
+NSString *SGLogContents(void) { return @""; }
+BOOL SGFlag(NSString *key, BOOL fallback) { return fallback; }
 
 static NSURL *sg_handed;
+static BOOL sg_handOverWorks = YES;
 
 static BOOL standInLaunch(id self, SEL _cmd, NSURL *url) {
     sg_handed = url;
-    return YES;
+    return sg_handOverWorks;
 }
 
 static NSArray *sg_signed;
@@ -48,10 +58,11 @@ static NSString *query(NSURL *url, NSString *name) {
 
 @implementation HarnessDelegate {
     NSUInteger _checks, _failures;
-    BOOL _answered, _signedOK, _signedOnMain;
+    BOOL _answered, _signedOK, _signedOnMain, _refusedHandOver;
     NSString *_signedWhy, *_tweak, *_fixes;
 }
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    SGBlackBoxStart();
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.window.rootViewController = [UIViewController new];
     [self.window makeKeyAndVisible];
@@ -158,7 +169,46 @@ static NSString *query(NSURL *url, NSString *name) {
     if (wrong.count) failures++;
     NSLog(@"[harness] check 4 no certificate: %@, back to %@ -- %@", _signedWhy, sg_handed.absoluteString,
           wrong.count ? [wrong componentsJoinedByString:@"; "] : @"ok");
-    NSLog(@"[harness] relaunch checks: %lu of %lu right -- %@", (unsigned long)(checks - failures), (unsigned long)checks, failures ? @"FAIL" : @"PASS");
+    _checks = checks;
+    _failures = failures;
+
+    // 5: the app on screen (the restarts above taken back), then a restart handed over.
+    SGBlackBoxLeaving(nil);
+    [self performSelector:@selector(restartMarked) withObject:nil afterDelay:0.5];
+}
+
+- (void)restartMarked {
+    NSDictionary *before = SGBlackBoxMarker();
+    NSString *judgedBefore = SGBlackBoxJudge(before);
+    sg_handOverWorks = YES;
+    BOOL did = SGRelaunch();
+    NSDictionary *after = SGBlackBoxMarker();
+    NSString *judged = SGBlackBoxJudge(after);
+    BOOL right = [before[@"state"] isEqualToString:@"front"] && [judgedBefore containsString:@"closed while on screen"] && did &&
+                 [after[@"state"] isEqualToString:@"ended"] && [after[@"left"] isEqualToString:@"handed to LiveContainer to open again"] && !judged;
+    _checks++;
+    if (!right) _failures++;
+    NSLog(@"[harness] check 5 a restart is left on purpose: on screen %@ (judged \"%@\"), handed over %d, then %@ left \"%@\", judged \"%@\" -- %@",
+          before[@"state"], judgedBefore, did, after[@"state"], after[@"left"], judged ?: @"a normal end", right ? @"ok" : @"WRONG");
+
+    // 6: LiveContainer refuses the hand-over: the app goes on, and is on screen again as far as the black box knows.
+    sg_handOverWorks = NO;
+    did = SGRelaunch();
+    _refusedHandOver = did;
+    [self performSelector:@selector(refusedTakenBack) withObject:nil afterDelay:0.5];
+}
+
+- (void)refusedTakenBack {
+    NSDictionary *marker = SGBlackBoxMarker();
+    NSString *judged = SGBlackBoxJudge(marker);
+    BOOL right = !_refusedHandOver && [marker[@"state"] isEqualToString:@"front"] && !marker[@"left"] &&
+                 [judged containsString:@"closed while on screen"];
+    _checks++;
+    if (!right) _failures++;
+    NSLog(@"[harness] check 6 a refused hand-over taken back: relaunched %d, %@ left %@, judged \"%@\" -- %@", _refusedHandOver,
+          marker[@"state"], marker[@"left"] ?: @"no", judged, right ? @"ok" : @"WRONG");
+    NSLog(@"[harness] relaunch checks: %lu of %lu right -- %@", (unsigned long)(_checks - _failures), (unsigned long)_checks,
+          _failures ? @"FAIL" : @"PASS");
 }
 @end
 
