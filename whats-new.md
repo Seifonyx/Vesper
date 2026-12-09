@@ -6,6 +6,15 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.2
+### New
+- Vesper's mark draws itself wherever Vesper is waiting, in place of the spinning wheel: the player's menu, headphone presets, font downloads, Listen and finding a local file's details.
+- The welcome tour opens with Vesper's mark drawing itself, and About shows Vesper's pixel music player.
+- After an unexpected close, Vesper's notice is its own sheet with the pixel player unplugged, instead of a plain alert.
+### Improved
+- Vesper's mark is bolder, as heavy as its name beside it, with the V a little wider.
+- AutoMix has its own symbol, two paths merging, so it no longer looks like Vesper's mark.
+
 ## 0.62.0.1
 ### New
 - Vesper's own mark: a brushed line of sound whose loudest swing is a V, leaning a little. It stands before Vesper's name at the top of its settings, and draws itself while Vesper checks for an update.

@@ -92,11 +92,13 @@ if __name__ == '__main__':
         raster(MARKS['B'], size).save(f'markC_{size}.png')
     print('marks', list(MARKS))
 
-def beat(deg=0.0, cx=50, cy=52, vw=11, ww=6.5, nib_lo=0.5):
-    # Beat drawn on a line tilted by deg (rising to the right), the brush held as for an upright one.
+def beat(deg=0.0, cx=50, cy=52, vw=11, ww=6.5, nib_lo=0.5, spread=0.0):
+    # Beat drawn on a line tilted by deg (rising to the right), the brush held as for an upright one. spread moves
+    # the V's arms and the swings outward, so a heavy brush keeps the V open.
     a = math.radians(-deg); co, si = math.cos(a), math.sin(a)
     t = lambda p: (cx + (p[0] - cx) * co - (p[1] - cy) * si, cy + (p[0] - cx) * si + (p[1] - cy) * co)
-    v = V(t((37, 22)), t((50, 82)), t((63, 22)), vw)
+    left = [(x - spread, y) for x, y in WAVE_L]; right = [(x + spread, y) for x, y in WAVE_R]
+    v = V(t((37 - spread, 22)), t((50, 82)), t((63 + spread, 22)), vw)
     for st in v: st['nib_lo'] = nib_lo
-    return build([dict(pts=[t(p) for p in WAVE_L], width=ww, nib_lo=nib_lo, profile=((0, 0.3), (0.55, 0.6), (1, 0.95)))]
-                 + v + [dict(pts=[t(p) for p in WAVE_R], width=ww, nib_lo=nib_lo, profile=((0, 0.95), (0.45, 0.6), (1, 0.3)))])
+    return build([dict(pts=[t(p) for p in left], width=ww, nib_lo=nib_lo, profile=((0, 0.3), (0.55, 0.6), (1, 0.95)))]
+                 + v + [dict(pts=[t(p) for p in right], width=ww, nib_lo=nib_lo, profile=((0, 0.95), (0.45, 0.6), (1, 0.3)))])

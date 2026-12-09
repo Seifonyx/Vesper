@@ -46,6 +46,9 @@
 // Rows drawn as Spotify's own settings rows (SGSpotifyStyleCell), full width with no cards or lines between them,
 // for a page shown inside Spotify's Settings. Set before the page's view loads.
 @property (nonatomic) BOOL spotifyStyle;
+// A view over the rows in place of the intro, at its own height and the table's width (Vesper's art). Set before the
+// page's view loads.
+@property (nonatomic, strong) UIView *headerView;
 - (instancetype)initWithTitle:(NSString *)title intro:(NSString *)intro sections:(NSArray<SGModSection *> *)sections footer:(NSString *)footer;
 // Re-reads every row's visible block so rows that come and go on their own appear or leave now.
 - (void)refreshVisibility;

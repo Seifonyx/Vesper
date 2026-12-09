@@ -8,6 +8,7 @@
 // Redesigned player's menu adds its own Edit info action under Lyrics Source.
 //
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import "Settings/SGVesperArt.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
@@ -346,11 +347,7 @@ static NSString *trimmed(NSString *text) {
     content.image = [UIImage systemImageNamed:@"magnifyingglass"];
     content.textProperties.color = self.view.tintColor ?: UIColor.systemBlueColor;
     _findCell.contentConfiguration = content;
-    UIActivityIndicatorView *spinner = nil;
-    if (_finding) {
-        spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-        [spinner startAnimating];
-    }
+    SGVesperMarkView *spinner = _finding ? SGVesperSpinner(16, UIColor.secondaryLabelColor) : nil;
     _findCell.accessoryView = spinner;
     _findCell.userInteractionEnabled = !_finding;
     _findCell.accessibilityTraits = UIAccessibilityTraitButton;

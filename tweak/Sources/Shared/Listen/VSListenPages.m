@@ -1,4 +1,5 @@
 #import "VSListenPages.h"
+#import "Settings/SGVesperArt.h"
 #import "VSListen.h"
 #import "VSStreamPlayer.h"
 #import "Core/SGCore.h"
@@ -129,7 +130,7 @@ static NSString *vsClock(NSTimeInterval seconds) {
 @property (nonatomic, strong) UIImageView *cover;
 @property (nonatomic, strong) UILabel *titleLabel, *detailLabel, *timeLabel;
 @property (nonatomic, strong) UIButton *back, *play, *forward, *close;
-@property (nonatomic, strong) UIActivityIndicatorView *spinner;
+@property (nonatomic, strong) SGVesperMarkView *spinner;
 - (void)refresh;
 @end
 
@@ -171,9 +172,9 @@ static NSString *vsClock(NSTimeInterval seconds) {
     _forward = [self button:@"goforward.30" size:18 label:@"Forward 30 seconds" action:@selector(forwardTapped)];
     _close = [self button:@"xmark" size:14 label:@"Stop" action:@selector(closeTapped)];
     _close.tintColor = SGGrey();
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-    _spinner.color = UIColor.whiteColor;
+    _spinner = SGVesperSpinner(18, UIColor.whiteColor);
     _spinner.hidesWhenStopped = YES;
+    [_spinner stopAnimating];
     UIStackView *buttons = [[UIStackView alloc] initWithArrangedSubviews:@[_back, _play, _forward]];
     buttons.spacing = 6;
     UIView *content = self.contentView;

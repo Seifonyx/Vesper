@@ -8,19 +8,47 @@ CGFloat SGVesperMarkAspect(void) {
     return (kSGVesperMarkInk[2] - kSGVesperMarkInk[0]) / (kSGVesperMarkInk[3] - kSGVesperMarkInk[1]);
 }
 
+typedef struct { CGFloat scale, originX, originY; } SGMarkFit;
+// The mark's 100-unit box placed so its ink is fitted in box and centred.
+static SGMarkFit markFit(CGRect box) {
+    CGFloat inkWidth = kSGVesperMarkInk[2] - kSGVesperMarkInk[0], inkHeight = kSGVesperMarkInk[3] - kSGVesperMarkInk[1];
+    CGFloat scale = MIN(box.size.width / inkWidth, box.size.height / inkHeight);
+    return (SGMarkFit){scale, CGRectGetMidX(box) - (kSGVesperMarkInk[0] + inkWidth / 2) * scale,
+                       CGRectGetMidY(box) - (kSGVesperMarkInk[1] + inkHeight / 2) * scale};
+}
+
+// Every stamp a circle wound the same way: filled, they make one shape.
+static void addStamp(CGMutablePathRef path, SGMarkFit fit, CGFloat x, CGFloat y, CGFloat r) {
+    r *= fit.scale;
+    CGPathAddEllipseInRect(path, NULL, CGRectMake(fit.originX + x * fit.scale - r, fit.originY + y * fit.scale - r, 2 * r, 2 * r));
+}
+
 CGPathRef SGVesperMarkCreatePath(CGRect box, double progress) {
     CGMutablePathRef path = CGPathCreateMutable();
     if (CGRectIsEmpty(box) || progress <= 0) return path;
-    CGFloat inkWidth = kSGVesperMarkInk[2] - kSGVesperMarkInk[0], inkHeight = kSGVesperMarkInk[3] - kSGVesperMarkInk[1];
-    CGFloat scale = MIN(box.size.width / inkWidth, box.size.height / inkHeight);
-    CGFloat originX = CGRectGetMidX(box) - (kSGVesperMarkInk[0] + inkWidth / 2) * scale;
-    CGFloat originY = CGRectGetMidY(box) - (kSGVesperMarkInk[1] + inkHeight / 2) * scale;
+    SGMarkFit fit = markFit(box);
     NSUInteger count = (NSUInteger)llround(MIN(progress, 1) * kStamps);
-    // Every stamp a circle wound the same way: filled, they make one shape.
-    for (NSUInteger i = 0; i < count; i++) {
-        CGFloat r = kSGVesperMarkStamps[i][2] * scale;
-        CGPathAddEllipseInRect(path, NULL, CGRectMake(originX + kSGVesperMarkStamps[i][0] * scale - r,
-                                                      originY + kSGVesperMarkStamps[i][1] * scale - r, 2 * r, 2 * r));
+    for (NSUInteger i = 0; i < count; i++) addStamp(path, fit, kSGVesperMarkStamps[i][0], kSGVesperMarkStamps[i][1], kSGVesperMarkStamps[i][2]);
+    return path;
+}
+
+// How far one point of the wave swings at phase: 1 is as drawn. A ripple runs left to right; the ends dip the most
+// (to 35%), the V in the middle the least (to 75%), so the mark is always readable.
+static CGFloat swingAt(CGFloat x, double phase) {
+    CGFloat fromMiddle = MIN(fabs(x - 50) / 40, 1);
+    CGFloat depth = 0.25 + 0.4 * fromMiddle;
+    CGFloat wave = 0.5 + 0.5 * sin(2 * M_PI * phase - x * 0.11);
+    return 1 - depth * wave;
+}
+
+CGPathRef SGVesperMarkCreateBeatPath(CGRect box, double phase) {
+    CGMutablePathRef path = CGPathCreateMutable();
+    if (CGRectIsEmpty(box)) return path;
+    SGMarkFit fit = markFit(box);
+    for (NSUInteger i = 0; i < kStamps; i++) {
+        CGFloat x = kSGVesperMarkStamps[i][0], y = kSGVesperMarkStamps[i][1];
+        CGFloat line = kSGVesperMarkBaseline[1] + (x - kSGVesperMarkBaseline[0]) * kSGVesperMarkBaseline[2];
+        addStamp(path, fit, x, line + (y - line) * swingAt(x, phase), kSGVesperMarkStamps[i][2]);
     }
     return path;
 }
@@ -39,11 +67,12 @@ UIImage *SGVesperMarkImage(CGFloat height, UIColor *colour) {
 
 #pragma mark - The mark as a view
 
-static const CFTimeInterval kDrawFor = 1.1, kHoldFor = 0.35;
+static const CFTimeInterval kDrawFor = 1.1, kHoldFor = 0.35, kBeat = 0.9;
 
 @implementation SGVesperMarkView {
     CADisplayLink *_link;
     CFTimeInterval _began;
+    BOOL _once;
 }
 
 + (Class)layerClass {
@@ -69,6 +98,20 @@ static const CFTimeInterval kDrawFor = 1.1, kHoldFor = 0.35;
     self.shape.fillColor = self.tintColor.CGColor;
 }
 
+- (CGSize)intrinsicContentSize {
+    if (_naturalHeight <= 0) return CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric);
+    return CGSizeMake(ceil(_naturalHeight * SGVesperMarkAspect()), _naturalHeight);
+}
+
+- (CGSize)sizeThatFits:(CGSize)size {
+    return _naturalHeight > 0 ? self.intrinsicContentSize : [super sizeThatFits:size];
+}
+
+- (void)setNaturalHeight:(CGFloat)naturalHeight {
+    _naturalHeight = naturalHeight;
+    [self invalidateIntrinsicContentSize];
+}
+
 - (void)setProgress:(double)progress {
     _progress = MAX(0, MIN(progress, 1));
     [self redraw];
@@ -80,7 +123,10 @@ static const CFTimeInterval kDrawFor = 1.1, kHoldFor = 0.35;
 }
 
 - (void)redraw {
-    CGPathRef path = SGVesperMarkCreatePath(self.bounds, _progress);
+    [self showPath:SGVesperMarkCreatePath(self.bounds, _progress)];
+}
+
+- (void)showPath:(CGPathRef)path {
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     self.shape.path = path;
@@ -91,19 +137,47 @@ static const CFTimeInterval kDrawFor = 1.1, kHoldFor = 0.35;
 - (void)setDrawing:(BOOL)drawing {
     if (_drawing == drawing) return;
     _drawing = drawing;
+    if (drawing) _once = NO;
     [self updateLink];
     if (!drawing) self.progress = 1;
+    if (_hidesWhenStopped) self.hidden = !drawing;
 }
+
+- (void)setBeating:(BOOL)beating {
+    if (_beating == beating) return;
+    _beating = beating;
+    [self updateLink];
+    if (!beating) [self redraw];
+}
+
+- (void)drawOnce {
+    _drawing = YES;
+    _once = YES;
+    [_link invalidate];
+    _link = nil;
+    _progress = 0;
+    [self redraw];
+    [self updateLink];
+}
+
+- (void)setHidesWhenStopped:(BOOL)hidesWhenStopped {
+    _hidesWhenStopped = hidesWhenStopped;
+    if (hidesWhenStopped) self.hidden = !_drawing;
+}
+
+- (void)startAnimating { self.drawing = YES; }
+- (void)stopAnimating { self.drawing = NO; }
+- (BOOL)isAnimating { return _drawing; }
 
 - (void)didMoveToWindow {
     [super didMoveToWindow];
     [self updateLink];
 }
 
-// Runs only while drawing and on screen. No frame rate is asked for: a capped link would hold the screen's
-// refresh down with it.
+// Runs only while drawing or beating and on screen. No frame rate is asked for: a capped link would hold the
+// screen's refresh down with it.
 - (void)updateLink {
-    BOOL want = _drawing && self.window;
+    BOOL want = (_drawing || _beating) && self.window;
     if (want && !_link) {
         _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick:)];
         [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
@@ -115,9 +189,20 @@ static const CFTimeInterval kDrawFor = 1.1, kHoldFor = 0.35;
 }
 
 - (void)tick:(CADisplayLink *)link {
-    CFTimeInterval at = fmod(CACurrentMediaTime() - _began, kDrawFor + kHoldFor);
-    double t = MIN(at / kDrawFor, 1);
-    self.progress = 1 - pow(1 - t, 2.2);   // quick at first, slowing into the end, as a hand would
+    CFTimeInterval since = CACurrentMediaTime() - _began;
+    if (_drawing) {
+        if (_once && since >= kDrawFor) {
+            _drawing = NO;
+            _once = NO;
+            [self updateLink];
+            self.progress = 1;
+            return;
+        }
+        double t = MIN(fmod(since, kDrawFor + kHoldFor) / kDrawFor, 1);
+        self.progress = 1 - pow(1 - t, 2.2);   // quick at first, slowing into the end, as a hand would
+        return;
+    }
+    [self showPath:SGVesperMarkCreateBeatPath(self.bounds, fmod(since, kBeat) / kBeat)];
 }
 
 - (void)removeFromSuperview {
@@ -127,6 +212,16 @@ static const CFTimeInterval kDrawFor = 1.1, kHoldFor = 0.35;
 }
 
 @end
+
+SGVesperMarkView *SGVesperSpinner(CGFloat height, UIColor *colour) {
+    SGVesperMarkView *mark = [SGVesperMarkView new];
+    mark.naturalHeight = height;
+    mark.frame = (CGRect){CGPointZero, mark.intrinsicContentSize};
+    mark.tintColor = colour;
+    mark.accessibilityLabel = @"Loading";
+    mark.drawing = YES;
+    return mark;
+}
 
 #pragma mark - The pixel world
 

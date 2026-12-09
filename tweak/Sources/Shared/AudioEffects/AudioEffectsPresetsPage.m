@@ -1,6 +1,7 @@
 // The Presets and Headphones pages the Audio effects page's first card opens. Both stay open after a pick,
 // so one preset or one headphone after another can be heard before going back.
 #import "Core/SGCore.h"
+#import "Settings/SGVesperArt.h"
 #import "Settings/SGPage.h"
 #import "Settings/SGPageStyle.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -570,10 +571,8 @@ static NSString *correctionName(NSString *path) {
     SGFillCell(cell, headphone.name, headphone.source, nil, nil);
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     if ([headphone.path isEqualToString:_applying]) {
-        UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-        spinner.color = SGGrey();
+        SGVesperMarkView *spinner = SGVesperSpinner(16, SGGrey());
         spinner.accessibilityLabel = @"Applying";
-        [spinner startAnimating];
         cell.accessoryView = spinner;
         // The cell is what VoiceOver reads, not the spinner in it.
         cell.accessibilityValue = @"Applying";

@@ -3,11 +3,18 @@
 // covers about half its ink, from the left; the view draws itself while waiting and stands whole after; the mark
 // before a title sits on the middle of the title's capitals (found in the drawn title) with a gap before the name;
 // each art pixel is one flat square on screen (no blur); the update art's screen shows lit navy; the empty-page
-// header centres the art. The screen is kept ("keep the screenshot"). Logs "vesperart checks: n of m right -- PASS".
+// header centres the art. Playing: the wave swings (ends most, the V least) inside the mark's own box, and a playing
+// view keeps changing then stands still when stopped. The loading mark stands in for a spinner (size, start, stop,
+// hidden when stopped); the tour's mark draws itself once and stays whole; the close notice shows the unplugged
+// player, its title and two buttons inside its sheet. The screen is kept ("keep the screenshot").
+// Logs "vesperart checks: n of m right -- PASS".
 #import <UIKit/UIKit.h>
+#import <QuartzCore/QuartzCore.h>
 #import "Settings/SGVesperArt.h"
+#import "App/About/CloseNotice.h"
 
 void SGLogMessage(NSString *message) { NSLog(@"[harness] tweak: %@", message); }
+UIColor *SGGrey(void) { return [UIColor colorWithWhite:0.6 alpha:1]; }
 
 @interface HarnessDelegate : UIResponder <UIApplicationDelegate>
 @property (nonatomic, strong) UIWindow *window;
@@ -61,6 +68,26 @@ static void inkOf(Bitmap map, CGRect *box, CGFloat *leftMiddle, CGFloat *rightMi
     }
     *box = n ? CGRectMake(minX, minY, maxX - minX + 1, maxY - minY + 1) : CGRectZero;
     *leftMiddle = ln ? lsum / ln : 0; *rightMiddle = rn ? rsum / rn : 0; *count = n;
+}
+
+static Bitmap pathBitmap(CGPathRef path, CGSize size) {
+    Bitmap map = bitmapOf(^(CGContextRef context) {
+        CGContextAddPath(context, path);
+        CGContextSetFillColorWithColor(context, UIColor.whiteColor.CGColor);
+        CGContextFillPath(context);
+    }, size, 2);
+    CGPathRelease(path);
+    return map;
+}
+
+// How tall the ink is between columns x0 and x1 (bitmap pixels): its lowest row minus its highest.
+static NSInteger inkHeight(Bitmap map, NSInteger x0, NSInteger x1) {
+    NSInteger top = map.height, bottom = -1;
+    for (NSInteger x = MAX(0, x0); x < MIN(map.width, x1); x++) for (NSInteger y = 0; y < map.height; y++) {
+        if (at(map, x, y)[3] < 128) continue;
+        top = MIN(top, y); bottom = MAX(bottom, y);
+    }
+    return bottom >= top ? bottom - top + 1 : 0;
 }
 
 static Bitmap markBitmap(CGSize size, double progress) {
@@ -199,11 +226,133 @@ static Bitmap markBitmap(CGSize size, double progress) {
             check(partial >= 3 && rising >= 3 && after == 1,
                   [NSString stringWithFormat:@"waiting: drawn %@ every 0.2 s, whole once stopped (%.2f)",
                    [seen componentsJoinedByString:@" "], after]);
+            [self lookAtPlaying];
+        });
+    }
+}
+
+- (void)lookAtPlaying {
+    // 9: the playing mark's shapes at four points of a beat: inside the whole mark's box, the ends swinging more
+    // than the V, and not the same at every point.
+    CGSize size = CGSizeMake(200, 100);
+    Bitmap whole = markBitmap(size, 1);
+    CGRect box; CGFloat l, r; NSUInteger n;
+    inkOf(whole, &box, &l, &r, &n);
+    NSInteger x0 = (NSInteger)CGRectGetMinX(box), w = (NSInteger)box.size.width;
+    NSInteger wholeEnds = inkHeight(whole, x0, x0 + w / 6), wholeV = inkHeight(whole, x0 + w * 2 / 5, x0 + w * 3 / 5);
+    NSInteger fewestEnds = wholeEnds, fewestV = wholeV, outside = 0;
+    NSMutableSet<NSNumber *> *counts = [NSMutableSet set];
+    for (int k = 0; k < 4; k++) {
+        Bitmap beat = pathBitmap(SGVesperMarkCreateBeatPath(CGRectMake(0, 0, size.width, size.height), k / 4.0), size);
+        CGRect b; NSUInteger inked;
+        inkOf(beat, &b, &l, &r, &inked);
+        if (!CGRectContainsRect(CGRectInset(box, -2, -2), b)) outside++;
+        fewestEnds = MIN(fewestEnds, inkHeight(beat, x0, x0 + w / 6));
+        fewestV = MIN(fewestV, inkHeight(beat, x0 + w * 2 / 5, x0 + w * 3 / 5));
+        [counts addObject:@(inked / 40)];
+        free(beat.bytes);
+    }
+    double ends = (double)fewestEnds / MAX(wholeEnds, 1), vee = (double)fewestV / MAX(wholeV, 1);
+    check(outside == 0 && ends < 0.85 && vee > 0.7 && vee > ends && counts.count >= 3,
+          [NSString stringWithFormat:@"playing: the ends swing down to %.0f%%, the V to %.0f%%, %lu shapes of 4, %ld outside the mark's box",
+           ends * 100, vee * 100, (unsigned long)counts.count, (long)outside]);
+    free(whole.bytes);
+
+    // 10: a playing view on screen keeps changing, and stands still (whole) when stopped.
+    SGVesperMarkView *playing = [[SGVesperMarkView alloc] initWithFrame:CGRectMake(160, 470, 80, 60)];
+    playing.tintColor = UIColor.whiteColor;
+    [_root.view addSubview:playing];
+    playing.beating = YES;
+    NSMutableSet<NSString *> *shapes = [NSMutableSet set];
+    for (int i = 1; i <= 5; i++) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 0.13 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            CGPathRef path = ((CAShapeLayer *)playing.layer).path;
+            [shapes addObject:NSStringFromCGRect(CGPathGetPathBoundingBox(path))];
+            if (i < 5) return;
+            playing.beating = NO;
+            CGPathRef still = SGVesperMarkCreatePath(playing.bounds, 1);
+            BOOL whole = CGRectEqualToRect(CGPathGetPathBoundingBox(((CAShapeLayer *)playing.layer).path), CGPathGetPathBoundingBox(still));
+            CGPathRelease(still);
+            check(shapes.count >= 3 && whole,
+                  [NSString stringWithFormat:@"playing view: %lu different shapes in 5 looks over 0.65 s, whole when stopped: %@",
+                   (unsigned long)shapes.count, whole ? @"yes" : @"no"]);
+            [self lookAtLoading];
+        });
+    }
+}
+
+- (void)lookAtLoading {
+    // 11: the loading mark in place of a spinner: 18 pt tall and as wide as the mark, drawing; with hidesWhenStopped,
+    // gone when stopped and back when started.
+    SGVesperMarkView *spinner = SGVesperSpinner(18, UIColor.lightGrayColor);
+    spinner.center = CGPointMake(290, 500);
+    [_root.view addSubview:spinner];
+    CGSize natural = spinner.intrinsicContentSize;
+    BOOL sized = spinner.bounds.size.height == 18 && fabs(spinner.bounds.size.width - ceil(18 * SGVesperMarkAspect())) < 0.01 &&
+                 CGSizeEqualToSize(natural, spinner.bounds.size);
+    BOOL animating = spinner.isAnimating;
+    spinner.hidesWhenStopped = YES;
+    [spinner stopAnimating];
+    BOOL hidden = spinner.hidden && !spinner.isAnimating;
+    [spinner startAnimating];
+    BOOL back = !spinner.hidden && spinner.isAnimating;
+    check(sized && animating && hidden && back,
+          [NSString stringWithFormat:@"loading mark: %.0fx%.0f pt (natural %.0fx%.0f), animating %@, hidden when stopped %@, back when started %@",
+           spinner.bounds.size.width, spinner.bounds.size.height, natural.width, natural.height,
+           animating ? @"yes" : @"no", hidden ? @"yes" : @"no", back ? @"yes" : @"no"]);
+
+    // 12: the tour's mark draws itself once: nothing at first, part way soon after, whole and still after 1.5 s.
+    SGVesperMarkView *tour = [[SGVesperMarkView alloc] initWithFrame:CGRectMake(20, 560, 80, 60)];
+    tour.tintColor = UIColor.whiteColor;
+    [_root.view addSubview:tour];
+    [tour drawOnce];
+    double first = tour.progress;
+    __block double middle = -1;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ middle = tour.progress; });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        double last = tour.progress;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            check(first == 0 && middle > 0.05 && middle < 0.98 && last == 1 && tour.progress == 1 && !tour.isDrawing,
+                  [NSString stringWithFormat:@"tour mark: %.2f at first, %.2f at 0.4 s, %.2f at 1.5 s and %.2f at 2 s, drawing after: %@",
+                   first, middle, last, tour.progress, tour.isDrawing ? @"yes" : @"no"]);
+            [self lookAtCloseNotice];
+        });
+    });
+}
+
+- (void)lookAtCloseNotice {
+    // 13: the close notice: the unplugged player in the middle at the top, the title, and both buttons, all inside
+    // the sheet; dark whatever the phone's appearance.
+    SGCloseNotice *notice = [[SGCloseNotice alloc] initWithReason:@"Spotify was ended by the system while frozen" share:nil];
+    [_root presentViewController:notice animated:NO completion:^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [notice.view layoutIfNeeded];
+            UIView *art = nil; UILabel *title = nil; NSMutableArray<UIButton *> *buttons = [NSMutableArray array];
+            NSMutableArray<UIView *> *queue = [NSMutableArray arrayWithObject:notice.view];
+            while (queue.count) {
+                UIView *v = queue.firstObject; [queue removeObjectAtIndex:0];
+                if ([v.accessibilityIdentifier isEqualToString:@"vesper.art.unplugged"]) art = v;
+                if ([v isKindOfClass:UILabel.class] && [((UILabel *)v).text isEqualToString:@"Vesper closed unexpectedly"]) title = (UILabel *)v;
+                if ([v isKindOfClass:UIButton.class]) [buttons addObject:(UIButton *)v];
+                [queue addObjectsFromArray:v.subviews];
+            }
+            UIView *sheet = notice.view;
+            CGRect artFrame = art ? [art convertRect:art.bounds toView:sheet] : CGRectZero;
+            CGRect lowest = CGRectZero;
+            for (UIButton *b in buttons) lowest = CGRectUnion(lowest, [b convertRect:b.bounds toView:sheet]);
+            CGFloat sheetHeight = sheet.window ? CGRectGetMaxY(sheet.window.bounds) - [sheet convertPoint:CGPointZero toView:nil].y : sheet.bounds.size.height;
+            BOOL centred = art && fabs(CGRectGetMidX(artFrame) - CGRectGetMidX(sheet.bounds)) <= 1;
+            BOOL fits = buttons.count == 2 && CGRectGetMaxY(lowest) <= sheetHeight;
+            BOOL dark = notice.overrideUserInterfaceStyle == UIUserInterfaceStyleDark;
+            check(centred && artFrame.size.width > 100 && title && CGRectGetMinY(title.frame) > 0 && fits && dark,
+                  [NSString stringWithFormat:@"close notice: art %.0fx%.0f pt centred %@, title %@, %lu buttons ending at %.0f of %.0f pt, dark %@",
+                   artFrame.size.width, artFrame.size.height, centred ? @"yes" : @"no", title ? @"shown" : @"missing",
+                   (unsigned long)buttons.count, CGRectGetMaxY(lowest), sheetHeight, dark ? @"yes" : @"no"]);
             NSLog(@"[harness] keep the screenshot");
             NSLog(@"[harness] vesperart checks: %lu of %lu right -- %@", (unsigned long)(checks - failures),
                   (unsigned long)checks, failures ? @"FAIL" : @"PASS");
         });
-    }
+    }];
 }
 @end
 

@@ -499,7 +499,7 @@ static UIViewController *modSettingsPage(void) {
     SGModRow *ambient = pageRow(@"Ambient", @"cloud.rain", ^UIViewController *{ return SGAmbientSettingsPage(); });
     ambient.value = ^NSString *{ return SGAmbientSummary(); };
     ambient.refreshOn = SGAmbientDidChangeNotification;
-    SGModRow *autoMix = pageRow(@"AutoMix", @"waveform.path", ^UIViewController *{ return SGAutoMixSettingsPage(); });
+    SGModRow *autoMix = pageRow(@"AutoMix", @"arrow.triangle.merge", ^UIViewController *{ return SGAutoMixSettingsPage(); });
     autoMix.value = ^NSString *{ return SGFlag(SGKeyAutoMix, NO) ? SGAutoMixStatus() : @"Off"; };
     autoMix.refreshOn = SGAutoMixStatusDidChangeNotification;
     // Web Jam also lives under Premium, ads & privacy → Jam; this row makes the browser queue findable.

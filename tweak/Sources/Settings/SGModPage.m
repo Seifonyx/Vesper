@@ -546,14 +546,14 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.tableView.tableHeaderView = _intro;
+    self.tableView.tableHeaderView = self.headerView ?: _intro;
     self.tableView.tableFooterView = _footer;
     if (self.spotifyStyle) self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
 }
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
-    if (_intro) SGFitNote(self.tableView, _intro, 24, 0);
+    if (_intro && !self.headerView) SGFitNote(self.tableView, _intro, 24, 0);
     if (_footer) SGFitNote(self.tableView, _footer, 16, 24);
 }
 

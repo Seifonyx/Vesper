@@ -1,5 +1,7 @@
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
+#import "Settings/SGModPage.h"
+#import "Settings/SGVesperArt.h"
 #import "About.h"
 #import "App/TestRunner/TestRunner.h"
 #import "Relaunch.h"
@@ -158,5 +160,9 @@ UIViewController *SGAboutPage(void) {
             }), @"signature");
         [sections insertObject:SGSection(nil, @[sign]) atIndex:sections.count - 1];
     }
-    return [[SGModPage alloc] initWithTitle:@"Mod" intro:nil sections:sections footer:nil];
+    SGModPage *page = [[SGModPage alloc] initWithTitle:@"Mod" intro:nil sections:sections footer:nil];
+    // Vesper's pixel player over the build's details: the page is Vesper's own.
+    page.headerView = SGVesperArtHeader(SGVesperArtListening, UIScreen.mainScreen.bounds.size.width);
+    SGLog(@"identity: About shows Vesper's pixel player over its rows");
+    return page;
 }

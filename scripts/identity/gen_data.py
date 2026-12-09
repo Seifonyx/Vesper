@@ -1,7 +1,7 @@
 # Writes tweak/Sources/Settings/SGVesperArtData.h: Vesper's mark (Beat, tilted 10 degrees) as brush stamps in a
 # 100x100 box, in drawing order, and the pixel scenes as rows of palette letters. Needs Pillow.
 #     python scripts/identity/gen_data.py tweak/Sources/Settings/SGVesperArtData.h
-import os, sys, tempfile
+import math, os, sys, tempfile
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import marks, pixel
@@ -19,7 +19,8 @@ def coarse(*a, **k):
     k['step'] = 0.6
     return _orig(*a, **k)
 marks.stamps = coarse
-stamps = beat(10, vw=8.5, ww=5.5, nib_lo=0.6)
+# Weights as the owner asked (2026-12-09): as heavy as the bold title beside it, the V widened to stay open.
+stamps = beat(10, vw=12.5, ww=8, nib_lo=0.7, spread=4)
 marks.stamps = _orig
 
 # Centre the mark's ink in the box.
@@ -54,6 +55,10 @@ lines.append(f'static const float kSGVesperMarkStamps[{len(stamps)}][3] = {{')
 for i in range(0, len(stamps), 4):
     lines.append('    ' + ' '.join(f'{{{x:.2f}f, {y:.2f}f, {r:.2f}f}},' for x, y, r in stamps[i:i + 4]))
 lines.append('};')
+# The line the mark rides on (the upright line through (50, 52), turned by the tilt), so a playing mark can swing
+# its wave about it: a point (x0, y0) on it and its slope, y = y0 + (x - x0) * slope.
+lines.append('// The line the wave swings about: x, y of a point on it, and its slope (y grows downward).')
+lines.append(f'static const float kSGVesperMarkBaseline[3] = {{{50 + dx:.2f}f, {52 + dy:.2f}f, {-math.tan(math.radians(10)):.4f}f}};')
 lines.append('')
 lines.append('// Pixel scenes, one letter a pixel: . clear, W white, L light grey, M grey, D dark grey, S shadow, N navy, B lit navy.')
 for name, path in (('Listening', 'px_listening.png'), ('Update', 'px_update.png'), ('Unplugged', 'px_unplugged.png')):

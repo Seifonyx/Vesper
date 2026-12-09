@@ -3,6 +3,7 @@
 // family name read from them. Like every other font choice it takes over when Spotify starts again, and
 // Fonts.x registers the files again on each launch.
 #import <CoreText/CoreText.h>
+#import "Settings/SGVesperArt.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
@@ -380,10 +381,8 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontCat
         if (entry == _downloading) {
             cell.contentView.alpha = 1;
             cell.accessoryType = UITableViewCellAccessoryNone;
-            UIActivityIndicatorView *progress = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-            progress.color = SGGreen();
+            SGVesperMarkView *progress = SGVesperSpinner(16, SGGreen());
             progress.isAccessibilityElement = NO;
-            [progress startAnimating];
             cell.accessoryView = progress;
         }
         cell.selectionStyle = UITableViewCellSelectionStyleDefault;

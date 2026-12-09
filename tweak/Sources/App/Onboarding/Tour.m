@@ -1,4 +1,5 @@
 #import "Core/SGCore.h"
+#import "Settings/SGVesperArt.h"
 #import "Settings/SGPageStyle.h"
 #import "Onboarding.h"
 #import "App/About/About.h"
@@ -141,7 +142,7 @@ static UIButton *glassButton(NSString *title) {
 @end
 
 @implementation SGOnboardingController {
-    UIImageView *_hero;
+    SGVesperMarkView *_hero;   // Vesper's mark in the glass halo, drawn on arrival
     SGLookCard *_redesigned, *_legacy;
     UIView *_beta;
     UIButton *_primary;
@@ -180,7 +181,10 @@ static UIButton *glassButton(NSString *title) {
     SGGlassView *halo = [SGGlassView new];
     halo.capsule = YES;
     halo.translatesAutoresizingMaskIntoConstraints = NO;
-    _hero = SGSymbolView(@"music.note", 34, UIImageSymbolWeightMedium, 88);
+    _hero = [SGVesperMarkView new];
+    _hero.tintColor = UIColor.whiteColor;
+    _hero.naturalHeight = 40;
+    _hero.accessibilityIdentifier = @"vesper.mark.tour";
     _hero.translatesAutoresizingMaskIntoConstraints = NO;
     [halo addSubview:_hero];
     // The column stretches its children to its width; the halo keeps its square inside a strip.
@@ -194,7 +198,7 @@ static UIButton *glassButton(NSString *title) {
     heading.textColor = UIColor.whiteColor;
     heading.numberOfLines = 0;
 
-    _redesigned = [[SGLookCard alloc] initWithSymbol:@"sparkles" title:@"Redesigned" subtitle:@"Looks like Apple Music. Better lyrics, Live Activity."];
+    _redesigned = [[SGLookCard alloc] initWithSymbol:@"drop" title:@"Redesigned" subtitle:@"Looks like Apple Music. Better lyrics, Live Activity."];
     _legacy = [[SGLookCard alloc] initWithSymbol:@"slider.horizontal.3" title:@"Legacy" subtitle:@"More options, still looks like Spotify."];
     for (SGLookCard *card in @[_redesigned, _legacy]) [card addTarget:self action:@selector(picked:) forControlEvents:UIControlEventTouchUpInside];
     // The first launch offers the redesign; the tour again from the Mod page shows the stored look.
@@ -262,10 +266,11 @@ static UIButton *glassButton(NSString *title) {
     [self refresh];
 }
 
-// iOS 16 has no symbol effects and skips the bounce.
+// The mark draws itself once as the tour comes in, then stands whole.
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
-    if (@available(iOS 17.0, *)) [_hero addSymbolEffect:[NSClassFromString(@"NSSymbolBounceEffect") effect]];
+    [_hero drawOnce];
+    SGLog(@"identity: the welcome tour draws Vesper's mark, %.0fx%.0f pt in its halo", _hero.bounds.size.width, _hero.bounds.size.height);
 }
 
 - (void)picked:(SGLookCard *)card {

@@ -1,4 +1,5 @@
 #import "Core/SGCore.h"
+#import "Settings/SGVesperArt.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "SGRPlayerMenu.h"
 
@@ -302,7 +303,7 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     UIScrollView *_scroll;
     NSMutableArray *_plan;
     NSMutableSet<NSString *> *_expanded;
-    UIActivityIndicatorView *_spinner;
+    SGVesperMarkView *_spinner;   // Vesper's mark drawing itself while the menu waits
     CGPoint _anchor;
 }
 
@@ -425,9 +426,7 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
 
 - (void)showLoading {
     [self clear];
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-    _spinner.color = SGRSecondary();
-    [_spinner startAnimating];
+    _spinner = SGVesperSpinner(18, SGRSecondary());
     [_scroll addSubview:_spinner];
     [self setNeedsLayout];
 }

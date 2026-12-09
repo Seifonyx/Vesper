@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
+#import "CloseNotice.h"
 #import "Diagnostics/SGBlackBox.h"
 #import "Diagnostics/SGStutterLog.h"
 #import "About.h"
@@ -33,14 +34,7 @@ void SGOfferCloseLogOnce(void) {
             if (!SGBlackBoxShouldOffer()) return;
             SGBlackBoxMarkOffered();
             NSString *first = [SGBlackBoxLastReport() componentsSeparatedByString:@"\n"].firstObject ?: @"";
-            UIAlertController *offer = [UIAlertController alertControllerWithTitle:@"Vesper closed unexpectedly"
-                message:[NSString stringWithFormat:@"%@.\n\nThe log from just before is kept under Mod > Last unexpected close.", first]
-                preferredStyle:UIAlertControllerStyleAlert];
-            [offer addAction:[UIAlertAction actionWithTitle:@"Share log" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-                shareReport(SGTopController());
-            }]];
-            [offer addAction:[UIAlertAction actionWithTitle:@"Not now" style:UIAlertActionStyleCancel handler:nil]];
-            [SGTopController() presentViewController:offer animated:YES completion:nil];
+            [SGTopController() presentViewController:[[SGCloseNotice alloc] initWithReason:first share:^(UIViewController *under) { shareReport(under); }] animated:YES completion:nil];
         });
     });
 }

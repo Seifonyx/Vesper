@@ -359,11 +359,16 @@ drawing; never edit the data by hand):
 - **The mark**: a brushed line of sound whose loudest swing is a V, tilted 10 degrees. It is a list of brush stamps,
   so it draws at any size and can be drawn part way: `SGVesperMarkView` shows it in its tint, and with `drawing` on
   draws itself again and again as Vesper's sign of waiting (the version card while it checks for an update).
+  `SGVesperSpinner` is that sign in place of a `UIActivityIndicatorView` (it answers start/stopAnimating and
+  hidesWhenStopped); Vesper's own pages use it rather than the system spinner. `drawOnce` draws it once and stops
+  (the welcome tour). With `beating` on, its wave swings about the line it rides on (`SGVesperMarkCreateBeatPath`,
+  the ends most, the V least): Vesper's sign of playing.
   `SGVesperPlaceMarkBeforeTitle` sets it before a title on the middle of its capitals (Vesper's page heading).
 - **The pixel world**: an original pixel music player with earbuds in graphite greys with a navy screen, in three
   scenes (listening, the mark on its screen, unplugged). `SGVesperArtImage` draws one with each art pixel snapped to
   whole screen pixels, so none blurs; `SGVesperArtHeader` is an empty page's header (Saved Lyrics with nothing saved).
-  The update sheet shows the one with the mark on its screen.
+  The update sheet shows the one with the mark on its screen. About shows the listening one over its rows (`SGModPage.headerView`), and the
+  notice after an unexpected close (`App/About/CloseNotice.m`) the unplugged one.
 
 Neither copies another app's logo or art. `harness/vesperart` checks them as drawn.
 
