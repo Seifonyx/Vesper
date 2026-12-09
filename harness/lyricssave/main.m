@@ -116,7 +116,9 @@ static NSString *textsIn(UIView *root) {
     whenReady(^BOOL {
         NSString *now = SGLyricsDownloadStatusFor(@"spotify:playlist:PL1");
         if ([now hasPrefix:@"Saving, "]) sawProgress = YES;
-        return !SGLyricsDownloading();
+        // Both done: between the playlist's end and the album's start nothing is downloading for a moment, and on a
+        // busy Mac (9 December, the build running beside it) that moment was taken for the end, the album not begun.
+        return !SGLyricsDownloading() && SGLyricsDownloadWaiting().count == 0 && SGLyricsSavedContext(@"spotify:album:AL1") != nil;
     }, 10, ^{ [self checkSaved:sawProgress]; });
 }
 

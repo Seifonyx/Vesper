@@ -142,7 +142,7 @@ static void check(BOOL right, NSString *what) {
     uint8_t pixel[4] = {0};
     if (picture.CGImage) {
         CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-        CGContextRef one = CGBitmapContextCreate(pixel, 1, 1, 8, 4, space, kCGImageAlphaPremultipliedLast);
+        CGContextRef one = CGBitmapContextCreate(pixel, 1, 1, 8, 4, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
         CGColorSpaceRelease(space);
         size_t w = CGImageGetWidth(picture.CGImage), h = CGImageGetHeight(picture.CGImage);
         CGContextDrawImage(one, CGRectMake(-(CGFloat)(w / 2), -(CGFloat)(h / 3), w, h), picture.CGImage);

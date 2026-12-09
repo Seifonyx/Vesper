@@ -420,7 +420,7 @@ static double litShare(UIImage *image) {
     enum { kWide = 24, kHigh = 48 };
     uint8_t pixels[kWide * kHigh * 4] = {0};
     CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-    CGContextRef small = CGBitmapContextCreate(pixels, kWide, kHigh, 8, kWide * 4, space, kCGImageAlphaPremultipliedLast);
+    CGContextRef small = CGBitmapContextCreate(pixels, kWide, kHigh, 8, kWide * 4, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
     CGColorSpaceRelease(space);
     if (!small) return 0;
     CGContextDrawImage(small, CGRectMake(0, 0, kWide, kHigh), picture);
