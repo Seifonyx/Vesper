@@ -1,7 +1,12 @@
 // The test runner's way in without the USB cable: a private GitHub repository (kRepo) the developer's computer puts a
-// run in (run.json at its top) and reads the results from (results/). With Test builds on, a token set, and Spotify in
-// front, the app looks for run.json every few seconds; a new one is deleted there (so the computer sees it was taken),
-// run by the test runner (TestRunner.m), and its results file uploaded as results/<id>-<time>.txt.
+// run in (kRunFile at its top) and reads the results from (results/). With Test builds on, a token set, and Spotify in
+// front, the app looks for it every few seconds; a new one is deleted there (so the computer sees it was taken), run by
+// the test runner (TestRunner.m), and its results file uploaded as results/<id>-<time>.txt.
+//
+// A run says which build it is for ("needs": "0.62.0.4"): a build older than that leaves it where it is, shows nothing,
+// and the run comes up once the phone has updated. On 9 December a run for 0.62.0.3's playing sign was taken and run by
+// 0.62.0.2, before the phone had updated, which showed nothing of what it was for and confused the owner. Builds before
+// this one knew nothing of "needs" and read run.json, so runs go in next-run.json, which they never look at.
 //
 // The token is a fine-grained GitHub token the phone's owner makes for that one repository (contents: read and write),
 // pasted in Settings > About > Test channel token. It is kept in the Keychain, sent only to api.github.com for that
@@ -23,6 +28,7 @@
 #import "TestRunner.h"
 
 static NSString *const kRepo = @"Seifonyx/Vesper-tests";
+static NSString *const kRunFile = @"next-run.json";
 static NSString *const kKeychainService = @"spotifyglass.testchannel";
 static NSString *const kKeychainAccount = @"github";
 static NSString *const kLastRunKey = @"spotifyglass.testchannel.lastRun";
@@ -36,6 +42,30 @@ static const NSTimeInterval kRetryEvery = 20;
 static const NSInteger kMaxTries = 6;
 static const NSUInteger kLogLines = 150;
 static NSDate *sg_launched;
+
+#ifndef SG_VERSION
+#define SG_VERSION "?"
+#endif
+
+#pragma mark - which build a run is for
+
+// A dotted version newer than another (0.62.0.4 > 0.62.0.3 > 0.62; missing parts count as 0), as the updater compares.
+static BOOL versionNewer(NSString *candidate, NSString *current) {
+    NSArray<NSString *> *left = [candidate componentsSeparatedByString:@"."];
+    NSArray<NSString *> *right = [current componentsSeparatedByString:@"."];
+    for (NSUInteger i = 0; i < MAX(left.count, right.count); i++) {
+        NSInteger a = i < left.count ? left[i].integerValue : 0;
+        NSInteger b = i < right.count ? right[i].integerValue : 0;
+        if (a != b) return a > b;
+    }
+    return NO;
+}
+
+NSString *SGTestRunNeeds(NSDictionary *run, NSString *build) {
+    NSString *needs = [run[@"needs"] isKindOfClass:NSString.class] ? run[@"needs"] : nil;
+    if (!needs.length || !build.length || [build isEqualToString:@"?"]) return nil;
+    return versionNewer(needs, build) ? needs : nil;
+}
 
 #pragma mark - the token, in the Keychain
 
@@ -425,7 +455,7 @@ static void look(void) {
         return;
     }
     sg_busy = YES;
-    send(requestFor(@"run.json", @"GET", token), nil, ^(NSInteger status, NSDictionary *json) {
+    send(requestFor(kRunFile, @"GET", token), nil, ^(NSInteger status, NSDictionary *json) {
         NSString *sha = [json[@"sha"] isKindOfClass:NSString.class] ? json[@"sha"] : nil;
         NSString *content = [json[@"content"] isKindOfClass:NSString.class] ? json[@"content"] : nil;
         if (status != 200 || !sha || !content) {
@@ -438,6 +468,18 @@ static void look(void) {
         NSData *data = [[NSData alloc] initWithBase64EncodedString:content options:NSDataBase64DecodingIgnoreUnknownCharacters];
         id run = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
         BOOL seen = [sha isEqualToString:[NSUserDefaults.standardUserDefaults stringForKey:kLastRunKey]];
+        // For a later build: left there, nothing shown, until the phone has it.
+        NSString *needs = !seen && [run isKindOfClass:NSDictionary.class] ? SGTestRunNeeds(run, @(SG_VERSION)) : nil;
+        if (needs) {
+            static NSString *noted;
+            if (![noted isEqualToString:sha]) {
+                noted = sha;
+                SGLog(@"test channel: run %@ waits for build %@ (this is %s), left there until the phone has it", run[@"id"] ?: @"?", needs,
+                      SG_VERSION);
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{ sg_busy = NO; });
+            return;
+        }
         if (!seen && [run isKindOfClass:NSDictionary.class]) {
             // Asked first: Start takes it; Not now leaves it there for the next time the app comes to the front.
             dispatch_async(dispatch_get_main_queue(), ^{
@@ -450,7 +492,7 @@ static void look(void) {
             return;
         }
         // Run already, or unreadable: deleted there so the computer knows.
-        send(requestFor(@"run.json", @"DELETE", token), @{@"message": @"taken by the phone", @"sha": sha}, ^(NSInteger deleted, NSDictionary *unused) {
+        send(requestFor(kRunFile, @"DELETE", token), @{@"message": @"taken by the phone", @"sha": sha}, ^(NSInteger deleted, NSDictionary *unused) {
             dispatch_async(dispatch_get_main_queue(), ^{ sg_busy = NO; });
         });
     });
@@ -463,7 +505,7 @@ static void take(NSString *token, NSString *sha, NSDictionary *run) {
     NSString *name = [[run[@"id"] description] stringByReplacingOccurrencesOfString:@"/" withString:@"-"] ?: @"run";
     NSString *file = [name stringByAppendingPathExtension:@"txt"];
     setPending(@{@"file": file, @"name": name, @"started": NSDate.date});
-    send(requestFor(@"run.json", @"DELETE", token), @{@"message": @"taken by the phone", @"sha": sha}, ^(NSInteger deleted, NSDictionary *unused) {
+    send(requestFor(kRunFile, @"DELETE", token), @{@"message": @"taken by the phone", @"sha": sha}, ^(NSInteger deleted, NSDictionary *unused) {
         [NSFileManager.defaultManager createDirectoryAtPath:resultsFolder() withIntermediateDirectories:YES attributes:nil error:nil];
         NSString *path = [resultsFolder() stringByAppendingPathComponent:file];
         SGLog(@"test channel: run %@ taken from GitHub", name);

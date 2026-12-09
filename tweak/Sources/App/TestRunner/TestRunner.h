@@ -13,6 +13,9 @@ dispatch_queue_t SGTestRunQueue(void);
 // TestChannel.m: runs from a private GitHub repository, for testing without the USB cable. The token (a fine-grained
 // one for that repository) is kept in the Keychain; nil when none is set. An empty one removes it.
 NSString *SGTestChannelToken(void);
+// The build a run asks for ("needs") when this one (`build`) is older; nil when it can run here (none asked, or this
+// build is that one or later). A run for a later build stays on GitHub, unseen, until the phone has updated.
+NSString *SGTestRunNeeds(NSDictionary *run, NSString *build);
 BOOL SGTestChannelSetToken(NSString *token);
 // Asks the phone's owner before a run: a card at the top with Start, which can be shrunk to a pill and brought back, so
 // the run waits there until started; `start` on Start. When a run is asked about already, or there is no screen,

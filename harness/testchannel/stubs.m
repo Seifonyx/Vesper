@@ -8,7 +8,15 @@ NSString *const SGKeyUpdateTestBuilds = @"spotifyglass.update.testBuilds";
 NSDate *HarnessLaunched;
 NSString *HarnessPendingDuringRun;
 
-void SGLogMessage(NSString *message) { NSLog(@"[harness] tweak: %@", message); }
+NSMutableArray<NSString *> *HarnessLogLines;
+
+void SGLogMessage(NSString *message) {
+    NSLog(@"[harness] tweak: %@", message);
+    @synchronized (NSDate.class) {
+        if (!HarnessLogLines) HarnessLogLines = [NSMutableArray array];
+        [HarnessLogLines addObject:message];
+    }
+}
 
 static NSString *stamp(NSTimeInterval fromLaunch) {
     NSDateFormatter *format = [NSDateFormatter new];

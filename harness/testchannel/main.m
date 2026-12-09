@@ -9,13 +9,19 @@
 //   5 a run's pictures all arrive, one at a time and before its results, none refused as a clash (GitHub is played
 //     refusing an upload sent while another is still being made, as it does)
 //   6 a run's video goes to the "videos" release (made the first time), before its results, which say where it went
-// The log ends with "testchannel checks: n of 6 right -- PASS".
+// Launched as testchannel:needs (nothing left from an earlier launch, so it fits the time a harness has), instead:
+//   1 a run for a later build ("needs": "0.62.0.5", this harness being 0.62.0.4) is left on GitHub: not deleted, not
+//     asked about, not run, noted in the log once however many times it is looked at (on 9 December a run for
+//     0.62.0.3 was run by 0.62.0.2 before the phone had updated)
+//   2 then one for this build ("needs": "0.62.0.4") is taken and run; runs are in next-run.json, not run.json
+// The log ends with "testchannel checks: n of 6 right -- PASS" (n of 2 for needs).
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 
 extern NSString *const SGKeyUpdateTestBuilds;
 extern NSDate *HarnessLaunched;
 extern NSString *HarnessPendingDuringRun;
+extern NSMutableArray<NSString *> *HarnessLogLines;
 NSString *SGTestRunFolder(void);
 
 static NSString *const kPendingKey = @"spotifyglass.testchannel.pending";
@@ -26,6 +32,8 @@ static NSMutableArray<NSDictionary *> *Requests;   // {method, path, status, bod
 static NSInteger PutsToFail = 1;
 static NSInteger PutsInFlight, Clashes;
 static NSDictionary *RunWaiting;
+static NSUInteger LaterFrom, NowFrom;               // where the requests of the needs checks begin
+static BOOL NeedsOnly;                             // launched as testchannel:needs
 static BOOL VideoRelease;                          // the "videos" release made
 static NSMutableArray<NSString *> *Assets;         // files uploaded to it
 
@@ -112,7 +120,7 @@ static NSMutableArray<NSString *> *Assets;         // files uploaded to it
         return;
     }
     @synchronized (Requests) {
-        if ([method isEqualToString:@"GET"] && [path isEqualToString:@"run.json"] && RunWaiting) {
+        if ([method isEqualToString:@"GET"] && [path isEqualToString:@"next-run.json"] && RunWaiting) {
             status = 200;
             // Each run its own sha, as GitHub's: the channel skips a sha it has run already.
             answer = @{@"sha": [RunWaiting[@"id"] stringByAppendingString:@"-sha"], @"content": [[NSJSONSerialization dataWithJSONObject:RunWaiting options:0 error:nil]
@@ -154,6 +162,8 @@ static NSString *resultsFolder(void) {
 __attribute__((constructor(101))) static void setUp(void) {
     Requests = [NSMutableArray array];
     Assets = [NSMutableArray array];
+    const char *scenario = getenv("HARNESS_SCENARIO");
+    NeedsOnly = scenario && !strcmp(scenario, "needs");
     Method ephemeral = class_getClassMethod(NSURLSessionConfiguration.class, @selector(ephemeralSessionConfiguration));
     originalEphemeral = (void *)method_setImplementation(ephemeral, (IMP)ephemeralThroughFake);
 
@@ -164,6 +174,11 @@ __attribute__((constructor(101))) static void setUp(void) {
     [defaults removeObjectForKey:@"spotifyglass.testchannel.lastRun"];
     [NSFileManager.defaultManager removeItemAtPath:resultsFolder() error:nil];
     [NSFileManager.defaultManager createDirectoryAtPath:resultsFolder() withIntermediateDirectories:YES attributes:nil error:nil];
+    if (NeedsOnly) {
+        PutsToFail = 0;
+        [defaults removeObjectForKey:kPendingKey];
+        return;
+    }
     [@"== run crashy, 3 step(s)\n      0 ms step 1: tap\n   1200 ms step 2: record (tap 1)\n"
         writeToFile:[resultsFolder() stringByAppendingPathComponent:@"crashy.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
     [defaults setObject:@{@"file": @"crashy.txt", @"name": @"crashy", @"started": [HarnessLaunched dateByAddingTimeInterval:-120]}
@@ -188,6 +203,11 @@ static NSArray<NSDictionary *> *requestsNow(void) {
     @synchronized (Requests) { return [Requests copy]; }
 }
 
+static void finish(void) {
+    NSLog(@"[harness] testchannel checks: %lu of %lu right -- %@", (unsigned long)(checks - failures), (unsigned long)checks,
+          failures ? @"FAIL" : @"PASS");
+}
+
 static NSUInteger count(NSString *text, NSString *part) {
     return [text componentsSeparatedByString:part].count - 1;
 }
@@ -197,7 +217,8 @@ static NSUInteger count(NSString *text, NSString *part) {
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.window.rootViewController = [UIViewController new];
     [self.window makeKeyAndVisible];
-    [self performSelector:@selector(first) withObject:nil afterDelay:9];
+    if (NeedsOnly) [self later];
+    else [self performSelector:@selector(first) withObject:nil afterDelay:9];
     return YES;
 }
 
@@ -242,7 +263,7 @@ static NSUInteger count(NSString *text, NSString *part) {
     NSDictionary *runPut = nil;
     BOOL deleted = NO;
     for (NSDictionary *r in requests) {
-        if ([r[@"method"] isEqualToString:@"DELETE"] && [r[@"path"] isEqualToString:@"run.json"]) deleted = YES;
+        if ([r[@"method"] isEqualToString:@"DELETE"] && [r[@"path"] isEqualToString:@"next-run.json"]) deleted = YES;
         if ([r[@"path"] hasPrefix:@"results/run-2-"] && [r[@"status"] integerValue] == 201) runPut = r;
     }
     id pending = [NSUserDefaults.standardUserDefaults objectForKey:kPendingKey];
@@ -321,8 +342,60 @@ static NSUInteger count(NSString *text, NSString *part) {
           [NSString stringWithFormat:@"a run's video: the release made %d, sent as %@, before the results %d, the results say so %d, "
            @"left on the phone %d", VideoRelease, asset ?: @"nothing", resultsAt != NSNotFound && assetAt != NSNotFound && resultsAt > assetAt,
            said, left]);
-    NSLog(@"[harness] testchannel checks: %lu of %lu right -- %@", (unsigned long)(checks - failures), (unsigned long)checks,
-          failures ? @"FAIL" : @"PASS");
+    finish();
+}
+
+// A run for the next build: left there while this build looks at it again and again.
+- (void)later {
+    @synchronized (Requests) {
+        LaterFrom = Requests.count;
+        RunWaiting = @{@"id": @"later", @"needs": @"0.62.0.5", @"steps": @[@{@"do": @"wait", @"s": @0.1}]};
+    }
+    [self performSelector:@selector(sixth) withObject:nil afterDelay:14];
+}
+
+static NSUInteger logLinesWith(NSString *part) {
+    NSUInteger n = 0;
+    @synchronized (NSDate.class) { for (NSString *line in HarnessLogLines) if ([line containsString:part]) n++; }
+    return n;
+}
+
+- (void)sixth {
+    NSArray<NSDictionary *> *requests = requestsNow();
+    NSUInteger looks = 0, deletes = 0, sent = 0;
+    for (NSUInteger i = LaterFrom; i < requests.count; i++) {
+        NSDictionary *r = requests[i];
+        if ([r[@"method"] isEqualToString:@"GET"] && [r[@"path"] isEqualToString:@"next-run.json"]) looks++;
+        if ([r[@"method"] isEqualToString:@"DELETE"]) deletes++;
+        if ([r[@"path"] hasPrefix:@"results/later-"]) sent++;
+    }
+    NSUInteger noted = logLinesWith(@"run later waits for build 0.62.0.5 (this is 0.62.0.4)");
+    BOOL waiting;
+    @synchronized (Requests) { waiting = RunWaiting != nil; }
+    check(looks >= 2 && deletes == 0 && sent == 0 && waiting && noted == 1 && logLinesWith(@"run later taken") == 0,
+          [NSString stringWithFormat:@"a run for build 0.62.0.5 on 0.62.0.4: looked at %lu time(s), deleted %lu, results %lu, still there %d, "
+           @"noted %lu time(s)", (unsigned long)looks, (unsigned long)deletes, (unsigned long)sent, waiting, (unsigned long)noted]);
+
+    // The phone updated (here: the run asks for this build): taken and run.
+    @synchronized (Requests) {
+        NowFrom = Requests.count;
+        RunWaiting = @{@"id": @"now", @"needs": @"0.62.0.4", @"steps": @[@{@"do": @"wait", @"s": @0.1}]};
+    }
+    [self performSelector:@selector(seventh) withObject:nil afterDelay:10];
+}
+
+- (void)seventh {
+    BOOL deleted = NO, sent = NO;
+    NSArray<NSDictionary *> *requests = requestsNow();
+    for (NSUInteger i = NowFrom; i < requests.count; i++) {
+        NSDictionary *r = requests[i];
+        if ([r[@"method"] isEqualToString:@"DELETE"] && [r[@"path"] isEqualToString:@"next-run.json"]) deleted = YES;
+        if ([r[@"path"] hasPrefix:@"results/now-"] && [r[@"status"] integerValue] == 201 && [r[@"body"] containsString:@"== done"]) sent = YES;
+    }
+    BOOL waits = logLinesWith(@"run now waits") > 0;
+    check(deleted && sent && !waits, [NSString stringWithFormat:@"a run for build 0.62.0.4 on 0.62.0.4: taken %d, run and sent %d, held %d",
+                                      deleted, sent, waits]);
+    finish();
 }
 @end
 
