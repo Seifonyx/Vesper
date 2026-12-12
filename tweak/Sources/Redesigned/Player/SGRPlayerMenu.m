@@ -198,6 +198,7 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     CGFloat height = bounds.size.height, width = bounds.size.width;
     _highlight.frame = bounds;
     if (self.centred) {
+        _glyph.hidden = YES;
         _title.textAlignment = NSTextAlignmentCenter;
         _title.frame = CGRectMake(kRowLead, 0, width - 2 * kRowLead, height);
         return;
@@ -423,6 +424,10 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     SGVesperMarkView *_spinner;
     UIPanGestureRecognizer *_drag;
     BOOL _entered;
+    // Pages built ahead, unseen, by their row's key, so opening one is only its slide (12 December: Sound was made
+    // as it was tapped, and the slide stuttered before it started).
+    NSMutableDictionary<NSString *, SGROptionsPage *> *_ready;
+    CGFloat _releaseSpeed;   // points a second downwards, when let go of to close
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -438,6 +443,7 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     self.layer.shadowRadius = 30;
     self.layer.shadowOffset = CGSizeMake(0, -6);
     _pages = [NSMutableArray array];
+    _ready = [NSMutableDictionary dictionary];
 
     _clip = [UIView new];
     _clip.clipsToBounds = YES;
@@ -660,8 +666,16 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
         page.frame = old.frame;
         page.hidden = old.hidden;
         [_clip insertSubview:page aboveSubview:old];
-        [old removeFromSuperview];
         _pages[0] = page;
+        if (_entered && self.window && !old.hidden) {
+            page.alpha = 0;
+            [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{
+                page.alpha = 1;
+                old.alpha = 0;
+            } completion:^(BOOL finished) { [old removeFromSuperview]; }];
+        } else {
+            [old removeFromSuperview];
+        }
     } else {
         [_clip addSubview:page];
         [_pages addObject:page];
@@ -681,6 +695,8 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
 
 - (void)showSections:(NSArray<SGRPlayerMenuSection *> *)sections {
     _sections = sections;
+    [_ready removeAllObjects];
+    if (_entered) [self buildAheadSoon];
     [_spinner removeFromSuperview];
     _spinner = nil;
     [self rebuildFirstPage];
@@ -717,8 +733,40 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     return nil;
 }
 
+- (NSArray<SGROptionsPage *> *)allPages {
+    return [_pages arrayByAddingObjectsFromArray:_ready.allValues];
+}
+
+// The pages the first page's rows open, built unseen once the sheet is up and still, one a turn of the main loop.
+- (void)buildAheadSoon {
+    __weak SGRPlayerMenuCard *weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.65 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [weakSelf buildAhead]; });
+}
+
+- (void)buildAhead {
+    if (!self.window) return;
+    for (SGRPlayerMenuSection *section in _sections) {
+        for (SGRPlayerMenuItem *item in section.items) {
+            NSString *key = item.key ?: item.title;
+            if (!item.opens || !key || _ready[key]) continue;
+            BOOL open = NO;
+            for (SGROptionsPage *page in _pages) if ([page.key isEqualToString:key]) open = YES;
+            if (open) continue;
+            _ready[key] = [self pageWithSections:[self sectionsOpenedBy:item] key:key title:item.title];
+            // One now, the next a moment later, so no frame waits on all of them.
+            [self buildAheadSoonAfter:0.05];
+            return;
+        }
+    }
+}
+
+- (void)buildAheadSoonAfter:(NSTimeInterval)delay {
+    __weak SGRPlayerMenuCard *weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [weakSelf buildAhead]; });
+}
+
 - (void)eachRow:(void (^)(SGROptionsRow *row))block {
-    for (SGROptionsPage *page in _pages)
+    for (SGROptionsPage *page in [self allPages])
         for (UIView *blockView in page.blocks)
             for (UIView *sub in blockView.subviews)
                 if ([sub isKindOfClass:SGROptionsRow.class]) block((SGROptionsRow *)sub);
@@ -735,7 +783,7 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     BOOL changed = NO;
     SGRPlayerMenuItem *item = [self itemForKey:key in:_sections];
     if (item) item.expansionHeight = height;
-    for (SGROptionsPage *page in _pages) {
+    for (SGROptionsPage *page in [self allPages]) {
         for (UIView *blockView in page.blocks) {
             for (UIView *sub in blockView.subviews) {
                 SGRPlayerMenuItem *embedded = objc_getAssociatedObject(sub, @selector(addSection:to:));
@@ -768,7 +816,12 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
 
 - (void)open:(SGRPlayerMenuItem *)item {
     SGROptionsPage *under = _pages.lastObject;
-    SGROptionsPage *page = [self pageWithSections:[self sectionsOpenedBy:item] key:item.key ?: item.title title:item.title];
+    NSString *key = item.key ?: item.title;
+    SGROptionsPage *page = _pages.count == 1 ? _ready[key] : nil;
+    if (page) [_ready removeObjectForKey:key];
+    else page = [self pageWithSections:[self sectionsOpenedBy:item] key:key title:item.title];
+    page.alpha = 1;
+    page.transform = CGAffineTransformIdentity;
     CGRect frame = under.frame;
     page.frame = CGRectOffset(frame, frame.size.width, 0);
     [_clip addSubview:page];
@@ -808,6 +861,8 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
         [self layoutIfNeeded];
     } completion:^(BOOL finished) {
         [page removeFromSuperview];
+        // Ready for the next time, as it was.
+        [self buildAheadSoonAfter:0.1];
     }];
     UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, nil);
 }
@@ -867,7 +922,9 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
 }
 
 - (void)dragged:(UIPanGestureRecognizer *)drag {
-    CGFloat by = MAX(0, [drag translationInView:self.superview].y);
+    CGFloat pulled = [drag translationInView:self.superview].y;
+    // Up, it gives a little and no more; down, it follows the finger.
+    CGFloat by = pulled >= 0 ? pulled : -8 * (1 - 1 / (1 - pulled / 40));
     if (drag.state == UIGestureRecognizerStateChanged) {
         self.transform = CGAffineTransformMakeTranslation(0, by);
         return;
@@ -875,11 +932,13 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     if (drag.state != UIGestureRecognizerStateEnded && drag.state != UIGestureRecognizerStateCancelled) return;
     BOOL away = drag.state == UIGestureRecognizerStateEnded && (by > 110 || [drag velocityInView:self.superview].y > 900);
     if (away && self.onEscape) {
+        _releaseSpeed = MAX(0, [drag velocityInView:self.superview].y);
         SGLog(@"options sheet: dragged down, closed");
         self.onEscape();
         return;
     }
-    [UIView animateWithDuration:0.45 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0
+    CGFloat speed = [drag velocityInView:self.superview].y;
+    [UIView animateWithDuration:0.5 delay:0 usingSpringWithDamping:0.86 initialSpringVelocity:fabs(by) > 1 ? -speed / by : 0
                         options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{
         self.transform = CGAffineTransformIdentity;
     } completion:nil];
@@ -904,13 +963,38 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     _backdrop.frame = bounds;
     _tint.frame = bounds;
     _grabber.frame = CGRectMake(round((bounds.size.width - 38) / 2), kGrabberTop, 38, kGrabberHeight);
-    self.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:bounds cornerRadius:kSheetCorner].CGPath;
+    [self shapeShadow:bounds];
     CGRect pageFrame = CGRectMake(0, self.topRoom, bounds.size.width, bounds.size.height - self.topRoom);
     for (SGROptionsPage *page in _pages) {
         // A page sliding (a transform) keeps its place; bounds and centre.
         page.bounds = (CGRect){CGPointZero, pageFrame.size};
         page.center = CGPointMake(CGRectGetMidX(pageFrame), CGRectGetMidY(pageFrame));
     }
+}
+
+// The shadow's shape, moving with the sheet's size in the same animation: a shadow path does not animate by itself,
+// and it jumped to the new size while the sheet glided there (12 December).
+- (void)shapeShadow:(CGRect)bounds {
+    CGPathRef path = [UIBezierPath bezierPathWithRoundedRect:bounds cornerRadius:kSheetCorner].CGPath;
+    CGPathRef now = self.layer.shadowPath;
+    if (now && CGPathEqualToPath(now, path)) return;
+    CABasicAnimation *sizing = nil;
+    for (NSString *key in self.layer.animationKeys) {
+        CAAnimation *animation = [self.layer animationForKey:key];
+        if ([animation isKindOfClass:CABasicAnimation.class] && [((CABasicAnimation *)animation).keyPath hasPrefix:@"bounds"]) {
+            sizing = (CABasicAnimation *)animation;
+            break;
+        }
+    }
+    if (sizing && now) {
+        CABasicAnimation *shadow = [sizing copy];
+        shadow.keyPath = @"shadowPath";
+        shadow.additive = NO;
+        shadow.fromValue = (__bridge id)(((CALayer *)self.layer.presentationLayer).shadowPath ?: now);
+        shadow.toValue = (__bridge id)path;
+        [self.layer addAnimation:shadow forKey:@"shadowPath"];
+    }
+    self.layer.shadowPath = path;
 }
 
 #pragma mark coming and going
@@ -924,10 +1008,12 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
         return;
     }
     self.transform = CGAffineTransformMakeTranslation(0, height + 40);
-    [UIView animateWithDuration:0.55 delay:0 usingSpringWithDamping:0.86 initialSpringVelocity:0
+    self.alpha = 1;
+    [UIView animateWithDuration:0.5 delay:0 usingSpringWithDamping:0.88 initialSpringVelocity:0
                         options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState animations:^{
         self.transform = CGAffineTransformIdentity;
     } completion:nil];
+    [self buildAheadSoon];
     // What it holds comes in just after it, one block after another, from a little below.
     if (_entered) return;
     _entered = YES;
@@ -946,10 +1032,14 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
 - (void)shrinkAway:(void (^)(void))completion {
     self.userInteractionEnabled = NO;
     CGFloat height = self.bounds.size.height;
-    [UIView animateWithDuration:0.28 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseIn
-                     animations:^{
-        if (SGRReduceMotion()) self.alpha = 0;
-        else self.transform = CGAffineTransformMakeTranslation(0, height + 40);
+    if (SGRReduceMotion()) {
+        [UIView animateWithDuration:0.2 animations:^{ self.alpha = 0; } completion:^(BOOL finished) { if (completion) completion(); }];
+        return;
+    }
+    CGFloat left = MAX(1, height + 40 - self.transform.ty);
+    [UIView animateWithDuration:0.42 delay:0 usingSpringWithDamping:1 initialSpringVelocity:_releaseSpeed / left
+                        options:UIViewAnimationOptionBeginFromCurrentState animations:^{
+        self.transform = CGAffineTransformMakeTranslation(0, height + 40);
     } completion:^(BOOL finished) {
         if (completion) completion();
     }];

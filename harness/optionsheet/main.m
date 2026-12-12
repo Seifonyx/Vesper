@@ -8,8 +8,8 @@
 //   2 a song's rows: 19, 11 and 9 across the top in that order, 27 at the bottom in red, Go to album and artist
 //   3 the song's sheet on a phone (390 wide): at the bottom, 8 in from the edges; the song's name at its top; every
 //     row's name whole on one line, none cut short; the big buttons side by side in one row
-//   4 Sound opened: a page of its own named Sound, with its view, the sheet's height that of the page; back, the
-//     first page again at its height
+//   4 Sound opened: a page of its own named Sound, with its view, the sheet's height that of the page and its shadow
+//     gliding to it with it; back, the first page again at its height
 //   5 Lyrics' Source: a choice tapped takes the checkmark from the one before
 //   6 a switch turned: its item on, its action run
 // The screenshot is kept. The log ends with "optionsheet checks: n of 6 right -- PASS".
@@ -50,6 +50,7 @@ static NSArray<NSString *> *playlistRows(void) {
 @property (nonatomic, strong) SGRPlayerMenuCard *card;
 @property (nonatomic) BOOL switched;
 @property (nonatomic) CGFloat firstHeight;
+@property (nonatomic) BOOL shadowMoved;
 @end
 
 @implementation HarnessDelegate
@@ -210,6 +211,8 @@ static NSArray<NSString *> *playlistRows(void) {
     NSLog(@"[harness] keep the screenshot");
     self.firstHeight = card.bounds.size.height;
     [card openPageForKey:@"spotifyglass.speedPitch"];
+    // The shadow's shape glides with the sheet's height (it jumped on the phone, 12 December).
+    self.shadowMoved = [card.layer animationForKey:@"shadowPath"] != nil;
     [self performSelector:@selector(soundOpen) withObject:nil afterDelay:1];
 }
 
@@ -226,8 +229,8 @@ static NSArray<NSString *> *playlistRows(void) {
     CGFloat height = card.bounds.size.height;
     BOOL fits = panel && visible(panel) && fabs(panel.bounds.size.height - 320) < 1 && fabs(height - card.preferredHeight) < 1 &&
                 [card.openPageKey isEqualToString:@"spotifyglass.speedPitch"];
-    check(named && fits, [NSString stringWithFormat:@"Sound opened: named %d, its view %@ (want 320 tall), the sheet %.0f tall (its page wants %.0f)",
-                                                   named, panel ? NSStringFromCGRect(panel.frame) : @"missing", height, card.preferredHeight]);
+    check(named && fits && self.shadowMoved, [NSString stringWithFormat:@"Sound opened: named %d, its view %@ (want 320 tall), the sheet %.0f tall (its page wants %.0f), its shadow moving with it %d",
+                                                   named, panel ? NSStringFromCGRect(panel.frame) : @"missing", height, card.preferredHeight, self.shadowMoved]);
     [card closePage];
     [self performSelector:@selector(backAgain) withObject:nil afterDelay:1];
 }

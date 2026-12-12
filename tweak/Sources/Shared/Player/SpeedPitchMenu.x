@@ -363,11 +363,23 @@ static CGFloat panelHeight(void) {
     // Pitch stays laid out under the switch when it folds away, so it fades where it was rather than moving.
     _panel.frame = CGRectMake(0, self.panelOnly ? 0 : kRowHeight, width,
                               kPresetHeight + kCaptionHeight * 3 + kSliderBlockHeight * 4 + kFollowHeight * 3 + kPanelBottom);
-    // The presets share the width, each as wide as the room allows, capsules of 34 points.
-    CGFloat gap = kGrid, presetWidth = floor((width - 2 * side - gap * (_presets.count - 1)) / MAX(1, _presets.count));
+    // The presets share the width as their names do, capsules of 34 points: each gets its name's width and an equal
+    // share of what is left, so "Slowed + reverb" is whole (on 12 December, at equal widths, it read "Slowe...reverb").
+    CGFloat gap = kGrid, room = width - 2 * side - gap * (_presets.count - 1), names = 0;
+    NSMutableArray<NSNumber *> *natural = [NSMutableArray array];
+    for (UIButton *preset in _presets) {
+        CGFloat need = ceil([[preset titleForState:UIControlStateNormal] sizeWithAttributes:@{NSFontAttributeName: preset.titleLabel.font}].width) + 20;
+        [natural addObject:@(need)];
+        names += need;
+    }
+    CGFloat spare = (room - names) / MAX(1, _presets.count), x = side;
     for (NSUInteger i = 0; i < _presets.count; i++) {
-        _presets[i].frame = CGRectMake(side + i * (presetWidth + gap), 6, presetWidth, 34);
+        // Short of room, each is shrunk in step and its words shrink to fit (minimumScaleFactor).
+        CGFloat presetWidth = floor(spare >= 0 ? natural[i].doubleValue + spare : natural[i].doubleValue * room / MAX(1, names));
+        _presets[i].frame = CGRectMake(x, 6, presetWidth, 34);
         _presets[i].layer.cornerRadius = 17;
+        _presets[i].titleLabel.lineBreakMode = NSLineBreakByClipping;
+        x += presetWidth + gap;
     }
     CGFloat y = kPresetHeight;
     BOOL follows = SGPlayerPitchFollowsSpeed();

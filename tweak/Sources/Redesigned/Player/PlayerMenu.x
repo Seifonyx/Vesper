@@ -21,6 +21,8 @@ static const NSTimeInterval kMenuAfterTap = 3;
 static const NSTimeInterval kRowsWait = 4;
 // The black behind the card; Spotify's dimming is 0.7, which is a sheet's and not a menu's.
 static const CGFloat kDimming = 0.42;   // the veil under the options sheet
+// How long the sheet waits for all of Spotify's rows before it rises with what it has.
+static const NSTimeInterval kRiseWait = 0.6;
 // A sheet hidden as its presentation begins and still without a menu taken over by then is shown again.
 static const NSTimeInterval kClaimWait = 1;
 // How often the table is looked at while the card waits for Spotify's rows.
@@ -242,7 +244,13 @@ static SGRPlayerMenuSpotifyRow *readRow(UITableViewCell *cell, NSIndexPath *inde
     }];
     SGRPlayerMenuSpotifyRow *row = [SGRPlayerMenuSpotifyRow new];
     row.indexPath = indexPath;
-    row.identifier = control.accessibilityIdentifier;
+    // Spotify's number for the row. A page's rows share some (12 December, a playlist: Edit playlist, Switch to video
+    // and Delete playlist were all "0", three more "Components.UI.ContextMenuRow"), so those are known by their words
+    // too, or a tap on one would fire another.
+    NSString *tag = control.accessibilityIdentifier;
+    BOOL number = tag.length && ![tag isEqualToString:@"0"] &&
+                  [tag rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet.invertedSet].location == NSNotFound;
+    row.identifier = number ? tag : [NSString stringWithFormat:@"%@|%@", tag, labels[0].text];
     row.title = labels[0].text;
     if (labels.count > 1) row.subtitle = labels[1].text;
     // "Lyrics • Off" is one label of Spotify's: its state goes under the words, the way the Music app puts it.
@@ -394,6 +402,8 @@ static void keepRows(NSArray<SGRPlayerMenuSpotifyRow *> *rows, NSString *signatu
 @property (nonatomic, strong) id speedObserver;
 @end
 
+static void closeCard(SGRPlayerMenuTakeover *t);
+
 @implementation SGRPlayerMenuTakeover
 - (void)dealloc {
     if (_speedObserver) [NSNotificationCenter.defaultCenter removeObserver:_speedObserver];
@@ -403,7 +413,9 @@ static void keepRows(NSArray<SGRPlayerMenuSpotifyRow *> *rows, NSString *signatu
 - (void)catcherTapped {
     UIViewController *sheet = self.sheet;
     SGLog(@"redesign player menu: a tap outside the card closes it");
-    [sheet dismissViewControllerAnimated:YES completion:nil];
+    // The sheet slides down itself; Spotify's, hidden, goes at once under it.
+    closeCard(self);
+    [sheet dismissViewControllerAnimated:NO completion:nil];
 }
 @end
 
@@ -521,8 +533,22 @@ static void closeCard(SGRPlayerMenuTakeover *t) {
     t.closing = YES;
     SGRPlayerMenuCard *card = t.card;
     UIControl *catcher = t.catcher;
+    // Into the window, out of the container of Spotify's sheet, which goes as soon as that sheet does: the options
+    // sheet slides all the way down and the veil fades whenever Spotify takes its container away (12 December: it
+    // could vanish halfway).
+    UIView *container = card.superview;
+    UIWindow *window = container.window;
+    if (window && container != window) {
+        CGPoint center = [container convertPoint:card.center toView:window];
+        CGRect veil = [container convertRect:catcher.frame toView:window];
+        [window addSubview:catcher];
+        [window addSubview:card];
+        catcher.frame = veil;
+        card.center = center;
+    }
     catcher.userInteractionEnabled = NO;
-    [UIView animateWithDuration:0.22 animations:^{ catcher.alpha = 0; } completion:^(BOOL finished) { [catcher removeFromSuperview]; }];
+    [UIView animateWithDuration:0.32 delay:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{ catcher.alpha = 0; }
+                     completion:^(BOOL finished) { [catcher removeFromSuperview]; }];
     [card shrinkAway:^{ [card removeFromSuperview]; }];
 }
 
@@ -911,14 +937,12 @@ static void fire(SGRPlayerMenuTakeover *t, SGRPlayerMenuSpotifyRow *row) {
     if (table) {
         withEveryCell(table, ^{
             UITableViewCell *cell = row.indexPath ? [table cellForRowAtIndexPath:row.indexPath] : nil;
-            UIControl *control = cell ? listRowIn(cell) : nil;
-            // The rows may have moved since they were read: the number is what the row is.
-            if (![control.accessibilityIdentifier isEqualToString:row.identifier]) {
-                control = nil;
-                for (UITableViewCell *visible in table.visibleCells) {
-                    UIControl *candidate = listRowIn(visible);
-                    if ([candidate.accessibilityIdentifier isEqualToString:row.identifier]) control = candidate;
-                }
+            // The rows may have moved since they were read: the row is what it is read as (its number, or its words
+            // where the number is shared), not where it was.
+            UIControl *control = cell && [readRow(cell, row.indexPath).identifier isEqualToString:row.identifier] ? listRowIn(cell) : nil;
+            if (!control) {
+                for (UITableViewCell *visible in table.visibleCells)
+                    if ([readRow(visible, nil).identifier isEqualToString:row.identifier]) control = listRowIn(visible);
             }
             if (!control) return;
             SGLog(@"redesign player menu: \"%@\" (%@) fired", row.title, row.identifier);
@@ -956,6 +980,8 @@ static void pass(SGRPlayerMenuTakeover *t) {
             if (strong && host) placeCard(strong, host);
         };
         t.card.onEscape = ^{ [weak catcherTapped]; };
+        // Unseen until it rises.
+        t.card.alpha = 0;
         showHeader(t);
         NSArray<SGRPlayerMenuSpotifyRow *> *last = t.page ? nil : lastRows();
         if (last.count) {
@@ -1011,6 +1037,13 @@ static void pass(SGRPlayerMenuTakeover *t) {
     }
 
     if (!t.grown) {
+        // Up once it has its rows, so it rises whole rather than growing as they come (12 December: a playlist's
+        // sheet rose small with Vesper's mark turning, then jumped taller); rows slow to come, it rises with the mark.
+        BOOL ready = (t.hasRows && t.complete) || t.provisional || CACurrentMediaTime() - t.tappedAt > kRiseWait;
+        if (!ready) {
+            placeCard(t, container);
+            return;
+        }
         t.grown = YES;
         placeCard(t, container);
         [t.card layoutIfNeeded];
