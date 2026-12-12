@@ -6,6 +6,12 @@
 #define SGRKeyPrettierIcons @"spotifyglass.redesign.prettierIcons"
 #define SGKeyHideExplicit @"spotifyglass.hideExplicit"
 
+// Vesper's colour, "starlight": a pale silver with a breath of the navy in it, #B7C4E2. It was a full blue, #4F72DB,
+// which on every switch, play button, checkmark and chosen tab (where Spotify had its green) read as forced; this one
+// sits with the graphite and the navy field instead of shouting over them, and Spotify's black glyphs read on it.
+// The native look keeps its own copy (Native/Appearance/Accent.x).
+#define SGRVesperAccentRGB 0xB7C4E2
+
 extern NSNotificationName const SGRAccentDidChangeNotification;
 
 UIColor *SGRAccentColor(void);   // nil while Spotify's own green is kept

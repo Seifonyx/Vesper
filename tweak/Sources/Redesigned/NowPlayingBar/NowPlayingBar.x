@@ -1,7 +1,7 @@
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRRepaint.h"
 #import "Redesigned/Kit/SGRTokens.h"
-#import "Redesigned/Kit/SGRWaveProgress.h"
+#import "Redesigned/Kit/SGRRimProgress.h"
 #import "Redesigned/Kit/SGRGlass.h"
 #import "Redesigned/Kit/SGRBridges.h"
 #import "Redesigned/Kit/SGRRestyle.h"
@@ -81,7 +81,7 @@ static CGFloat progressThickness(void) {
         ? MIN(5, MAX(0, [defaults doubleForKey:SGRKeyNowPlayingProgressThickness])) : 2;
 }
 
-// The progress is Vesper's wave (Redesigned/Kit/SGRWaveProgress.m).
+// The progress runs along the card's lower edge (Redesigned/Kit/SGRRimProgress.m).
 
 static BOOL isProgressLine(UIView *view, UIView *card) {
     if (view == card || !view.superview) return NO;
@@ -107,7 +107,7 @@ static void updateMiniProgress(void) {
     SPTPlayerState *state = SGPlayerState();
     double position = state.isPaused ? state.positionAsOfTimestamp : state.position;
     CGFloat progress = state.duration > 0 ? (CGFloat)(position / state.duration) : 0;
-    [(SGRWaveProgress *)custom setProgress:progress thickness:progressThickness() playing:!state.isPaused];
+    [(SGRRimProgress *)custom setProgress:progress thickness:progressThickness() playing:!state.isPaused];
 }
 
 // The line being sung over the artist's name (BarLyricLine.h); the artist while the card moves, is docked, or has no
@@ -140,15 +140,15 @@ static void ensureMiniProgress(UIView *card) {
         objc_setAssociatedObject(line, &kProgressAlphaKey, @(line.alpha), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
-    SGRWaveProgress *progress = objc_getAssociatedObject(card, &kProgressViewKey);
+    SGRRimProgress *progress = objc_getAssociatedObject(card, &kProgressViewKey);
     if (!progress) {
-        progress = [[SGRWaveProgress alloc] initWithFrame:CGRectZero];
+        progress = [[SGRRimProgress alloc] initWithFrame:CGRectZero];
         objc_setAssociatedObject(card, &kProgressViewKey, progress, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (progress.superview != card) [card addSubview:progress];
     [card bringSubviewToFront:progress];
     progress.frame = card.bounds;
-    progress.layer.cornerRadius = MIN(kCardRadius, card.bounds.size.height / 2);
+    progress.radius = MIN(kCardRadius, card.bounds.size.height / 2);
     sg_miniProgressView = progress;
     updateMiniProgress();
     if (!sg_progressTimer) {

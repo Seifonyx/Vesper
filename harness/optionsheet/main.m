@@ -13,7 +13,11 @@
 //     gliding to it with it; back, the first page again at its height
 //   5 Lyrics' Source: a choice tapped takes the checkmark from the one before
 //   6 a switch turned: its item on, its action run
-// The screenshot is kept. The log ends with "optionsheet checks: n of 6 right -- PASS".
+//   7 every option has its icon (the owner, 12 December 2026): each row drawn, on the Lyrics page and the first page,
+//     has a symbol at its start (switches, choices and the red row too); and every row the phone has shown (a
+//     playlist's 20, a song's, Vesper's own) has a symbol of its own for its words, not the plain one, and the system
+//     has that symbol
+// The screenshot is kept. The log ends with "optionsheet checks: n of 7 right -- PASS".
 #import <UIKit/UIKit.h>
 #import "Redesigned/Player/SGRPlayerMenu.h"
 #import "Redesigned/Player/SGROptionsGroups.h"
@@ -53,6 +57,8 @@ static NSArray<NSString *> *playlistRows(void) {
 @property (nonatomic) CGFloat firstHeight;
 @property (nonatomic) BOOL shadowMoved;
 @property (nonatomic) CGFloat risingAt;
+@property (nonatomic, strong) NSMutableArray<NSString *> *bare;
+@property (nonatomic) NSUInteger drawn;
 @end
 
 @implementation HarnessDelegate
@@ -287,6 +293,51 @@ static NSArray<NSString *> *playlistRows(void) {
         if ([item.key isEqualToString:@"blur"]) on = item.on.boolValue;
     }
     check(on && self.switched, [NSString stringWithFormat:@"the blur switch turned: on %d, its action run %d", on, self.switched]);
+    self.bare = [NSMutableArray array];
+    self.drawn = 0;
+    [self countIcons];
+    [self.card closePage];
+    [self performSelector:@selector(firstPageIcons) withObject:nil afterDelay:0.6];
+}
+
+// The rows drawn on the page on screen: each with a symbol at its start, left of its name.
+- (void)countIcons {
+    NSMutableArray<UIView *> *rows = [NSMutableArray array];
+    collect(self.card, NSClassFromString(@"SGROptionsRow"), rows);
+    for (UIView *row in rows) {
+        if (!visible(row)) continue;
+        SGRPlayerMenuItem *item = [row valueForKey:@"item"];
+        BOOL glyph = NO;
+        for (UIView *view in row.subviews) {
+            if (![view isKindOfClass:UIImageView.class] || view.hidden || !((UIImageView *)view).image) continue;
+            if (view.frame.size.width > 0 && CGRectGetMaxX(view.frame) < 44) glyph = YES;
+        }
+        self.drawn++;
+        if (!glyph) [self.bare addObject:item.title ?: @"?"];
+    }
+}
+
+- (void)firstPageIcons {
+    [self countIcons];
+    NSMutableArray<NSString *> *plain = [NSMutableArray array];
+    for (NSString *title in playlistRows()) {
+        SGROptionsPlacement *placement = SGROptionsPlacePageRow(title);
+        if (![UIImage systemImageNamed:placement.symbol ?: @""]) [plain addObject:title];
+    }
+    NSArray<NSString *> *songRows = @[@"Sleep timer", @"Show credits", @"Go to song radio", @"Hide song", @"Show Spotify Code", @"Report",
+                                      @"Add to Liked Songs", @"Remove from Liked Songs", @"Switch to video", @"Don't play this",
+                                      @"Go to album", @"Go to artist", @"Remove from this playlist", @"Add to Your Library", @"Download"];
+    for (NSString *title in songRows) {
+        SGROptionsPlacement *placement = SGROptionsPlaceSongRow(@"77", title);
+        if (![UIImage systemImageNamed:placement.symbol ?: @""]) [plain addObject:title];
+    }
+    for (NSString *title in @[@"Automatic", @"Imported LRC", @"Blur behind the lyrics", @"Replace Video", @"Remove Video"]) {
+        if (![UIImage systemImageNamed:SGROptionsSymbolFor(title) ?: @""]) [plain addObject:title];
+    }
+    BOOL shows = self.drawn >= 12 && !self.bare.count;
+    check(shows && !plain.count, [NSString stringWithFormat:@"every option has its icon: %lu rows drawn, without one %@; rows known without a symbol of their own %@",
+                                                            (unsigned long)self.drawn, self.bare.count ? [self.bare componentsJoinedByString:@", "] : @"none",
+                                                            plain.count ? [plain componentsJoinedByString:@", "] : @"none"]);
     NSLog(@"[harness] optionsheet checks: %lu of %lu right -- %@", (unsigned long)(checks - failures), (unsigned long)checks, failures ? @"FAIL" : @"PASS");
 }
 

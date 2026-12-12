@@ -26,7 +26,7 @@ UIColor *SGRSolidGlassFill(void);
 UIColor *SGRElevated(UIColor *field);
 UIColor *SGRHairline(void);
 // Vesper's look: a graphite surface (a Home tile, a card) a step above the black field, #1B1D22, and the deep navy
-// at the top of Home, #0F1C3C. The navy that marks what is on or chosen is the accent (SGRAccent, #4F72DB unpicked).
+// at the top of Home, #0F1C3C. What is on or chosen is marked in the accent (SGRAccent, starlight #B7C4E2, SGRAccent.h).
 UIColor *SGRGraphite(void);
 UIColor *SGRDusk(void);
 // What is chosen (the tab on screen): a plate of the accent at 30% under it, and the accent lifted halfway to white

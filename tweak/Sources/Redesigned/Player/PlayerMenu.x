@@ -600,7 +600,7 @@ static SGRPlayerMenuItem *itemFor(SGRPlayerMenuTakeover *t, SGRPlayerMenuSpotify
         closeCardThen(strong, 0.2, ^{ fire(strong, now); });
     };
     SGRPlayerMenuItem *item = [SGRPlayerMenuItem itemWithTitle:placement.title ?: row.title
-                                                         image:placement.on ? nil : image action:pick];
+                                                         image:image action:pick];
     if (placement.on) {
         // A switch: it turns, then Spotify's row is picked, which closes the sheet the way the row does.
         item.on = placement.on;
@@ -657,6 +657,15 @@ static NSString *lyricsSummary(void) {
     return timing.length ? [NSString stringWithFormat:@"%@ · %@", timing, source] : source;
 }
 
+// A lyrics source's symbol: its first letter in a circle (Musixmatch: m.circle), so each is told apart without
+// anyone's logo; Imported LRC and Automatic take theirs by their words (SGROptionsGroups.m).
+static UIImage *sourceSymbol(NSString *name) {
+    if (!name.length) return nil;
+    if ([name isEqualToString:@"Imported LRC"]) return symbol(SGROptionsSymbolFor(name));
+    unichar first = [name.lowercaseString characterAtIndex:0];
+    return first >= 'a' && first <= 'z' ? symbol([NSString stringWithFormat:@"%C.circle", first]) : nil;
+}
+
 // Lyrics, one page (was three rows: Timing, Background Blur, Source): Timing moves this song's lyrics earlier or
 // later (PlayerLyricsShift.h), Source picks where they come from, Background turns the blur behind them on or off.
 static SGRPlayerMenuItem *lyricsItem(SGRPlayerMenuTakeover *takeover) {
@@ -700,7 +709,7 @@ static SGRPlayerMenuItem *lyricsItem(SGRPlayerMenuTakeover *takeover) {
     [sources addObject:automatic];
     for (SGLyricsProvider *provider in SGLyricsAllProviders()) {
         NSString *key = provider.key, *name = provider.name;
-        SGRPlayerMenuItem *source = [SGRPlayerMenuItem itemWithTitle:name image:nil action:^{ pickSource(key, name); }];
+        SGRPlayerMenuItem *source = [SGRPlayerMenuItem itemWithTitle:name image:sourceSymbol(name) action:^{ pickSource(key, name); }];
         source.key = [@"spotifyglass.lyricsSource." stringByAppendingString:key];
         source.choice = YES;
         source.selected = [chosen isEqualToString:key];

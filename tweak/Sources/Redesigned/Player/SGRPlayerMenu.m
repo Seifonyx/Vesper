@@ -3,6 +3,7 @@
 #import "Settings/SGVesperArt.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "SGRPlayerMenu.h"
+#import "SGROptionsGroups.h"
 
 const CGFloat SGRPlayerMenuWidth = 440;
 
@@ -93,8 +94,6 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
 
 @interface SGROptionsRow : UIControl
 @property (nonatomic, readonly) SGRPlayerMenuItem *item;
-// A destructive row alone in its group: its name in the middle, in red.
-@property (nonatomic) BOOL centred;
 - (instancetype)initWithItem:(SGRPlayerMenuItem *)item;
 - (void)showValue:(NSString *)value;
 - (void)showSelected:(BOOL)selected;
@@ -116,8 +115,12 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     _highlight.alpha = 0;
     _highlight.userInteractionEnabled = NO;
     [self addSubview:_highlight];
-    if (item.image) {
-        _glyph = [[UIImageView alloc] initWithImage:[item.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
+    // Every row has its symbol: the caller's, else one for its words (SGROptionsGroups.m), else a plain one.
+    NSString *named = item.image ? nil : SGROptionsSymbolFor(item.title);
+    if (!item.image && !named && item.title.length) SGLog(@"options sheet: \"%@\" has no symbol of its own, given the plain one", item.title);
+    UIImage *image = item.image ?: symbolNamed(named ?: SGROptionsFallbackSymbol, 17, UIImageSymbolWeightRegular);
+    if (image) {
+        _glyph = [[UIImageView alloc] initWithImage:[image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
         _glyph.tintColor = color;
         _glyph.userInteractionEnabled = NO;
         [self addSubview:_glyph];
@@ -197,12 +200,6 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     CGRect bounds = self.bounds;
     CGFloat height = bounds.size.height, width = bounds.size.width;
     _highlight.frame = bounds;
-    if (self.centred) {
-        _glyph.hidden = YES;
-        _title.textAlignment = NSTextAlignmentCenter;
-        _title.frame = CGRectMake(kRowLead, 0, width - 2 * kRowLead, height);
-        return;
-    }
     CGFloat x = kRowLead;
     if (_glyph) {
         placeGlyph(_glyph, CGRectMake(x, round((height - kGlyphBox) / 2), kGlyphBox, kGlyphBox));
@@ -545,7 +542,6 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     group.layer.cornerCurve = kCACornerCurveContinuous;
     group.clipsToBounds = YES;
     UIView *previous = nil;
-    BOOL lone = section.items.count == 1;
     for (SGRPlayerMenuItem *item in section.items) {
         UIView *view;
         CGFloat height;
@@ -557,7 +553,6 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
             height = item.expansionHeight;
         } else {
             SGROptionsRow *row = [[SGROptionsRow alloc] initWithItem:item];
-            row.centred = item.destructive && lone;
             if (!item.on) [row addTarget:self action:@selector(rowTapped:) forControlEvents:UIControlEventTouchUpInside];
             view = row;
             height = kRowHeight;

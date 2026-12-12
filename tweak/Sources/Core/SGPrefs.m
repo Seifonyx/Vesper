@@ -3,7 +3,7 @@
 
 NSArray<NSString *> *SGLookFixedKeys(void) {
     return @[
-        // the colour: Vesper's blue in both looks
+        // the colour: Vesper's starlight in both looks
         @"spotifyglass.redesign.accent", @"spotifyglass.redesign.accent.auto", @"spotifyglass.accent", @"spotifyglass.amoled",
         // the playing sign, always Vesper's mark; the checkmark and badges, Vesper's own
         @"spotifyglass.redesign.playingsign", @"spotifyglass.playingsign", @"spotifyglass.redesign.plaincheck",

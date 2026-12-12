@@ -6,6 +6,12 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.14
+### Improved
+- Every option in the options sheet has its icon, the switches, the lyrics sources and Delete included.
+- The playing bar's progress is a fine line along the bar's lower edge, curving up into both corners with the glass. It's lit while the song plays, dims when you pause, and glides when you skip ahead.
+- Vesper's colour is calmer: a pale silver-blue instead of the strong blue, on switches, play buttons, checkmarks and the chosen tab.
+
 ## 0.62.0.13
 ### Improved
 - The options sheet really slides now: it rises from the bottom instead of appearing at once, and closes by sliding down before anything else happens, without jumping.

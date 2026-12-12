@@ -27,3 +27,7 @@ typedef NS_ENUM(NSInteger, SGROptionsPlace) {
 SGROptionsPlacement *SGROptionsPlaceSongRow(NSString *identifier, NSString *title);
 // A row of a page's sheet (a playlist, an album).
 SGROptionsPlacement *SGROptionsPlacePageRow(NSString *title);
+// The symbol for a row by its words, every row of the sheet having one (Spotify's own and Vesper's), or nil for words
+// not known here: the row then takes Spotify's own glyph, else SGROptionsFallbackSymbol.
+NSString *SGROptionsSymbolFor(NSString *title);
+extern NSString *const SGROptionsFallbackSymbol;
