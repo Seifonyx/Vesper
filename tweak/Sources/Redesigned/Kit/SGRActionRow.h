@@ -27,3 +27,5 @@ SGRMirrorButton *SGRPinnedMore(UIView *page, const void *key, UIView *source);
 // A sheet opening within this long of a tap on a pinned ⋯ is that page's context menu.
 static const NSTimeInterval SGRPinnedMoreWindow = 3;
 UIView *SGRPinnedMoreRecentPage(void);
+// The tap taken: its sheet is being shown, so the next sheet is not also that page's.
+void SGRPinnedMoreConsume(void);

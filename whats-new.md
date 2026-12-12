@@ -6,6 +6,14 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.11
+### New
+- A new options sheet for a song and a playlist. It rises from the bottom with the song or playlist at the top, the three things you do most as big buttons, then a few named groups where every name fits on one line. Sound and Lyrics open as their own page inside the sheet, and rarely used options sit under More.
+- A playlist's options went from 20 rows to 11: Edit, In your library (Downloaded, Private and On your profile are now switches), More, and Delete on its own.
+- Lyrics Timing, Source and Background blur are now one Lyrics page. Lock Screen Style left the song's options; it's in Settings › Lock Screen.
+### Fixed
+- Dragging the Boost slider no longer closes the song's options.
+
 ## 0.62.0.10
 ### Improved
 - Test builds: the test's banner at the top can be tapped or swiped up to tuck it into a small pill at the edge of the screen, and tapped to bring it back. It comes back by itself with the next instruction, and keeps out of the way while you make a screen recording for a test.

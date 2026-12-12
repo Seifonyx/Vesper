@@ -1,35 +1,54 @@
+#import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "Settings/SGVesperArt.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "SGRPlayerMenu.h"
 
-const CGFloat SGRPlayerMenuWidth = 272;
+const CGFloat SGRPlayerMenuWidth = 440;
 
-static const CGFloat kCorner = 26;
-static const CGFloat kLead = 18, kGlyphBox = 22, kTextX = 54, kTrail = 18, kChevronBox = 20;
-static const CGFloat kRowPadding = 9, kRowMin = 40, kSectionPadding = 6;
-static const CGFloat kTileTop = 14, kTileGlyph = 24, kTileGap = 6, kTileBottom = 12, kTileSide = 6;
-static const CGFloat kSeparatorInset = 20;
-static const CGFloat kLoadingHeight = 72;
+// The sheet: its corners concentric with the screen's, its content inset from them.
+static const CGFloat kSheetCorner = 34, kPad = 14, kGrabberTop = 8, kGrabberHeight = 5, kGrabberGap = 12;
+// The header: a cover, a name and who.
+static const CGFloat kCover = 52, kCoverCorner = 9, kHeaderBottom = 14;
+// The big buttons.
+static const CGFloat kTileHeight = 68, kTileGap = 8;
+// Groups and their rows.
+static const CGFloat kGroupCorner = 18, kGroupGap = 10, kGroupTitleHeight = 26, kRowHeight = 50;
+static const CGFloat kRowLead = 14, kGlyphBox = 22, kTextAfterGlyph = 12, kRowTrail = 14, kChevronBox = 14;
+// A page's own top bar: its back button and its name.
+static const CGFloat kNavHeight = 46, kBackSide = 34;
+static const CGFloat kLoadingHeight = 96;
 
-static UIColor *rowColor(SGRPlayerMenuItem *item) {
-    return item.destructive ? UIColor.systemRedColor : SGRPrimary();
+static UIColor *groupFill(void) {
+    return [UIColor colorWithWhite:1 alpha:0.055];
 }
 
-static UIFont *titleFont(void) {
-    return SGRFont(UIFontTextStyleBody, UIFontWeightRegular, UIContentSizeCategoryExtraExtraLarge);
+static UIColor *pressedFill(void) {
+    return [UIColor colorWithWhite:1 alpha:0.10];
 }
 
-static UIFont *subtitleFont(void) {
-    return SGRFont(UIFontTextStyleSubheadline, UIFontWeightRegular, UIContentSizeCategoryExtraExtraLarge);
+static UIFont *rowFont(void) {
+    return SGRFont(UIFontTextStyleBody, UIFontWeightRegular, UIContentSizeCategoryExtraLarge);
+}
+
+static UIFont *valueFont(void) {
+    return SGRFont(UIFontTextStyleSubheadline, UIFontWeightRegular, UIContentSizeCategoryExtraLarge);
+}
+
+static UIFont *groupTitleFont(void) {
+    return SGRFont(UIFontTextStyleFootnote, UIFontWeightSemibold, UIContentSizeCategoryExtraLarge);
 }
 
 static UIFont *tileFont(void) {
-    return SGRFont(UIFontTextStyleFootnote, UIFontWeightRegular, UIContentSizeCategoryExtraLarge);
+    return SGRFont(UIFontTextStyleFootnote, UIFontWeightMedium, UIContentSizeCategoryLarge);
 }
 
 static CGFloat hairline(UIView *view) {
     return 1 / MAX(view.traitCollection.displayScale, 1);
+}
+
+static UIImage *symbolNamed(NSString *name, CGFloat size, UIImageSymbolWeight weight) {
+    return [UIImage systemImageNamed:name withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:size weight:weight]];
 }
 
 // A symbol keeps the size it was made at; a picture of Spotify's is fitted to the box.
@@ -37,11 +56,6 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     glyph.contentMode = glyph.image.isSymbolImage ? UIViewContentModeCenter : UIViewContentModeScaleAspectFit;
     glyph.frame = glyph.image.isSymbolImage ? box : CGRectInset(box, 1, 1);
 }
-
-@interface SGRPlayerMenuItem ()
-// Opens in place rather than doing something.
-@property (nonatomic, readonly) BOOL opens;
-@end
 
 @implementation SGRPlayerMenuItem
 + (instancetype)itemWithTitle:(NSString *)title image:(UIImage *)image action:(void (^)(void))action {
@@ -53,7 +67,7 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
 }
 
 - (BOOL)opens {
-    return self.children.count || self.makeExpansion;
+    return !self.on && (self.children.count || self.makeExpansion || self.pageSections.count);
 }
 @end
 
@@ -64,112 +78,157 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     section.tiles = tiles;
     return section;
 }
+
++ (instancetype)sectionWithTitle:(NSString *)title items:(NSArray<SGRPlayerMenuItem *> *)items {
+    SGRPlayerMenuSection *section = [self new];
+    section.title = title;
+    section.items = items;
+    return section;
+}
 @end
 
 #pragma mark - a row
 
-@interface SGRPlayerMenuRow : UIControl
+@class SGRPlayerMenuCard;
+
+@interface SGROptionsRow : UIControl
 @property (nonatomic, readonly) SGRPlayerMenuItem *item;
-@property (nonatomic) BOOL expanded;
+// A destructive row alone in its group: its name in the middle, in red.
+@property (nonatomic) BOOL centred;
 - (instancetype)initWithItem:(SGRPlayerMenuItem *)item;
-- (CGFloat)heightForWidth:(CGFloat)width;
-- (void)showSubtitle:(NSString *)subtitle;
+- (void)showValue:(NSString *)value;
+- (void)showSelected:(BOOL)selected;
+@property (nonatomic, readonly) UISwitch *toggle;
 @end
 
-@implementation SGRPlayerMenuRow {
+@implementation SGROptionsRow {
     UIView *_highlight;
-    UIImageView *_glyph, *_chevron;
-    UILabel *_title, *_subtitle;
+    UIImageView *_glyph, *_trail;
+    UILabel *_title, *_value;
 }
 
 - (instancetype)initWithItem:(SGRPlayerMenuItem *)item {
     if (!(self = [super initWithFrame:CGRectZero])) return nil;
     _item = item;
-    UIColor *color = rowColor(item);
-
+    UIColor *color = item.destructive ? UIColor.systemRedColor : SGRPrimary();
     _highlight = [UIView new];
-    _highlight.backgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
+    _highlight.backgroundColor = pressedFill();
     _highlight.alpha = 0;
     _highlight.userInteractionEnabled = NO;
     [self addSubview:_highlight];
-
-    _glyph = [[UIImageView alloc] initWithImage:[item.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
-    _glyph.tintColor = color;
+    if (item.image) {
+        _glyph = [[UIImageView alloc] initWithImage:[item.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
+        _glyph.tintColor = color;
+        _glyph.userInteractionEnabled = NO;
+        [self addSubview:_glyph];
+    }
     _title = [UILabel new];
-    _title.font = titleFont();
+    _title.font = rowFont();
     _title.textColor = color;
-    _title.numberOfLines = 2;
+    _title.numberOfLines = 1;
+    _title.lineBreakMode = NSLineBreakByTruncatingTail;
+    _title.adjustsFontSizeToFitWidth = YES;
+    _title.minimumScaleFactor = 0.85;
     _title.text = item.title;
-    _subtitle = [UILabel new];
-    _subtitle.font = subtitleFont();
-    _subtitle.textColor = item.destructive ? [color colorWithAlphaComponent:0.7] : SGRSecondary();
-    _subtitle.text = item.subtitle;
-    for (UIView *view in @[_glyph, _title, _subtitle]) {
-        view.userInteractionEnabled = NO;
-        [self addSubview:view];
+    _title.userInteractionEnabled = NO;
+    [self addSubview:_title];
+    _value = [UILabel new];
+    _value.font = valueFont();
+    _value.textColor = SGRSecondary();
+    _value.textAlignment = NSTextAlignmentRight;
+    _value.lineBreakMode = NSLineBreakByTruncatingTail;
+    _value.text = item.subtitle;
+    _value.userInteractionEnabled = NO;
+    [self addSubview:_value];
+    if (item.on) {
+        _toggle = [UISwitch new];
+        _toggle.on = item.on.boolValue;
+        _toggle.onTintColor = SGRAccent();
+        _toggle.accessibilityLabel = item.title;
+        [_toggle addTarget:self action:@selector(toggled) forControlEvents:UIControlEventValueChanged];
+        [self addSubview:_toggle];
+    } else if (item.opens || item.selected) {
+        _trail = [[UIImageView alloc] initWithImage:item.opens ? symbolNamed(@"chevron.right", 13, UIImageSymbolWeightSemibold)
+                                                                : symbolNamed(@"checkmark", 15, UIImageSymbolWeightSemibold)];
+        _trail.tintColor = item.opens ? [UIColor colorWithWhite:1 alpha:0.3] : SGRAccent();
+        _trail.contentMode = UIViewContentModeCenter;
+        _trail.userInteractionEnabled = NO;
+        [self addSubview:_trail];
     }
-    if (item.opens) {
-        UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold];
-        _chevron = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.down" withConfiguration:config]];
-        _chevron.tintColor = SGRSecondary();
-        _chevron.contentMode = UIViewContentModeCenter;
-        _chevron.userInteractionEnabled = NO;
-        [self addSubview:_chevron];
-    }
-
     self.enabled = !item.disabled;
     self.alpha = item.disabled ? 0.4 : 1;
-    self.isAccessibilityElement = YES;
-    self.accessibilityTraits = UIAccessibilityTraitButton | (item.disabled ? UIAccessibilityTraitNotEnabled : 0);
-    [self describe];
+    self.isAccessibilityElement = !_toggle;
+    self.accessibilityTraits = UIAccessibilityTraitButton | (item.disabled ? UIAccessibilityTraitNotEnabled : 0) |
+                               (item.selected ? UIAccessibilityTraitSelected : 0);
+    self.accessibilityLabel = item.title;
+    self.accessibilityValue = item.subtitle;
     return self;
 }
 
-- (void)describe {
-    self.accessibilityLabel = self.item.title;
-    NSMutableArray<NSString *> *value = [NSMutableArray array];
-    if (_subtitle.text.length) [value addObject:_subtitle.text];
-    if (self.item.opens) [value addObject:self.expanded ? @"Expanded" : @"Collapsed"];
-    self.accessibilityValue = value.count ? [value componentsJoinedByString:@", "] : nil;
+- (void)toggled {
+    self.item.on = @(_toggle.on);
+    [[UISelectionFeedbackGenerator new] selectionChanged];
+    if (self.item.action) self.item.action();
 }
 
-- (void)setExpanded:(BOOL)expanded {
-    _expanded = expanded;
-    _chevron.transform = expanded ? CGAffineTransformMakeRotation(M_PI - 0.0001) : CGAffineTransformIdentity;
-    [self describe];
-}
-
-- (void)showSubtitle:(NSString *)subtitle {
-    if ([_subtitle.text isEqualToString:subtitle] || (!_subtitle.text.length && !subtitle.length)) return;
-    _subtitle.text = subtitle;
-    [self describe];
+- (void)showValue:(NSString *)value {
+    _value.text = value;
+    self.accessibilityValue = value;
     [self setNeedsLayout];
 }
 
-- (CGFloat)textWidth:(CGFloat)width {
-    return MAX(0, width - kTextX - kTrail - (_chevron ? kChevronBox + 4 : 0));
-}
-
-- (CGFloat)heightForWidth:(CGFloat)width {
-    CGFloat text = [self textWidth:width];
-    CGFloat height = ceil([_title sizeThatFits:CGSizeMake(text, CGFLOAT_MAX)].height);
-    if (_subtitle.text.length) height += 1 + ceil([_subtitle sizeThatFits:CGSizeMake(text, CGFLOAT_MAX)].height);
-    return MAX(kRowMin, height + 2 * kRowPadding);
+- (void)showSelected:(BOOL)selected {
+    self.item.selected = selected;
+    if (!_trail && selected) {
+        _trail = [[UIImageView alloc] initWithImage:symbolNamed(@"checkmark", 15, UIImageSymbolWeightSemibold)];
+        _trail.tintColor = SGRAccent();
+        _trail.contentMode = UIViewContentModeCenter;
+        _trail.userInteractionEnabled = NO;
+        [self addSubview:_trail];
+    }
+    if (!self.item.opens) _trail.hidden = !selected;
+    self.accessibilityTraits = selected ? self.accessibilityTraits | UIAccessibilityTraitSelected
+                                        : self.accessibilityTraits & ~UIAccessibilityTraitSelected;
+    [self setNeedsLayout];
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGRect bounds = self.bounds;
+    CGFloat height = bounds.size.height, width = bounds.size.width;
     _highlight.frame = bounds;
-    placeGlyph(_glyph, CGRectMake(kLead, round((bounds.size.height - kGlyphBox) / 2), kGlyphBox, kGlyphBox));
-    CGFloat text = [self textWidth:bounds.size.width];
-    CGFloat titleHeight = ceil([_title sizeThatFits:CGSizeMake(text, CGFLOAT_MAX)].height);
-    CGFloat subtitleHeight = _subtitle.text.length ? ceil([_subtitle sizeThatFits:CGSizeMake(text, CGFLOAT_MAX)].height) : 0;
-    CGFloat y = round((bounds.size.height - titleHeight - (subtitleHeight ? subtitleHeight + 1 : 0)) / 2);
-    _title.frame = CGRectMake(kTextX, y, text, titleHeight);
-    _subtitle.frame = CGRectMake(kTextX, y + titleHeight + 1, text, subtitleHeight);
-    _subtitle.hidden = subtitleHeight == 0;
-    _chevron.frame = CGRectMake(bounds.size.width - kTrail - kChevronBox, round((bounds.size.height - kChevronBox) / 2), kChevronBox, kChevronBox);
+    if (self.centred) {
+        _title.textAlignment = NSTextAlignmentCenter;
+        _title.frame = CGRectMake(kRowLead, 0, width - 2 * kRowLead, height);
+        return;
+    }
+    CGFloat x = kRowLead;
+    if (_glyph) {
+        placeGlyph(_glyph, CGRectMake(x, round((height - kGlyphBox) / 2), kGlyphBox, kGlyphBox));
+        x += kGlyphBox + kTextAfterGlyph;
+    }
+    CGFloat right = width - kRowTrail;
+    if (_toggle) {
+        CGSize size = _toggle.intrinsicContentSize;
+        _toggle.frame = CGRectMake(right - size.width, round((height - size.height) / 2), size.width, size.height);
+        right -= size.width + 10;
+    } else if (_trail && !_trail.hidden) {
+        _trail.frame = CGRectMake(right - kChevronBox, round((height - kChevronBox) / 2), kChevronBox, kChevronBox);
+        right -= kChevronBox + 8;
+    }
+    // The name first, whole: the value gets the room left, and when both do not fit, at most 45% of the row,
+    // cut short at its end.
+    CGFloat room = MAX(0, right - x);
+    CGFloat titleWidth = MIN(room, ceil([_title sizeThatFits:CGSizeMake(CGFLOAT_MAX, height)].width));
+    CGFloat valueWidth = 0;
+    if (_value.text.length) {
+        CGFloat wanted = ceil([_value sizeThatFits:CGSizeMake(CGFLOAT_MAX, height)].width);
+        valueWidth = titleWidth + 12 + wanted <= room ? wanted : MIN(wanted, MAX(room - titleWidth - 12, room * 0.45));
+        titleWidth = MIN(titleWidth, MAX(0, room - 12 - valueWidth));
+    }
+    _title.frame = CGRectMake(x, 0, titleWidth, height);
+    _value.frame = CGRectMake(right - valueWidth, 0, valueWidth, height);
+    _value.hidden = valueWidth < 24;
 }
 
 - (void)setHighlighted:(BOOL)highlighted {
@@ -180,16 +239,14 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
 
 @end
 
-#pragma mark - a tile
+#pragma mark - a big button
 
-@interface SGRPlayerMenuTile : UIControl
+@interface SGROptionsTile : UIControl
 @property (nonatomic, readonly) SGRPlayerMenuItem *item;
 - (instancetype)initWithItem:(SGRPlayerMenuItem *)item;
-- (CGFloat)heightForWidth:(CGFloat)width;
 @end
 
-@implementation SGRPlayerMenuTile {
-    UIView *_highlight;
+@implementation SGROptionsTile {
     UIImageView *_glyph;
     UILabel *_title;
 }
@@ -197,114 +254,175 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
 - (instancetype)initWithItem:(SGRPlayerMenuItem *)item {
     if (!(self = [super initWithFrame:CGRectZero])) return nil;
     _item = item;
-    UIColor *color = rowColor(item);
-    _highlight = [UIView new];
-    _highlight.backgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
-    _highlight.layer.cornerRadius = 14;
-    _highlight.layer.cornerCurve = kCACornerCurveContinuous;
-    _highlight.alpha = 0;
-    [self addSubview:_highlight];
+    self.backgroundColor = groupFill();
+    self.layer.cornerRadius = kGroupCorner;
+    self.layer.cornerCurve = kCACornerCurveContinuous;
     UIImage *image = item.image;
-    if (image.isSymbolImage) {
-        image = [image imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:20 weight:UIImageSymbolWeightMedium]];
-    }
+    if (image.isSymbolImage) image = [image imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightMedium]];
     _glyph = [[UIImageView alloc] initWithImage:[image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
-    _glyph.tintColor = color;
+    _glyph.tintColor = SGRPrimary();
     _title = [UILabel new];
     _title.font = tileFont();
-    _title.textColor = color;
+    _title.textColor = SGRPrimary();
     _title.textAlignment = NSTextAlignmentCenter;
-    _title.numberOfLines = 2;
+    _title.adjustsFontSizeToFitWidth = YES;
+    _title.minimumScaleFactor = 0.8;
     _title.text = item.title;
-    for (UIView *view in @[_highlight, _glyph, _title]) view.userInteractionEnabled = NO;
-    [self addSubview:_glyph];
-    [self addSubview:_title];
+    for (UIView *view in @[_glyph, _title]) {
+        view.userInteractionEnabled = NO;
+        [self addSubview:view];
+    }
     self.enabled = !item.disabled;
     self.alpha = item.disabled ? 0.4 : 1;
     self.isAccessibilityElement = YES;
-    self.accessibilityTraits = UIAccessibilityTraitButton | (item.disabled ? UIAccessibilityTraitNotEnabled : 0);
+    self.accessibilityTraits = UIAccessibilityTraitButton;
     self.accessibilityLabel = item.title;
     return self;
-}
-
-- (CGFloat)heightForWidth:(CGFloat)width {
-    CGFloat text = ceil([_title sizeThatFits:CGSizeMake(MAX(0, width - 2 * kTileSide), CGFLOAT_MAX)].height);
-    return kTileTop + kTileGlyph + kTileGap + text + kTileBottom;
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGRect bounds = self.bounds;
-    _highlight.frame = CGRectInset(bounds, 4, 4);
-    placeGlyph(_glyph, CGRectMake(round((bounds.size.width - kTileGlyph) / 2), kTileTop, kTileGlyph, kTileGlyph));
-    CGFloat width = MAX(0, bounds.size.width - 2 * kTileSide);
-    CGFloat text = ceil([_title sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)].height);
-    _title.frame = CGRectMake(kTileSide, kTileTop + kTileGlyph + kTileGap, width, text);
+    placeGlyph(_glyph, CGRectMake(round((bounds.size.width - 24) / 2), 12, 24, 24));
+    _title.frame = CGRectMake(6, 41, bounds.size.width - 12, 18);
 }
 
 - (void)setHighlighted:(BOOL)highlighted {
     [super setHighlighted:highlighted];
-    if (highlighted) _highlight.alpha = 1;
-    else [UIView animateWithDuration:0.25 delay:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{ self->_highlight.alpha = 0; } completion:nil];
+    [UIView animateWithDuration:highlighted ? 0.08 : 0.3 delay:0 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState animations:^{
+        self.backgroundColor = highlighted ? pressedFill() : groupFill();
+        self.transform = highlighted && !SGRReduceMotion() ? CGAffineTransformMakeScale(0.96, 0.96) : CGAffineTransformIdentity;
+    } completion:nil];
 }
 
 @end
 
-// Up to three tiles side by side.
-@interface SGRPlayerMenuTiles : UIView
+// The big buttons side by side, as wide as the row they are in.
+@interface SGROptionsTiles : UIView
 @end
 
-@implementation SGRPlayerMenuTiles
+@implementation SGROptionsTiles
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    NSUInteger count = self.subviews.count;
+    if (!count) return;
+    CGFloat width = (self.bounds.size.width - kTileGap * (count - 1)) / count;
+    [self.subviews enumerateObjectsUsingBlock:^(UIView *tile, NSUInteger i, BOOL *stop) {
+        // Bounds and centre: a tile pressed is scaled.
+        tile.bounds = CGRectMake(0, 0, width, kTileHeight);
+        tile.center = CGPointMake(i * (width + kTileGap) + width / 2, kTileHeight / 2);
+    }];
+}
 @end
 
-#pragma mark - what a row opens onto
+#pragma mark - a page
 
-// Clips what it holds to the height it is given, so it can open from nothing.
-@interface SGRPlayerMenuExpansion : UIView
-@property (nonatomic, weak) SGRPlayerMenuRow *row;
-@property (nonatomic, strong) UIView *content;   // the caller's view, or nil for rows
-@property (nonatomic, copy) NSArray<SGRPlayerMenuRow *> *rows;
+// One page of the sheet: the first (the header, the big buttons, the groups) or one a row opened (a top bar with
+// its back button, then its groups). Its views are laid out from a plan of blocks in order.
+@interface SGROptionsPage : UIView
+@property (nonatomic, copy) NSString *key;          // the row it was opened from; nil for the first
+@property (nonatomic, readonly) UIScrollView *scroll;
+@property (nonatomic, strong) UIView *nav;
+@property (nonatomic, strong) NSMutableArray<UIView *> *blocks;   // header, tiles, group titles, groups, in order
+@property (nonatomic, strong) NSMapTable<UIView *, NSNumber *> *heights;   // fixed heights (embeds, titles)
+- (CGFloat)contentHeightForWidth:(CGFloat)width;
 @end
 
-@implementation SGRPlayerMenuExpansion
+@implementation SGROptionsPage
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
-    self.clipsToBounds = YES;
+    _scroll = [UIScrollView new];
+    _scroll.showsHorizontalScrollIndicator = NO;
+    _scroll.alwaysBounceVertical = NO;
+    _scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    [self addSubview:_scroll];
+    _blocks = [NSMutableArray array];
+    _heights = [NSMapTable weakToStrongObjectsMapTable];
     return self;
 }
 
-- (CGFloat)fullHeightForWidth:(CGFloat)width {
-    if (self.content || self.row.item.makeExpansion) return self.row.item.expansionHeight;
+- (void)addBlock:(UIView *)block height:(CGFloat)height {
+    [_blocks addObject:block];
+    [_heights setObject:@(height) forKey:block];
+    [_scroll addSubview:block];
+}
+
+- (CGFloat)heightOf:(UIView *)block width:(CGFloat)width {
+    NSNumber *fixed = [_heights objectForKey:block];
+    if (fixed.doubleValue >= 0) return fixed.doubleValue;
+    // A group: the sum of what it holds.
     CGFloat height = 0;
-    for (SGRPlayerMenuRow *row in self.rows) height += [row heightForWidth:width];
+    for (UIView *sub in block.subviews) {
+        NSNumber *row = [_heights objectForKey:sub];
+        height += row ? row.doubleValue : 0;
+    }
     return height;
+}
+
+- (CGFloat)contentHeightForWidth:(CGFloat)width {
+    CGFloat y = _nav ? kNavHeight : 0;
+    for (UIView *block in _blocks) y += [self heightOf:block width:width];
+    return ceil(y + kPad);
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat width = self.bounds.size.width;
-    // Laid out at their full height whatever the clip shows, so they slide into view rather than squash.
-    if (self.content) self.content.frame = CGRectMake(0, 0, width, self.row.item.expansionHeight);
+    CGRect bounds = self.bounds;
+    CGFloat width = bounds.size.width, inner = width - 2 * kPad;
+    CGFloat top = 0;
+    if (_nav) {
+        _nav.frame = CGRectMake(0, 0, width, kNavHeight);
+        top = kNavHeight;
+    }
+    _scroll.frame = CGRectMake(0, top, width, bounds.size.height - top);
     CGFloat y = 0;
-    for (SGRPlayerMenuRow *row in self.rows) {
-        CGFloat height = [row heightForWidth:width];
-        row.frame = CGRectMake(0, y, width, height);
+    for (UIView *block in _blocks) {
+        CGFloat height = [self heightOf:block width:width];
+        // Transforms (the entrance) are left alone: bounds and centre.
+        block.bounds = CGRectMake(0, 0, inner, height);
+        block.center = CGPointMake(kPad + inner / 2, y + height / 2);
+        // A group's rows, one under another, a hairline between them from the words.
+        CGFloat rowY = 0;
+        UIView *previous = nil;
+        for (UIView *sub in block.subviews) {
+            NSNumber *rowHeight = [_heights objectForKey:sub];
+            if (!rowHeight) continue;
+            sub.frame = CGRectMake(0, rowY, inner, rowHeight.doubleValue);
+            rowY += rowHeight.doubleValue;
+            previous = sub;
+        }
+        for (UIView *sub in block.subviews) {
+            if (![sub.accessibilityIdentifier isEqualToString:@"vesper.options.separator"]) continue;
+            UIView *above = objc_getAssociatedObject(sub, @selector(layoutSubviews));
+            CGFloat lead = [above isKindOfClass:SGROptionsRow.class] && ((SGROptionsRow *)above).item.image ? kRowLead + kGlyphBox + kTextAfterGlyph : kRowLead;
+            sub.frame = CGRectMake(lead, CGRectGetMaxY(above.frame) - hairline(self), inner - lead, hairline(self));
+            [block bringSubviewToFront:sub];
+        }
+        (void)previous;
         y += height;
     }
+    _scroll.contentSize = CGSizeMake(width, y + kPad);
+    _scroll.scrollEnabled = y + kPad > _scroll.bounds.size.height + 0.5;
+    _scroll.showsVerticalScrollIndicator = _scroll.scrollEnabled;
 }
 
 @end
 
-#pragma mark - the card
+#pragma mark - the sheet
+
+@interface SGRPlayerMenuCard () <UIGestureRecognizerDelegate>
+@end
 
 @implementation SGRPlayerMenuCard {
-    UIView *_backdrop;
-    UIScrollView *_scroll;
-    NSMutableArray *_plan;
-    NSMutableSet<NSString *> *_expanded;
-    SGVesperMarkView *_spinner;   // Vesper's mark drawing itself while the menu waits
-    CGPoint _anchor;
+    UIView *_backdrop, *_tint, *_grabber, *_clip;
+    NSMutableArray<SGROptionsPage *> *_pages;
+    NSArray<SGRPlayerMenuSection *> *_sections;
+    NSString *_headerTitle, *_headerSubtitle;
+    UIImage *_headerImage;
+    SGVesperMarkView *_spinner;
+    UIPanGestureRecognizer *_drag;
+    BOOL _entered;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -313,294 +431,525 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     self.tintColor = SGRPrimary();
     self.accessibilityViewIsModal = YES;
-    _plan = [NSMutableArray array];
-    _expanded = [NSMutableSet set];
+    self.accessibilityIdentifier = @"vesper.options";
+    // A deep shadow under it, the light catching its top edge.
+    self.layer.shadowColor = UIColor.blackColor.CGColor;
+    self.layer.shadowOpacity = 0.5;
+    self.layer.shadowRadius = 30;
+    self.layer.shadowOffset = CGSizeMake(0, -6);
+    _pages = [NSMutableArray array];
 
+    _clip = [UIView new];
+    _clip.clipsToBounds = YES;
+    _clip.layer.cornerRadius = kSheetCorner;
+    _clip.layer.cornerCurve = kCACornerCurveContinuous;
+    _clip.layer.borderWidth = 1;
+    _clip.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.08].CGColor;
+    [self addSubview:_clip];
+    // Vesper's graphite over the blur of what is behind: graphite, not a film on clear glass, so it reads as solid.
     if (SGRReduceTransparency()) {
         _backdrop = [UIView new];
-        _backdrop.backgroundColor = [UIColor colorWithWhite:0.13 alpha:1];
-        _backdrop.layer.cornerRadius = kCorner;
-        _backdrop.layer.cornerCurve = kCACornerCurveContinuous;
+        _backdrop.backgroundColor = SGRGraphite();
     } else {
-        UIVisualEffect *effect = SGGlassEffect();
-        // A dark film in the glass, so white words read over the brightest cover behind it.
-        if ([effect respondsToSelector:@selector(setTintColor:)]) [(id)effect setTintColor:[UIColor colorWithWhite:0 alpha:0.28]];
-        UIVisualEffectView *glass = [[UIVisualEffectView alloc] initWithEffect:effect];
-        _backdrop = glass;
+        _backdrop = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterialDark]];
+        _tint = [UIView new];
+        _tint.backgroundColor = [SGRGraphite() colorWithAlphaComponent:0.84];
+        _tint.userInteractionEnabled = NO;
     }
     _backdrop.userInteractionEnabled = NO;
-    [self addSubview:_backdrop];
+    [_clip addSubview:_backdrop];
+    if (_tint) [_clip addSubview:_tint];
+    _grabber = [UIView new];
+    _grabber.backgroundColor = [UIColor colorWithWhite:1 alpha:0.22];
+    _grabber.layer.cornerRadius = kGrabberHeight / 2;
+    _grabber.isAccessibilityElement = NO;
+    [_clip addSubview:_grabber];
 
-    _scroll = [UIScrollView new];
-    _scroll.backgroundColor = UIColor.clearColor;
-    _scroll.showsHorizontalScrollIndicator = NO;
-    _scroll.alwaysBounceVertical = NO;
-    _scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
-    _scroll.layer.cornerRadius = kCorner;
-    _scroll.layer.cornerCurve = kCACornerCurveContinuous;
-    _scroll.clipsToBounds = YES;
-    [self addSubview:_scroll];
+    _drag = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragged:)];
+    _drag.delegate = self;
+    [self addGestureRecognizer:_drag];
     return self;
 }
 
 - (BOOL)accessibilityPerformEscape {
+    if (_pages.count > 1) {
+        [self closePage];
+        return YES;
+    }
     if (self.onEscape) self.onEscape();
     return self.onEscape != nil;
 }
 
-#pragma mark building
-
-- (void)clear {
-    for (id entry in _plan) {
-        if ([entry isKindOfClass:UIView.class]) [(UIView *)entry removeFromSuperview];
-    }
-    [_plan removeAllObjects];
-    [_spinner removeFromSuperview];
-    _spinner = nil;
+- (CGFloat)width {
+    return self.layoutWidth > 0 ? self.layoutWidth : (self.bounds.size.width > 0 ? self.bounds.size.width : SGRPlayerMenuWidth);
 }
 
-- (UIView *)separator {
+#pragma mark building a page
+
+- (UIView *)groupTitle:(NSString *)title {
+    UILabel *label = [UILabel new];
+    label.text = title;
+    label.font = groupTitleFont();
+    label.textColor = SGRSecondary();
+    label.accessibilityTraits = UIAccessibilityTraitHeader;
+    // Its words a little in from the group's edge, low in their room, near the group under them.
+    UIView *holder = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.width - 2 * kPad, kGroupTitleHeight)];
+    label.frame = CGRectMake(6, 4, holder.bounds.size.width - 12, kGroupTitleHeight - 6);
+    label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [holder addSubview:label];
+    return holder;
+}
+
+- (UIView *)separatorUnder:(UIView *)above {
     UIView *line = [UIView new];
     line.backgroundColor = SGRHairline();
     line.userInteractionEnabled = NO;
-    line.isAccessibilityElement = NO;
+    line.accessibilityIdentifier = @"vesper.options.separator";
+    objc_setAssociatedObject(line, @selector(layoutSubviews), above, OBJC_ASSOCIATION_ASSIGN);
     return line;
 }
 
-- (SGRPlayerMenuRow *)rowFor:(SGRPlayerMenuItem *)item {
-    SGRPlayerMenuRow *row = [[SGRPlayerMenuRow alloc] initWithItem:item];
-    [row addTarget:self action:@selector(rowTapped:) forControlEvents:UIControlEventTouchUpInside];
-    return row;
+- (void)addSection:(SGRPlayerMenuSection *)section to:(SGROptionsPage *)page {
+    if (!section.items.count) return;
+    if (section.tiles) {
+        SGROptionsTiles *tiles = [SGROptionsTiles new];
+        for (SGRPlayerMenuItem *item in [section.items subarrayWithRange:NSMakeRange(0, MIN(3, section.items.count))]) {
+            SGROptionsTile *tile = [[SGROptionsTile alloc] initWithItem:item];
+            [tile addTarget:self action:@selector(tileTapped:) forControlEvents:UIControlEventTouchUpInside];
+            [tiles addSubview:tile];
+        }
+        [page addBlock:tiles height:kTileHeight + kGroupGap + 2];
+        return;
+    }
+    if (section.title.length) [page addBlock:[self groupTitle:section.title] height:kGroupTitleHeight];
+    UIView *group = [UIView new];
+    group.backgroundColor = groupFill();
+    group.layer.cornerRadius = kGroupCorner;
+    group.layer.cornerCurve = kCACornerCurveContinuous;
+    group.clipsToBounds = YES;
+    UIView *previous = nil;
+    BOOL lone = section.items.count == 1;
+    for (SGRPlayerMenuItem *item in section.items) {
+        UIView *view;
+        CGFloat height;
+        // A view of the caller's, inside a page: itself in the group.
+        if (page.key && item.makeExpansion && (item.title.length == 0 || section.items.count == 1)) {
+            view = item.makeExpansion() ?: [UIView new];
+            view.accessibilityIdentifier = view.accessibilityIdentifier ?: [@"vesper.options.embed." stringByAppendingString:item.key ?: @""];
+            objc_setAssociatedObject(view, @selector(addSection:to:), item, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            height = item.expansionHeight;
+        } else {
+            SGROptionsRow *row = [[SGROptionsRow alloc] initWithItem:item];
+            row.centred = item.destructive && lone;
+            if (!item.on) [row addTarget:self action:@selector(rowTapped:) forControlEvents:UIControlEventTouchUpInside];
+            view = row;
+            height = kRowHeight;
+        }
+        if (previous) [group addSubview:[self separatorUnder:previous]];
+        [group addSubview:view];
+        [page.heights setObject:@(height) forKey:view];
+        previous = view;
+    }
+    // The group's height is its rows' (heightOf: adds them up).
+    [page addBlock:group height:-1];
+    [page.heights setObject:@(-1) forKey:group];
+    // The room under it before the next group's title.
+    UIView *gap = [UIView new];
+    gap.userInteractionEnabled = NO;
+    [page addBlock:gap height:kGroupGap];
 }
 
-- (void)showSections:(NSArray<SGRPlayerMenuSection *> *)sections {
-    [self clear];
-    BOOL first = YES;
-    for (SGRPlayerMenuSection *section in sections) {
-        if (!section.items.count) continue;
-        if (!first) [_plan addObject:[self separator]];
-        first = NO;
-        if (section.tiles) {
-            SGRPlayerMenuTiles *tiles = [SGRPlayerMenuTiles new];
-            for (SGRPlayerMenuItem *item in [section.items subarrayWithRange:NSMakeRange(0, MIN(3, section.items.count))]) {
-                SGRPlayerMenuTile *tile = [[SGRPlayerMenuTile alloc] initWithItem:item];
-                [tile addTarget:self action:@selector(tileTapped:) forControlEvents:UIControlEventTouchUpInside];
-                [tiles addSubview:tile];
-            }
-            [_plan addObject:tiles];
-            continue;
-        }
-        [_plan addObject:NSNull.null];
-        for (SGRPlayerMenuItem *item in section.items) {
-            SGRPlayerMenuRow *row = [self rowFor:item];
-            [_plan addObject:row];
-            if (!item.opens) continue;
-            SGRPlayerMenuExpansion *expansion = [SGRPlayerMenuExpansion new];
-            expansion.row = row;
-            if (item.children.count) {
-                // A shade darker than the pane, so the rows it opens onto read as its own.
-                expansion.backgroundColor = [UIColor colorWithWhite:0 alpha:0.14];
-                NSMutableArray *rows = [NSMutableArray array];
-                for (SGRPlayerMenuItem *child in item.children) {
-                    SGRPlayerMenuRow *childRow = [self rowFor:child];
-                    [expansion addSubview:childRow];
-                    [rows addObject:childRow];
-                }
-                expansion.rows = rows;
-            }
-            BOOL open = item.key && [_expanded containsObject:item.key];
-            row.expanded = open;
-            if (open) [self fill:expansion];
-            expansion.alpha = open ? 1 : 0;
-            expansion.accessibilityElementsHidden = !open;
-            [_plan addObject:expansion];
-        }
-        [_plan addObject:NSNull.null];
+- (UIView *)header {
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.width - 2 * kPad, kCover)];
+    header.isAccessibilityElement = YES;
+    header.accessibilityTraits = UIAccessibilityTraitHeader;
+    header.accessibilityLabel = [@[_headerTitle ?: @"", _headerSubtitle ?: @""] componentsJoinedByString:@", "];
+    CGFloat x = 4;
+    if (_headerImage) {
+        UIImageView *cover = [[UIImageView alloc] initWithImage:_headerImage];
+        cover.contentMode = UIViewContentModeScaleAspectFill;
+        cover.clipsToBounds = YES;
+        cover.layer.cornerRadius = kCoverCorner;
+        cover.layer.cornerCurve = kCACornerCurveContinuous;
+        cover.frame = CGRectMake(x, 0, kCover, kCover);
+        cover.accessibilityIdentifier = @"vesper.options.cover";
+        [header addSubview:cover];
+        x += kCover + 12;
     }
-    for (id entry in _plan) {
-        if ([entry isKindOfClass:UIView.class]) [_scroll addSubview:entry];
+    CGFloat inner = self.width - 2 * kPad;
+    UILabel *title = [UILabel new];
+    title.text = _headerTitle;
+    title.font = SGRFont(UIFontTextStyleHeadline, UIFontWeightSemibold, UIContentSizeCategoryExtraLarge);
+    title.textColor = SGRPrimary();
+    UILabel *subtitle = [UILabel new];
+    subtitle.text = _headerSubtitle;
+    subtitle.font = valueFont();
+    subtitle.textColor = SGRSecondary();
+    CGFloat titleHeight = ceil(title.font.lineHeight), subtitleHeight = _headerSubtitle.length ? ceil(subtitle.font.lineHeight) : 0;
+    CGFloat textTop = round((kCover - titleHeight - subtitleHeight - (subtitleHeight ? 2 : 0)) / 2);
+    title.frame = CGRectMake(x, textTop, inner - x - 4, titleHeight);
+    subtitle.frame = CGRectMake(x, textTop + titleHeight + 2, inner - x - 4, subtitleHeight);
+    for (UILabel *label in @[title, subtitle]) {
+        label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        [header addSubview:label];
     }
+    header.autoresizesSubviews = YES;
+    return header;
+}
+
+- (SGROptionsPage *)pageWithSections:(NSArray<SGRPlayerMenuSection *> *)sections key:(NSString *)key title:(NSString *)title {
+    SGROptionsPage *page = [SGROptionsPage new];
+    page.key = key;
+    if (key) {
+        UIView *nav = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.width, kNavHeight)];
+        UIButton *back = [UIButton buttonWithType:UIButtonTypeSystem];
+        back.backgroundColor = groupFill();
+        back.layer.cornerRadius = kBackSide / 2;
+        [back setImage:symbolNamed(@"chevron.left", 15, UIImageSymbolWeightSemibold) forState:UIControlStateNormal];
+        back.tintColor = SGRPrimary();
+        back.accessibilityLabel = @"Back";
+        back.frame = CGRectMake(kPad, round((kNavHeight - kBackSide) / 2) - 2, kBackSide, kBackSide);
+        [back addTarget:self action:@selector(closePage) forControlEvents:UIControlEventTouchUpInside];
+        UILabel *name = [UILabel new];
+        name.text = title;
+        name.font = SGRFont(UIFontTextStyleHeadline, UIFontWeightSemibold, UIContentSizeCategoryExtraLarge);
+        name.textColor = SGRPrimary();
+        name.textAlignment = NSTextAlignmentCenter;
+        name.accessibilityTraits = UIAccessibilityTraitHeader;
+        name.frame = CGRectMake(kPad + kBackSide + 8, 0, self.width - 2 * (kPad + kBackSide + 8), kNavHeight - 4);
+        name.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        [nav addSubview:name];
+        [nav addSubview:back];
+        page.nav = nav;
+        [page addSubview:nav];
+    } else if (_headerTitle.length) {
+        [page addBlock:[self header] height:kCover + kHeaderBottom];
+    }
+    for (SGRPlayerMenuSection *section in sections) [self addSection:section to:page];
+    return page;
+}
+
+// The sections of the page a row opens: its own, or its choices, or its view.
+- (NSArray<SGRPlayerMenuSection *> *)sectionsOpenedBy:(SGRPlayerMenuItem *)item {
+    if (item.pageSections.count) return item.pageSections;
+    if (item.children.count) {
+        for (SGRPlayerMenuItem *child in item.children) child.choice = YES;
+        return @[[SGRPlayerMenuSection sectionWithTitle:nil items:item.children]];
+    }
+    SGRPlayerMenuItem *embed = [SGRPlayerMenuItem new];
+    embed.key = item.key;
+    embed.makeExpansion = item.makeExpansion;
+    embed.expansionHeight = item.expansionHeight;
+    objc_setAssociatedObject(item, @selector(sectionsOpenedBy:), embed, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return @[[SGRPlayerMenuSection sectionWithTitle:nil items:@[embed]]];
+}
+
+- (void)rebuildFirstPage {
+    SGROptionsPage *old = _pages.firstObject;
+    SGROptionsPage *page = [self pageWithSections:_sections ?: @[] key:nil title:nil];
+    if (_spinner) {
+        // The mark at its own size in the middle of the room it waits in.
+        UIView *holder = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.width - 2 * kPad, kLoadingHeight)];
+        _spinner.center = CGPointMake(holder.bounds.size.width / 2, kLoadingHeight / 2);
+        _spinner.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
+                                    UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+        [holder addSubview:_spinner];
+        [page addBlock:holder height:kLoadingHeight];
+    }
+    if (old) {
+        page.frame = old.frame;
+        page.hidden = old.hidden;
+        [_clip insertSubview:page aboveSubview:old];
+        [old removeFromSuperview];
+        _pages[0] = page;
+    } else {
+        [_clip addSubview:page];
+        [_pages addObject:page];
+    }
+    [_clip bringSubviewToFront:_grabber];
     [self setNeedsLayout];
     UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, nil);
 }
 
-- (void)showLoading {
-    [self clear];
-    _spinner = SGVesperSpinner(18, SGRSecondary());
-    [_scroll addSubview:_spinner];
-    [self setNeedsLayout];
+- (void)showHeaderTitle:(NSString *)title subtitle:(NSString *)subtitle image:(UIImage *)image {
+    if ([title isEqualToString:_headerTitle] && [subtitle isEqualToString:_headerSubtitle] && image == _headerImage) return;
+    _headerTitle = title;
+    _headerSubtitle = subtitle;
+    _headerImage = image;
+    if (_pages.count) [self rebuildFirstPage];
 }
 
-// The caller's view, made the first time its row opens.
-- (void)fill:(SGRPlayerMenuExpansion *)expansion {
-    SGRPlayerMenuItem *item = expansion.row.item;
-    if (expansion.content || !item.makeExpansion) return;
-    expansion.content = item.makeExpansion();
-    if (expansion.content) [expansion addSubview:expansion.content];
+- (void)showSections:(NSArray<SGRPlayerMenuSection *> *)sections {
+    _sections = sections;
+    [_spinner removeFromSuperview];
+    _spinner = nil;
+    [self rebuildFirstPage];
+    // A page open over the first one stays, made afresh from the new rows when its row is still there.
+    if (_pages.count > 1) {
+        NSString *key = _pages.lastObject.key;
+        SGRPlayerMenuItem *item = [self itemForKey:key in:sections];
+        if (item.opens) {
+            SGROptionsPage *fresh = [self pageWithSections:[self sectionsOpenedBy:item] key:key title:item.title];
+            SGROptionsPage *old = _pages.lastObject;
+            fresh.frame = old.frame;
+            [_clip insertSubview:fresh aboveSubview:old];
+            [old removeFromSuperview];
+            _pages[_pages.count - 1] = fresh;
+        }
+    }
+}
+
+- (void)showLoading {
+    _sections = nil;
+    _spinner = SGVesperSpinner(20, SGRSecondary());
+    [self rebuildFirstPage];
+}
+
+- (SGRPlayerMenuItem *)itemForKey:(NSString *)key in:(NSArray<SGRPlayerMenuSection *> *)sections {
+    if (!key) return nil;
+    for (SGRPlayerMenuSection *section in sections) {
+        for (SGRPlayerMenuItem *item in section.items) {
+            if ([item.key isEqualToString:key]) return item;
+            SGRPlayerMenuItem *inside = [self itemForKey:key in:item.pageSections];
+            if (inside) return inside;
+        }
+    }
+    return nil;
+}
+
+- (void)eachRow:(void (^)(SGROptionsRow *row))block {
+    for (SGROptionsPage *page in _pages)
+        for (UIView *blockView in page.blocks)
+            for (UIView *sub in blockView.subviews)
+                if ([sub isKindOfClass:SGROptionsRow.class]) block((SGROptionsRow *)sub);
 }
 
 - (void)setSubtitle:(NSString *)subtitle forKey:(NSString *)key {
-    for (id entry in _plan) {
-        if (![entry isKindOfClass:SGRPlayerMenuRow.class] || ![((SGRPlayerMenuRow *)entry).item.key isEqualToString:key]) continue;
-        SGRPlayerMenuRow *row = entry;
-        CGFloat before = [row heightForWidth:SGRPlayerMenuWidth];
-        row.item.subtitle = subtitle;
-        [row showSubtitle:subtitle];
-        if (fabs([row heightForWidth:SGRPlayerMenuWidth] - before) > 0.5) {
-            [self setNeedsLayout];
-            [self layoutIfNeeded];
-            if (self.sizeChanged) self.sizeChanged(self);
-        }
-    }
+    [self itemForKey:key in:_sections].subtitle = subtitle;
+    [self eachRow:^(SGROptionsRow *row) {
+        if ([row.item.key isEqualToString:key]) [row showValue:subtitle];
+    }];
 }
 
 - (void)setExpansionHeight:(CGFloat)height forKey:(NSString *)key {
-    for (id entry in _plan) {
-        if (![entry isKindOfClass:SGRPlayerMenuRow.class] || ![((SGRPlayerMenuRow *)entry).item.key isEqualToString:key]) continue;
-        SGRPlayerMenuRow *row = entry;
-        if (fabs(row.item.expansionHeight - height) < 0.5) continue;
-        if (!row.expanded) {
-            row.item.expansionHeight = height;
-            continue;
+    BOOL changed = NO;
+    SGRPlayerMenuItem *item = [self itemForKey:key in:_sections];
+    if (item) item.expansionHeight = height;
+    for (SGROptionsPage *page in _pages) {
+        for (UIView *blockView in page.blocks) {
+            for (UIView *sub in blockView.subviews) {
+                SGRPlayerMenuItem *embedded = objc_getAssociatedObject(sub, @selector(addSection:to:));
+                if (![embedded.key isEqualToString:key] || fabs([[page.heights objectForKey:sub] doubleValue] - height) < 0.5) continue;
+                embedded.expansionHeight = height;
+                [page.heights setObject:@(height) forKey:sub];
+                changed = YES;
+            }
         }
-        [self layoutIfNeeded];
-        SGRAnimate(SGRMotionLayout, ^{
-            row.item.expansionHeight = height;
-            [self setNeedsLayout];
-            [self layoutIfNeeded];
-            if (self.sizeChanged) self.sizeChanged(self);
-            [self layoutIfNeeded];
-        }, nil);
     }
+    if (!changed) return;
+    [self layoutIfNeeded];
+    SGRAnimate(SGRMotionLayout, ^{
+        [self setNeedsLayout];
+        if (self.sizeChanged) self.sizeChanged(self);
+        [self layoutIfNeeded];
+    }, nil);
+}
+
+#pragma mark pages in and out
+
+- (NSString *)openPageKey {
+    return _pages.count > 1 ? _pages.lastObject.key : nil;
+}
+
+- (void)openPageForKey:(NSString *)key {
+    SGRPlayerMenuItem *item = [self itemForKey:key in:_sections];
+    if (item.opens) [self open:item];
+}
+
+- (void)open:(SGRPlayerMenuItem *)item {
+    SGROptionsPage *under = _pages.lastObject;
+    SGROptionsPage *page = [self pageWithSections:[self sectionsOpenedBy:item] key:item.key ?: item.title title:item.title];
+    CGRect frame = under.frame;
+    page.frame = CGRectOffset(frame, frame.size.width, 0);
+    [_clip addSubview:page];
+    [_clip bringSubviewToFront:_grabber];
+    [_pages addObject:page];
+    [page layoutIfNeeded];
+    SGLog(@"options sheet: \"%@\" opened as a page", item.title);
+    [self layoutIfNeeded];
+    page.frame = CGRectOffset(frame, frame.size.width, 0);
+    [UIView animateWithDuration:SGRReduceMotion() ? 0.2 : 0.5 delay:0 usingSpringWithDamping:0.9 initialSpringVelocity:0
+                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{
+        if (self.sizeChanged) self.sizeChanged(self);
+        [self setNeedsLayout];
+        [self layoutIfNeeded];
+        under.alpha = 0;
+        under.transform = SGRReduceMotion() ? CGAffineTransformIdentity : CGAffineTransformMakeTranslation(-frame.size.width * 0.3, 0);
+    } completion:^(BOOL finished) {
+        under.hidden = YES;
+    }];
+    UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, page.nav);
+}
+
+- (void)closePage {
+    if (_pages.count < 2) return;
+    SGROptionsPage *page = _pages.lastObject, *under = _pages[_pages.count - 2];
+    [_pages removeLastObject];
+    under.hidden = NO;
+    [self layoutIfNeeded];
+    CGFloat width = page.bounds.size.width;
+    [UIView animateWithDuration:SGRReduceMotion() ? 0.2 : 0.45 delay:0 usingSpringWithDamping:0.92 initialSpringVelocity:0
+                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{
+        under.alpha = 1;
+        under.transform = CGAffineTransformIdentity;
+        page.transform = CGAffineTransformMakeTranslation(width, 0);
+        if (self.sizeChanged) self.sizeChanged(self);
+        [self setNeedsLayout];
+        [self layoutIfNeeded];
+    } completion:^(BOOL finished) {
+        [page removeFromSuperview];
+    }];
+    UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, nil);
 }
 
 #pragma mark taps
 
-- (void)tileTapped:(SGRPlayerMenuTile *)tile {
+- (void)tileTapped:(SGROptionsTile *)tile {
     if (tile.item.action) tile.item.action();
 }
 
-- (void)rowTapped:(SGRPlayerMenuRow *)row {
-    if (!row.item.opens) {
-        if (row.item.action) row.item.action();
+- (void)rowTapped:(SGROptionsRow *)row {
+    SGRPlayerMenuItem *item = row.item;
+    if (item.opens) {
+        [[UISelectionFeedbackGenerator new] selectionChanged];
+        [self open:item];
         return;
     }
-    SGRPlayerMenuExpansion *expansion = nil;
-    for (id entry in _plan) {
-        if ([entry isKindOfClass:SGRPlayerMenuExpansion.class] && ((SGRPlayerMenuExpansion *)entry).row == row) expansion = entry;
+    // A choice: the checkmark moves to it among its group's choices; on a page of nothing but choices, back to the
+    // page under it a moment later.
+    SGROptionsPage *page = _pages.lastObject;
+    BOOL onChoicePage = NO;
+    if (item.choice) {
+        onChoicePage = page.key != nil;
+        for (UIView *sibling in row.superview.subviews) {
+            if (![sibling isKindOfClass:SGROptionsRow.class]) continue;
+            SGROptionsRow *other = (SGROptionsRow *)sibling;
+            if (other.item.choice) [other showSelected:other == row];
+        }
+        for (UIView *blockView in page.blocks)
+            for (UIView *sub in blockView.subviews)
+                if ([sub isKindOfClass:SGROptionsRow.class] && !((SGROptionsRow *)sub).item.choice) onChoicePage = NO;
+        [[UISelectionFeedbackGenerator new] selectionChanged];
     }
-    if (!expansion) return;
-    BOOL open = !row.expanded;
-    if (row.item.key) {
-        if (open) [_expanded addObject:row.item.key];
-        else [_expanded removeObject:row.item.key];
+    if (item.action) item.action();
+    if (onChoicePage) {
+        __weak SGRPlayerMenuCard *weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.28 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            SGRPlayerMenuCard *strong = weakSelf;
+            if (strong && strong->_pages.lastObject == page) [strong closePage];
+        });
     }
-    if (open) [self fill:expansion];
-    [self layoutIfNeeded];
-    SGRAnimate(SGRMotionLayout, ^{
-        row.expanded = open;
-        expansion.alpha = open ? 1 : 0;
-        [self setNeedsLayout];
-        [self layoutIfNeeded];
-        if (self.sizeChanged) self.sizeChanged(self);
-        [self layoutIfNeeded];
-    }, ^(BOOL finished) {
-        if (open) [self->_scroll scrollRectToVisible:[self->_scroll convertRect:expansion.bounds fromView:expansion] animated:YES];
-    });
-    expansion.accessibilityElementsHidden = !open;
-    UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, open ? expansion : nil);
+}
+
+#pragma mark dragged down
+
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)recognizer {
+    if (recognizer != _drag) return YES;
+    CGPoint velocity = [_drag velocityInView:self];
+    if (velocity.y <= 0 || fabs(velocity.x) > velocity.y) return NO;
+    CGPoint at = [_drag locationInView:self];
+    // Not a drag on a slider or a switch, which are its own.
+    UIView *hit = [self hitTest:at withEvent:nil];
+    for (UIView *view = hit; view && view != self; view = view.superview)
+        if ([view isKindOfClass:UISlider.class] || [view isKindOfClass:UISwitch.class]) return NO;
+    UIScrollView *scroll = _pages.lastObject.scroll;
+    return at.y < kGrabberTop + kGrabberHeight + kGrabberGap + kNavHeight || scroll.contentOffset.y <= 0.5;
+}
+
+- (void)dragged:(UIPanGestureRecognizer *)drag {
+    CGFloat by = MAX(0, [drag translationInView:self.superview].y);
+    if (drag.state == UIGestureRecognizerStateChanged) {
+        self.transform = CGAffineTransformMakeTranslation(0, by);
+        return;
+    }
+    if (drag.state != UIGestureRecognizerStateEnded && drag.state != UIGestureRecognizerStateCancelled) return;
+    BOOL away = drag.state == UIGestureRecognizerStateEnded && (by > 110 || [drag velocityInView:self.superview].y > 900);
+    if (away && self.onEscape) {
+        SGLog(@"options sheet: dragged down, closed");
+        self.onEscape();
+        return;
+    }
+    [UIView animateWithDuration:0.45 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0
+                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{
+        self.transform = CGAffineTransformIdentity;
+    } completion:nil];
 }
 
 #pragma mark layout
 
-// One pass over the plan: the content's height, and the frames when `apply`.
-- (CGFloat)pass:(BOOL)apply width:(CGFloat)width {
-    if (_spinner) {
-        if (apply) _spinner.center = CGPointMake(width / 2, kLoadingHeight / 2);
-        return kLoadingHeight;
-    }
-    CGFloat y = 0;
-    for (id entry in _plan) {
-        if (entry == NSNull.null) {
-            y += kSectionPadding;
-        } else if ([entry isKindOfClass:SGRPlayerMenuRow.class]) {
-            CGFloat height = [(SGRPlayerMenuRow *)entry heightForWidth:width];
-            if (apply) ((UIView *)entry).frame = CGRectMake(0, y, width, height);
-            y += height;
-        } else if ([entry isKindOfClass:SGRPlayerMenuExpansion.class]) {
-            SGRPlayerMenuExpansion *expansion = entry;
-            CGFloat height = expansion.row.expanded ? [expansion fullHeightForWidth:width] : 0;
-            if (apply) expansion.frame = CGRectMake(0, y, width, height);
-            y += height;
-        } else if ([entry isKindOfClass:SGRPlayerMenuTiles.class]) {
-            UIView *tiles = entry;
-            NSUInteger count = tiles.subviews.count;
-            CGFloat tileWidth = (width - 2 * kTileSide) / count, height = 0;
-            for (SGRPlayerMenuTile *tile in tiles.subviews) height = MAX(height, [tile heightForWidth:tileWidth]);
-            if (apply) {
-                tiles.frame = CGRectMake(0, y, width, height);
-                [tiles.subviews enumerateObjectsUsingBlock:^(UIView *tile, NSUInteger i, BOOL *stop) {
-                    tile.frame = CGRectMake(kTileSide + i * tileWidth, 0, tileWidth, height);
-                }];
-            }
-            y += height;
-        } else {
-            // A hairline between two groups.
-            if (apply) ((UIView *)entry).frame = CGRectMake(kSeparatorInset, y, width - 2 * kSeparatorInset, hairline(self));
-            y += hairline(self);
-        }
-    }
-    return ceil(y);
+- (CGFloat)topRoom {
+    return kGrabberTop + kGrabberHeight + kGrabberGap;
 }
 
 - (CGFloat)preferredHeight {
-    return [self pass:NO width:SGRPlayerMenuWidth];
+    SGROptionsPage *page = _pages.lastObject;
+    CGFloat content = page ? [page contentHeightForWidth:self.width] : kLoadingHeight;
+    return ceil(self.topRoom + content);
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGRect bounds = self.bounds;
+    _clip.frame = bounds;
     _backdrop.frame = bounds;
-    if ([_backdrop isKindOfClass:UIVisualEffectView.class]) SGShapeGlass(_backdrop, kCorner, NO);
-    _scroll.frame = bounds;
-    CGFloat height = [self pass:YES width:bounds.size.width];
-    _scroll.contentSize = CGSizeMake(bounds.size.width, height);
-    _scroll.scrollEnabled = height > bounds.size.height + 0.5;
-    _scroll.showsVerticalScrollIndicator = _scroll.scrollEnabled;
+    _tint.frame = bounds;
+    _grabber.frame = CGRectMake(round((bounds.size.width - 38) / 2), kGrabberTop, 38, kGrabberHeight);
+    self.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:bounds cornerRadius:kSheetCorner].CGPath;
+    CGRect pageFrame = CGRectMake(0, self.topRoom, bounds.size.width, bounds.size.height - self.topRoom);
+    for (SGROptionsPage *page in _pages) {
+        // A page sliding (a transform) keeps its place; bounds and centre.
+        page.bounds = (CGRect){CGPointZero, pageFrame.size};
+        page.center = CGPointMake(CGRectGetMidX(pageFrame), CGRectGetMidY(pageFrame));
+    }
 }
 
 #pragma mark coming and going
 
-// A scale of `scale` about `anchor`, a point in the card's own coordinates.
-- (CGAffineTransform)scale:(CGFloat)scale about:(CGPoint)anchor {
-    CGSize size = self.bounds.size;
-    CGFloat dx = anchor.x - size.width / 2, dy = anchor.y - size.height / 2;
-    return CGAffineTransformTranslate(CGAffineTransformScale(CGAffineTransformMakeTranslation(dx, dy), scale, scale), -dx, -dy);
-}
-
 - (void)growFrom:(CGPoint)anchor {
-    _anchor = anchor;
-    self.alpha = 0;
+    [self layoutIfNeeded];
+    CGFloat height = self.bounds.size.height;
     if (SGRReduceMotion()) {
+        self.alpha = 0;
         [UIView animateWithDuration:0.2 animations:^{ self.alpha = 1; }];
         return;
     }
-    self.transform = [self scale:0.35 about:anchor];
-    [UIView animateWithDuration:0.5 delay:0 usingSpringWithDamping:0.8 initialSpringVelocity:0
-                        options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
-                     animations:^{
+    self.transform = CGAffineTransformMakeTranslation(0, height + 40);
+    [UIView animateWithDuration:0.55 delay:0 usingSpringWithDamping:0.86 initialSpringVelocity:0
+                        options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState animations:^{
         self.transform = CGAffineTransformIdentity;
     } completion:nil];
-    [UIView animateWithDuration:0.18 delay:0 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
-                     animations:^{ self.alpha = 1; } completion:nil];
+    // What it holds comes in just after it, one block after another, from a little below.
+    if (_entered) return;
+    _entered = YES;
+    NSArray<UIView *> *blocks = _pages.firstObject.blocks;
+    [blocks enumerateObjectsUsingBlock:^(UIView *block, NSUInteger i, BOOL *stop) {
+        block.alpha = 0;
+        block.transform = CGAffineTransformMakeTranslation(0, 14);
+        [UIView animateWithDuration:0.42 delay:0.08 + MIN(i, 12) * 0.025 usingSpringWithDamping:0.9 initialSpringVelocity:0
+                            options:UIViewAnimationOptionAllowUserInteraction animations:^{
+            block.alpha = 1;
+            block.transform = CGAffineTransformIdentity;
+        } completion:nil];
+    }];
 }
 
 - (void)shrinkAway:(void (^)(void))completion {
     self.userInteractionEnabled = NO;
-    [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseIn
+    CGFloat height = self.bounds.size.height;
+    [UIView animateWithDuration:0.28 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseIn
                      animations:^{
-        self.alpha = 0;
-        if (!SGRReduceMotion()) self.transform = [self scale:0.6 about:self->_anchor];
+        if (SGRReduceMotion()) self.alpha = 0;
+        else self.transform = CGAffineTransformMakeTranslation(0, height + 40);
     } completion:^(BOOL finished) {
         if (completion) completion();
     }];

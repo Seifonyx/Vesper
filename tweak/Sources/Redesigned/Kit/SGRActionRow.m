@@ -389,6 +389,10 @@ UIView *SGRPinnedMoreRecentPage(void) {
     return sg_morePage;
 }
 
+void SGRPinnedMoreConsume(void) {
+    sg_morePage = nil;
+}
+
 @interface SGRPinnedMoreRecorder : NSObject
 @end
 @implementation SGRPinnedMoreRecorder

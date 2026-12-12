@@ -1256,6 +1256,10 @@ static NSString *controllersIn(UIViewController *presented) {
     return [names componentsJoinedByString:@" > "];
 }
 
+// Vesper's options sheet takes a page's ⋯ (Redesigned/Player/PlayerMenu.x, 12 December 2026); the system menu here
+// is left for what the sheet does not take.
+BOOL SGROptionsSheetTakesPages(void);
+
 // Whether this sheet is a watched ⋯'s, and if so its session, with the sheet's presentation now the menu's.
 // `via` says which way in asked, for the log.
 static SGRMenuSession *takeOver(UIViewController *presented, NSString *via) {
@@ -1269,6 +1273,10 @@ static SGRMenuSession *takeOver(UIViewController *presented, NSString *via) {
     // a new ⋯ menu.
     if (sg_firing) {
         whyNot(via, YES, @"it came while a picked row fired, so it is the row's");
+        return nil;
+    }
+    if (SGROptionsSheetTakesPages() && SGRPinnedMoreRecentPage()) {
+        whyNot(via, recent, @"Vesper's options sheet takes a page's ⋯");
         return nil;
     }
     UIView *button = SGRPinnedMoreRecentPage();
