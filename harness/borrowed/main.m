@@ -36,7 +36,7 @@
 #import "Redesigned/Home/HomeListening.h"
 #import "Shared/PlaylistImport/PlaylistImport.h"
 
-extern double HarnessSpeed, HarnessReverb;
+extern double HarnessSpeed, HarnessReverb, HarnessBoost;
 extern float HarnessPitch;
 extern BOOL HarnessFollows;
 extern NSInteger HarnessPositionMs;
