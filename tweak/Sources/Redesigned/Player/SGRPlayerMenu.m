@@ -20,11 +20,11 @@ static const CGFloat kNavHeight = 46, kBackSide = 34;
 static const CGFloat kLoadingHeight = 96;
 
 static UIColor *groupFill(void) {
-    return [UIColor colorWithWhite:1 alpha:0.055];
+    return [UIColor colorWithWhite:1 alpha:0.07];
 }
 
 static UIColor *pressedFill(void) {
-    return [UIColor colorWithWhite:1 alpha:0.10];
+    return [UIColor colorWithWhite:1 alpha:0.14];
 }
 
 static UIFont *rowFont(void) {
@@ -437,33 +437,45 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     self.tintColor = SGRPrimary();
     self.accessibilityViewIsModal = YES;
     self.accessibilityIdentifier = @"vesper.options";
-    // A deep shadow under it, the light catching its top edge.
+    // A soft shadow under it; the glass draws its own edge.
     self.layer.shadowColor = UIColor.blackColor.CGColor;
-    self.layer.shadowOpacity = 0.5;
-    self.layer.shadowRadius = 30;
-    self.layer.shadowOffset = CGSizeMake(0, -6);
+    self.layer.shadowOpacity = 0.32;
+    self.layer.shadowRadius = 28;
+    self.layer.shadowOffset = CGSizeMake(0, -4);
     _pages = [NSMutableArray array];
     _ready = [NSMutableDictionary dictionary];
 
+    // Liquid Glass, lightly tinted with Vesper's graphite (12 December, the owner: "more liquid glass, not so strong"):
+    // what is behind shows through and the glass catches the light at its edge, the tint keeping the words readable
+    // over a bright cover. It was graphite at 84% over a blur, which read as a solid panel. Where transparency is
+    // reduced, graphite.
+    if (SGRReduceTransparency()) {
+        _backdrop = [UIView new];
+        _backdrop.backgroundColor = SGRGraphite();
+        _backdrop.layer.cornerRadius = kSheetCorner;
+        _backdrop.layer.cornerCurve = kCACornerCurveContinuous;
+    } else {
+        UIVisualEffect *effect = SGGlassEffect();
+        if ([effect respondsToSelector:@selector(setTintColor:)]) [(id)effect setTintColor:[SGRGraphite() colorWithAlphaComponent:0.42]];
+        UIVisualEffectView *glass = [[UIVisualEffectView alloc] initWithEffect:effect];
+        glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        _backdrop = glass;
+        // Before iOS 26 the glass is a blur with no tint of its own: the graphite film over it, lighter than it was.
+        if (![effect respondsToSelector:@selector(setTintColor:)]) {
+            _tint = [UIView new];
+            _tint.backgroundColor = [SGRGraphite() colorWithAlphaComponent:0.45];
+            _tint.userInteractionEnabled = NO;
+        }
+    }
+    _backdrop.userInteractionEnabled = NO;
+    [self addSubview:_backdrop];
+
+    // What it holds, clipped to its shape over the glass.
     _clip = [UIView new];
     _clip.clipsToBounds = YES;
     _clip.layer.cornerRadius = kSheetCorner;
     _clip.layer.cornerCurve = kCACornerCurveContinuous;
-    _clip.layer.borderWidth = 1;
-    _clip.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.08].CGColor;
     [self addSubview:_clip];
-    // Vesper's graphite over the blur of what is behind: graphite, not a film on clear glass, so it reads as solid.
-    if (SGRReduceTransparency()) {
-        _backdrop = [UIView new];
-        _backdrop.backgroundColor = SGRGraphite();
-    } else {
-        _backdrop = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterialDark]];
-        _tint = [UIView new];
-        _tint.backgroundColor = [SGRGraphite() colorWithAlphaComponent:0.84];
-        _tint.userInteractionEnabled = NO;
-    }
-    _backdrop.userInteractionEnabled = NO;
-    [_clip addSubview:_backdrop];
     if (_tint) [_clip addSubview:_tint];
     _grabber = [UIView new];
     _grabber.backgroundColor = [UIColor colorWithWhite:1 alpha:0.22];
@@ -961,6 +973,7 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     CGRect bounds = self.bounds;
     _clip.frame = bounds;
     _backdrop.frame = bounds;
+    if ([_backdrop isKindOfClass:UIVisualEffectView.class]) SGShapeGlass(_backdrop, kSheetCorner, NO);
     _tint.frame = bounds;
     _grabber.frame = CGRectMake(round((bounds.size.width - 38) / 2), kGrabberTop, 38, kGrabberHeight);
     [self shapeShadow:bounds];

@@ -9,6 +9,7 @@ the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 ## 0.62.0.12
 ### Improved
 - The options sheet moves smoothly: it rises once, complete, slides all the way down when it closes (carrying on at your finger's speed when you drag it), its shadow follows it as it grows, and Sound and Lyrics slide in without a stutter.
+- The options sheet is Liquid Glass, lightly tinted with Vesper's graphite: what's behind shows through and its edge catches the light, while the words stay easy to read.
 - Sound's presets fit their names ("Slowed + reverb" is no longer cut).
 ### Fixed
 - A playlist's options no longer risk doing the wrong thing: several of Spotify's rows share a number, and the sheet now tells them apart by their names too.
