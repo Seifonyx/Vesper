@@ -15,8 +15,8 @@ struct SGBoost {
     uint32_t length;                // L: the look-ahead, 5 ms
     float *ringLeft, *ringRight;    // the sound waiting its turn (already made louder), L samples
     uint32_t ringAt;
-    float *dequeValue;              // the lowest `need` over the window: values rising from the front
-    uint64_t *dequeIndex;
+    float *dequeValue;              // the lowest `need` over the window: values rising from the front, L + 1 places
+    uint64_t *dequeIndex;           // (the window's L and the one coming in, before the oldest leaves)
     uint32_t dequeHead, dequeSize;
     uint64_t count;                 // samples taken while on
     double *box;                    // the last L `rel` values (exact, so their sum does not drift)
@@ -49,8 +49,8 @@ SGBoost *SGBoostCreate(double sampleRate) {
     uint32_t n = boost->length;
     boost->ringLeft = calloc(n, sizeof(float));
     boost->ringRight = calloc(n, sizeof(float));
-    boost->dequeValue = calloc(n, sizeof(float));
-    boost->dequeIndex = calloc(n, sizeof(uint64_t));
+    boost->dequeValue = calloc(n + 1, sizeof(float));
+    boost->dequeIndex = calloc(n + 1, sizeof(uint64_t));
     boost->box = calloc(n, sizeof(double));
     if (!boost->ringLeft || !boost->ringRight || !boost->dequeValue || !boost->dequeIndex || !boost->box) {
         SGBoostDestroy(boost);
@@ -112,23 +112,28 @@ static inline void step(SGBoost *boost, double target, float inLeft, float inRig
                         float *loudest, double *least) {
     uint32_t n = boost->length;
     boost->gain += (target - boost->gain) * boost->gainStep;
+    // A sample that is not a number (a broken buffer) is taken as silence, so it cannot reach the average below.
+    if (!isfinite(inLeft)) inLeft = 0;
+    if (!isfinite(inRight)) inRight = 0;
     float left = (float)(inLeft * boost->gain), right = (float)(inRight * boost->gain);
     float level = fmaxf(fabsf(left), fabsf(right));
     float need = level > boost->ceiling ? boost->ceiling / level : 1.0f;
 
-    // The lowest `need` of the last L samples.
+    // The lowest `need` of the last L samples. It holds L + 1 at most: with L places, a window of rising needs filled
+    // it and the next one written over the lowest (on 12 December a click went through at full scale).
+    uint32_t places = n + 1;
     uint64_t now = boost->count++;
     while (boost->dequeSize) {
-        uint32_t back = (boost->dequeHead + boost->dequeSize - 1) % n;
+        uint32_t back = (boost->dequeHead + boost->dequeSize - 1) % places;
         if (boost->dequeValue[back] < need) break;
         boost->dequeSize--;
     }
-    uint32_t at = (boost->dequeHead + boost->dequeSize) % n;
+    uint32_t at = (boost->dequeHead + boost->dequeSize) % places;
     boost->dequeValue[at] = need;
     boost->dequeIndex[at] = now;
     boost->dequeSize++;
     while (now >= n && boost->dequeIndex[boost->dequeHead] <= now - n) {
-        boost->dequeHead = (boost->dequeHead + 1) % n;
+        boost->dequeHead = (boost->dequeHead + 1) % places;
         boost->dequeSize--;
     }
     double held = boost->dequeValue[boost->dequeHead];
@@ -179,10 +184,15 @@ void SGBoostProcess(SGBoost *boost, float *left, float *right, uint32_t frames) 
         float dryLeft = left[i], dryRight = right[i], wetLeft, wetRight;
         step(boost, target, dryLeft, dryRight, &wetLeft, &wetRight, &loudest, &least);
         if (fadeIn || fadeOut) {
+            // The untouched side of the crossfade held under the ceiling too, so a loud song does not pass it while
+            // Boost comes on or goes off (12 December: 0.2 dB over in the first buffer).
+            float level = fmaxf(fabsf(dryLeft), fabsf(dryRight));
+            float held = level > boost->ceiling ? boost->ceiling / level : 1.0f;
+            float heldLeft = dryLeft * held, heldRight = dryRight * held;
             float t = (float)(i + 1) / frames;
             if (fadeOut) t = 1 - t;
-            wetLeft = dryLeft + (wetLeft - dryLeft) * t;
-            wetRight = dryRight + (wetRight - dryRight) * t;
+            wetLeft = heldLeft + (wetLeft - heldLeft) * t;
+            wetRight = heldRight + (wetRight - heldRight) * t;
         }
         left[i] = wetLeft;
         if (!mono) right[i] = wetRight;

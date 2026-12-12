@@ -8,16 +8,11 @@ the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
 ## 0.62.0.8
 ### New
+- Boost: drag it in Vesper's settings and songs get louder, up to 12 dB, without crackling. Vesper holds every peak just under the point where sound clips.
 - The playing bar's progress line is Vesper's wave: what you've heard swings gently in Vesper's blue while the song plays, and lies flat when it's paused.
-
-## 0.62.0.7
 ### Improved
 - One Vesper look on every phone. Vesper's blue is the colour everywhere, in both looks, and the playing sign is always Vesper's mark.
 - The player's background, the lyrics style, Home's colour and the player's layout are Vesper's own now, so their pickers, sliders and switches are gone from settings. Anything you had changed goes back to Vesper's look once.
-
-## 0.62.0.6
-### New
-- Boost: drag it in Vesper's settings and songs get louder, up to 12 dB, without crackling. Vesper holds every peak just under the point where sound clips.
 ### Fixed
 - Audio Lab, Karaoke, music vibrations and the visualiser now work when Spotify runs inside LiveContainer, where they were left out before.
 

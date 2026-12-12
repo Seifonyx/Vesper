@@ -37,10 +37,22 @@ static void run(SGBoost *boost, double level, double seconds, float *left, float
     for (uint32_t at = 0; at < frames; at += kBuffer) SGBoostProcess(boost, left + at, right + at, MIN(kBuffer, frames - at));
 }
 
+// The loudest sample; a sample that is not a number counts as the loudest there is (fmax would pass over it).
 static double peak(const float *samples, uint32_t from, uint32_t to) {
     double most = 0;
-    for (uint32_t i = from; i < to; i++) most = fmax(most, fabs(samples[i]));
+    for (uint32_t i = from; i < to; i++) most = isfinite(samples[i]) ? fmax(most, fabs(samples[i])) : INFINITY;
     return most;
+}
+
+// Where the loudest sample is, and how many are not numbers, for the check's line.
+static NSString *where(const float *samples, uint32_t count) {
+    double most = -1;
+    uint32_t at = 0, broken = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        if (!isfinite(samples[i])) { broken++; continue; }
+        if (fabs(samples[i]) > most) { most = fabs(samples[i]); at = i; }
+    }
+    return [NSString stringWithFormat:@"loudest at sample %u (%.4f), %u not numbers", at, most, broken];
 }
 
 // How far the samples are from the best-fitting 1 kHz tone, in dB under that tone (whole periods only).
@@ -95,8 +107,8 @@ static double residualUnder(const float *samples, uint32_t from, uint32_t count)
     SGBoostSetGain(boost, 12);
     run(boost, 1.0, 2, left, right);
     double loudest = fmax(peak(left, 0, (uint32_t)(2 * kRate)), peak(right, 0, (uint32_t)(2 * kRate)));
-    check(loudest <= ceiling, [NSString stringWithFormat:@"a full-scale tone boosted +12 dB: loudest sample %.3f dB (ceiling %.1f dB)",
-                                                        db(loudest), SGBoostCeilingDB]);
+    check(loudest <= ceiling, [NSString stringWithFormat:@"a full-scale tone boosted +12 dB: loudest sample %.3f dB (ceiling %.1f dB); %@",
+                                                        db(loudest), SGBoostCeilingDB, where(left, (uint32_t)(2 * kRate))]);
     double clean = residualUnder(left, (uint32_t)kRate, (uint32_t)(0.5 * kRate));
     double level = db(peak(left, (uint32_t)kRate, (uint32_t)(1.5 * kRate)));
     check(clean > 40, [NSString stringWithFormat:@"settled, it is the same clean tone at %.2f dB: what is not the tone is %.1f dB under it (want over 40)",
@@ -118,7 +130,8 @@ static double residualUnder(const float *samples, uint32_t from, uint32_t count)
     }
     for (uint32_t at = 0; at < frames; at += kBuffer) SGBoostProcess(boost, left + at, right + at, MIN(kBuffer, frames - at));
     loudest = fmax(peak(left, 0, frames), peak(right, 0, frames));
-    check(loudest <= ceiling, [NSString stringWithFormat:@"a click and a burst out of silence boosted +12 dB: loudest sample %.3f dB", db(loudest)]);
+    check(loudest <= ceiling, [NSString stringWithFormat:@"a click and a burst out of silence boosted +12 dB: loudest sample %.3f dB; left %@; right %@",
+                                                        db(loudest), where(left, frames), where(right, frames)]);
     SGBoostDestroy(boost);
 
     // 5: the gain dragged while a -12 dB tone plays.
