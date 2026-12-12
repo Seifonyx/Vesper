@@ -6,6 +6,15 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.13
+### Improved
+- The options sheet really slides now: it rises from the bottom instead of appearing at once, and closes by sliding down before anything else happens, without jumping.
+- Dragging the sheet down anywhere closes it, even on a playlist's long sheet, where it used to scroll the list instead.
+- The sheet is more compact, so a playlist's options fit on the screen.
+### Fixed
+- A playlist's options no longer flicker with two copies of the rows as they load.
+- A song's options show its artist once.
+
 ## 0.62.0.12
 ### Improved
 - The options sheet moves smoothly: it rises once, complete, slides all the way down when it closes (carrying on at your finger's speed when you drag it), its shadow follows it as it grows, and Sound and Lyrics slide in without a stutter.

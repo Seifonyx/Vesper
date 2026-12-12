@@ -403,6 +403,7 @@ static void keepRows(NSArray<SGRPlayerMenuSpotifyRow *> *rows, NSString *signatu
 @end
 
 static void closeCard(SGRPlayerMenuTakeover *t);
+static void closeCardThen(SGRPlayerMenuTakeover *t, NSTimeInterval after, void (^then)(void));
 
 @implementation SGRPlayerMenuTakeover
 - (void)dealloc {
@@ -413,9 +414,8 @@ static void closeCard(SGRPlayerMenuTakeover *t);
 - (void)catcherTapped {
     UIViewController *sheet = self.sheet;
     SGLog(@"redesign player menu: a tap outside the card closes it");
-    // The sheet slides down itself; Spotify's, hidden, goes at once under it.
-    closeCard(self);
-    [sheet dismissViewControllerAnimated:NO completion:nil];
+    // The sheet slides down, and then Spotify's, hidden under it, goes: gone first, it would take the sheet with it.
+    closeCardThen(self, -1, ^{ [sheet dismissViewControllerAnimated:NO completion:nil]; });
 }
 @end
 
@@ -528,28 +528,35 @@ static CGPoint anchorInCard(SGRPlayerMenuTakeover *t) {
     return [button convertPoint:CGPointMake(CGRectGetMidX(button.bounds), CGRectGetMidY(button.bounds)) toView:t.card];
 }
 
-static void closeCard(SGRPlayerMenuTakeover *t) {
-    if (t.closing) return;
+// The sheet slides down and the veil fades; `then` runs `after` seconds in (a pick, once the sheet is nearly gone), or
+// when it is gone when `after` is negative (closing Spotify's sheet, which takes its container and the sheet with it:
+// on 12 December the sheet was moved into the window first and jumped up before going).
+static void closeCardThen(SGRPlayerMenuTakeover *t, NSTimeInterval after, void (^then)(void)) {
+    if (t.closing) {
+        if (then) then();
+        return;
+    }
     t.closing = YES;
     SGRPlayerMenuCard *card = t.card;
     UIControl *catcher = t.catcher;
-    // Into the window, out of the container of Spotify's sheet, which goes as soon as that sheet does: the options
-    // sheet slides all the way down and the veil fades whenever Spotify takes its container away (12 December: it
-    // could vanish halfway).
-    UIView *container = card.superview;
-    UIWindow *window = container.window;
-    if (window && container != window) {
-        CGPoint center = [container convertPoint:card.center toView:window];
-        CGRect veil = [container convertRect:catcher.frame toView:window];
-        [window addSubview:catcher];
-        [window addSubview:card];
-        catcher.frame = veil;
-        card.center = center;
-    }
     catcher.userInteractionEnabled = NO;
     [UIView animateWithDuration:0.32 delay:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{ catcher.alpha = 0; }
                      completion:^(BOOL finished) { [catcher removeFromSuperview]; }];
-    [card shrinkAway:^{ [card removeFromSuperview]; }];
+    __block BOOL ran = NO;
+    void (^once)(void) = ^{
+        if (ran) return;
+        ran = YES;
+        if (then) then();
+    };
+    [card shrinkAway:^{
+        [card removeFromSuperview];
+        once();
+    }];
+    if (after >= 0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(after * NSEC_PER_SEC)), dispatch_get_main_queue(), once);
+}
+
+static void closeCard(SGRPlayerMenuTakeover *t) {
+    closeCardThen(t, 0, nil);
 }
 
 // Spotify's sheet as Spotify draws it, and the card gone.
@@ -589,7 +596,8 @@ static SGRPlayerMenuItem *itemFor(SGRPlayerMenuTakeover *t, SGRPlayerMenuSpotify
             hold(strong, row);
             return;
         }
-        fire(strong, strong.rowsByIdentifier[identifier] ?: row);
+        SGRPlayerMenuSpotifyRow *now = strong.rowsByIdentifier[identifier] ?: row;
+        closeCardThen(strong, 0.2, ^{ fire(strong, now); });
     };
     SGRPlayerMenuItem *item = [SGRPlayerMenuItem itemWithTitle:placement.title ?: row.title
                                                          image:placement.on ? nil : image action:pick];
@@ -732,10 +740,11 @@ static SGRPlayerMenuItem *editInfoItem(SGRPlayerMenuTakeover *takeover) {
             SGLog(@"redesign player menu: cannot open Edit info without its presenting player");
             return;
         }
-        closeCard(strong);
-        [sheet dismissViewControllerAnimated:NO completion:^{
-            SGTrackPresentEditor(presenter, uri, albumURI, metadata);
-        }];
+        closeCardThen(strong, -1, ^{
+            [sheet dismissViewControllerAnimated:NO completion:^{
+                SGTrackPresentEditor(presenter, uri, albumURI, metadata);
+            }];
+        });
     }];
     item.key = @"spotifyglass.editInfo";
     return item;
@@ -757,10 +766,11 @@ static SGRPlayerMenuItem *localCanvasItem(SGRPlayerMenuTakeover *takeover) {
             UIViewController *sheet = strong.sheet;
             UIViewController *presenter = sheet.presentingViewController;
             if (!strong || !sheet || !presenter) return;
-            closeCard(strong);
-            [sheet dismissViewControllerAnimated:NO completion:^{
-                SGRPresentLocalCanvasPicker(presenter, trackKey);
-            }];
+            closeCardThen(strong, -1, ^{
+                [sheet dismissViewControllerAnimated:NO completion:^{
+                    SGRPresentLocalCanvasPicker(presenter, trackKey);
+                }];
+            });
         }];
         importItem.key = @"spotifyglass.localCanvas";
         return importItem;
@@ -777,10 +787,11 @@ static SGRPlayerMenuItem *localCanvasItem(SGRPlayerMenuTakeover *takeover) {
         UIViewController *sheet = strong.sheet;
         UIViewController *presenter = sheet.presentingViewController;
         if (!strong || !sheet || !presenter) return;
-        closeCard(strong);
-        [sheet dismissViewControllerAnimated:NO completion:^{
-            SGRPresentLocalCanvasPicker(presenter, trackKey);
-        }];
+        closeCardThen(strong, -1, ^{
+            [sheet dismissViewControllerAnimated:NO completion:^{
+                SGRPresentLocalCanvasPicker(presenter, trackKey);
+            }];
+        });
     }];
     replaceChoice.key = @"spotifyglass.localCanvas.replace";
 
@@ -789,8 +800,8 @@ static SGRPlayerMenuItem *localCanvasItem(SGRPlayerMenuTakeover *takeover) {
         [[SGRLocalCanvasStore sharedStore] removeVideoForTrackKey:trackKey error:nil];
         SGRRefreshActiveLocalCanvas();
         if (strong.sheet) {
-            closeCard(strong);
-            [strong.sheet dismissViewControllerAnimated:YES completion:nil];
+            UIViewController *sheet = strong.sheet;
+            closeCardThen(strong, -1, ^{ [sheet dismissViewControllerAnimated:NO completion:nil]; });
         }
     }];
     removeChoice.key = @"spotifyglass.localCanvas.remove";
@@ -867,7 +878,14 @@ static NSArray<SGRPlayerMenuSection *> *sectionsFor(SGRPlayerMenuTakeover *t, NS
             NSString *name = [item.title isEqualToString:@"Album"] ? metadata[@"album_title"] : metadata[@"artist_name"];
             if ([name isKindOfClass:NSString.class]) item.subtitle = name;
         }
-        [sections addObject:[SGRPlayerMenuSection sectionWithTitle:@"Go to" items:group(SGROptionsPlaceGoTo)]];
+        NSMutableArray<SGRPlayerMenuItem *> *goTo = [NSMutableArray array];
+        NSMutableSet<NSString *> *named = [NSMutableSet set];
+        for (SGRPlayerMenuItem *item in group(SGROptionsPlaceGoTo)) {
+            if ([named containsObject:item.title]) continue;
+            [named addObject:item.title];
+            [goTo addObject:item];
+        }
+        [sections addObject:[SGRPlayerMenuSection sectionWithTitle:@"Go to" items:goTo]];
         // Lock Screen Style is the same for every song: Settings › Lock Screen.
     }
     if (more.count == 1) [sections addObject:[SGRPlayerMenuSection sectionWithTitle:nil items:more]];
@@ -952,6 +970,8 @@ static void fire(SGRPlayerMenuTakeover *t, SGRPlayerMenuSpotifyRow *row) {
     }
     if (!fired) {
         SGLog(@"redesign player menu: \"%@\" (%@) is not in the sheet any more", row.title, row.identifier);
+        // Picked once the options sheet had gone: Spotify's sheet is shown all the same, so nothing is left hidden.
+        t.closing = NO;
         reveal(t, @"a row could not be fired");
     }
 }
@@ -1024,8 +1044,8 @@ static void pass(SGRPlayerMenuTakeover *t) {
         SGRPlayerMenuSpotifyRow *pending = t.pendingIdentifier ? byIdentifier[t.pendingIdentifier] : nil;
         if (pending || complete) t.pendingIdentifier = nil;
         if (pending) {
-            fire(t, pending);
-            if (t.closing || t.revealed) return;
+            closeCardThen(t, 0.2, ^{ fire(t, pending); });
+            return;
         }
         changed = ![signature isEqualToString:t.signature];
         if (changed) {

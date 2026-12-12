@@ -9,11 +9,11 @@ const CGFloat SGRPlayerMenuWidth = 440;
 // The sheet: its corners concentric with the screen's, its content inset from them.
 static const CGFloat kSheetCorner = 34, kPad = 14, kGrabberTop = 8, kGrabberHeight = 5, kGrabberGap = 12;
 // The header: a cover, a name and who.
-static const CGFloat kCover = 52, kCoverCorner = 9, kHeaderBottom = 14;
+static const CGFloat kCover = 50, kCoverCorner = 9, kHeaderBottom = 10;
 // The big buttons.
-static const CGFloat kTileHeight = 68, kTileGap = 8;
+static const CGFloat kTileHeight = 62, kTileGap = 8;
 // Groups and their rows.
-static const CGFloat kGroupCorner = 18, kGroupGap = 10, kGroupTitleHeight = 26, kRowHeight = 50;
+static const CGFloat kGroupCorner = 16, kGroupGap = 8, kGroupTitleHeight = 24, kRowHeight = 46;
 static const CGFloat kRowLead = 14, kGlyphBox = 22, kTextAfterGlyph = 12, kRowTrail = 14, kChevronBox = 14;
 // A page's own top bar: its back button and its name.
 static const CGFloat kNavHeight = 46, kBackSide = 34;
@@ -284,8 +284,8 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGRect bounds = self.bounds;
-    placeGlyph(_glyph, CGRectMake(round((bounds.size.width - 24) / 2), 12, 24, 24));
-    _title.frame = CGRectMake(6, 41, bounds.size.width - 12, 18);
+    placeGlyph(_glyph, CGRectMake(round((bounds.size.width - 24) / 2), 10, 24, 24));
+    _title.frame = CGRectMake(6, 37, bounds.size.width - 12, 18);
 }
 
 - (void)setHighlighted:(BOOL)highlighted {
@@ -335,7 +335,7 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     if (!(self = [super initWithFrame:frame])) return nil;
     _scroll = [UIScrollView new];
     _scroll.showsHorizontalScrollIndicator = NO;
-    _scroll.alwaysBounceVertical = NO;
+    _scroll.alwaysBounceVertical = YES;
     _scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     [self addSubview:_scroll];
     _blocks = [NSMutableArray array];
@@ -404,15 +404,14 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
         y += height;
     }
     _scroll.contentSize = CGSizeMake(width, y + kPad);
-    _scroll.scrollEnabled = y + kPad > _scroll.bounds.size.height + 0.5;
-    _scroll.showsVerticalScrollIndicator = _scroll.scrollEnabled;
+    _scroll.showsVerticalScrollIndicator = y + kPad > _scroll.bounds.size.height + 0.5;
 }
 
 @end
 
 #pragma mark - the sheet
 
-@interface SGRPlayerMenuCard () <UIGestureRecognizerDelegate>
+@interface SGRPlayerMenuCard () <UIGestureRecognizerDelegate, UIScrollViewDelegate>
 @end
 
 @implementation SGRPlayerMenuCard {
@@ -618,6 +617,7 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
 - (SGROptionsPage *)pageWithSections:(NSArray<SGRPlayerMenuSection *> *)sections key:(NSString *)key title:(NSString *)title {
     SGROptionsPage *page = [SGROptionsPage new];
     page.key = key;
+    page.scroll.delegate = self;
     if (key) {
         UIView *nav = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.width, kNavHeight)];
         UIButton *back = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -679,15 +679,9 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
         page.hidden = old.hidden;
         [_clip insertSubview:page aboveSubview:old];
         _pages[0] = page;
-        if (_entered && self.window && !old.hidden) {
-            page.alpha = 0;
-            [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{
-                page.alpha = 1;
-                old.alpha = 0;
-            } completion:^(BOOL finished) { [old removeFromSuperview]; }];
-        } else {
-            [old removeFromSuperview];
-        }
+        [page layoutIfNeeded];
+        page.scroll.contentOffset = old.scroll.contentOffset;
+        [old removeFromSuperview];
     } else {
         [_clip addSubview:page];
         [_pages addObject:page];
@@ -925,12 +919,8 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     CGPoint velocity = [_drag velocityInView:self];
     if (velocity.y <= 0 || fabs(velocity.x) > velocity.y) return NO;
     CGPoint at = [_drag locationInView:self];
-    // Not a drag on a slider or a switch, which are its own.
-    UIView *hit = [self hitTest:at withEvent:nil];
-    for (UIView *view = hit; view && view != self; view = view.superview)
-        if ([view isKindOfClass:UISlider.class] || [view isKindOfClass:UISwitch.class]) return NO;
-    UIScrollView *scroll = _pages.lastObject.scroll;
-    return at.y < kGrabberTop + kGrabberHeight + kGrabberGap + kNavHeight || scroll.contentOffset.y <= 0.5;
+    // Above the list: the grabber, and a page's top bar. The list hands its own drags over (scrollViewDidScroll:).
+    return at.y < self.topRoom + (_pages.lastObject.nav ? kNavHeight : 0);
 }
 
 - (void)dragged:(UIPanGestureRecognizer *)drag {
@@ -942,18 +932,39 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
         return;
     }
     if (drag.state != UIGestureRecognizerStateEnded && drag.state != UIGestureRecognizerStateCancelled) return;
-    BOOL away = drag.state == UIGestureRecognizerStateEnded && (by > 110 || [drag velocityInView:self.superview].y > 900);
-    if (away && self.onEscape) {
-        _releaseSpeed = MAX(0, [drag velocityInView:self.superview].y);
+    [self settle:drag.state == UIGestureRecognizerStateEnded ? [drag velocityInView:self.superview].y : 0];
+}
+
+// Let go of, dragged down: far or fast enough, it closes, going on at the finger's speed; else it springs back.
+- (void)settle:(CGFloat)speed {
+    CGFloat by = self.transform.ty;
+    if ((by > 110 || speed > 900) && self.onEscape) {
+        _releaseSpeed = MAX(0, speed);
         SGLog(@"options sheet: dragged down, closed");
         self.onEscape();
         return;
     }
-    CGFloat speed = [drag velocityInView:self.superview].y;
     [UIView animateWithDuration:0.5 delay:0 usingSpringWithDamping:0.86 initialSpringVelocity:fabs(by) > 1 ? -speed / by : 0
                         options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{
         self.transform = CGAffineTransformIdentity;
     } completion:nil];
+}
+
+// The list pulled down at its top moves the sheet instead of bouncing (12 December: on a playlist's sheet, as tall
+// as the screen, a drag down scrolled the list inside a sheet that stayed put); pushed back up, the sheet goes first.
+- (void)scrollViewDidScroll:(UIScrollView *)scroll {
+    if (scroll != _pages.lastObject.scroll || !(scroll.isTracking || scroll.isDragging)) return;
+    CGFloat offset = scroll.contentOffset.y, by = self.transform.ty;
+    if (offset >= 0 && by <= 0) return;
+    self.transform = CGAffineTransformMakeTranslation(0, MAX(0, by - offset));
+    if (offset != 0) scroll.contentOffset = CGPointZero;
+}
+
+- (void)scrollViewWillEndDragging:(UIScrollView *)scroll withVelocity:(CGPoint)velocity targetContentOffset:(inout CGPoint *)target {
+    if (scroll != _pages.lastObject.scroll || self.transform.ty <= 0) return;
+    *target = CGPointZero;
+    // The list's speed is in points a millisecond, upwards; the sheet's in points a second, downwards.
+    [self settle:-velocity.y * 1000];
 }
 
 #pragma mark layout
@@ -1015,31 +1026,39 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
 - (void)growFrom:(CGPoint)anchor {
     [self layoutIfNeeded];
     CGFloat height = self.bounds.size.height;
+    BOOL first = !_entered;
+    _entered = YES;
+    NSArray<UIView *> *blocks = first ? _pages.firstObject.blocks : @[];
+    // Its start, at once: below the screen, its groups waiting a little lower and unseen.
     if (SGRReduceMotion()) {
         self.alpha = 0;
-        [UIView animateWithDuration:0.2 animations:^{ self.alpha = 1; }];
-        return;
+    } else {
+        self.alpha = 1;
+        self.transform = CGAffineTransformMakeTranslation(0, height + 40);
+        for (UIView *block in blocks) {
+            block.alpha = 0;
+            block.transform = CGAffineTransformMakeTranslation(0, 16);
+        }
     }
-    self.transform = CGAffineTransformMakeTranslation(0, height + 40);
-    self.alpha = 1;
-    [UIView animateWithDuration:0.5 delay:0 usingSpringWithDamping:0.88 initialSpringVelocity:0
-                        options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState animations:^{
-        self.transform = CGAffineTransformIdentity;
-    } completion:nil];
-    [self buildAheadSoon];
-    // What it holds comes in just after it, one block after another, from a little below.
-    if (_entered) return;
-    _entered = YES;
-    NSArray<UIView *> *blocks = _pages.firstObject.blocks;
-    [blocks enumerateObjectsUsingBlock:^(UIView *block, NSUInteger i, BOOL *stop) {
-        block.alpha = 0;
-        block.transform = CGAffineTransformMakeTranslation(0, 14);
-        [UIView animateWithDuration:0.42 delay:0.08 + MIN(i, 12) * 0.025 usingSpringWithDamping:0.9 initialSpringVelocity:0
-                            options:UIViewAnimationOptionAllowUserInteraction animations:^{
-            block.alpha = 1;
-            block.transform = CGAffineTransformIdentity;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (SGRReduceMotion()) {
+            [UIView animateWithDuration:0.2 animations:^{ self.alpha = 1; }];
+            return;
+        }
+        [UIView animateWithDuration:0.55 delay:0 usingSpringWithDamping:0.86 initialSpringVelocity:0
+                            options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState animations:^{
+            self.transform = CGAffineTransformIdentity;
         } completion:nil];
-    }];
+        // What it holds comes in just after it, one block after another, from a little below.
+        [blocks enumerateObjectsUsingBlock:^(UIView *block, NSUInteger i, BOOL *stop) {
+            [UIView animateWithDuration:0.5 delay:0.06 + MIN(i, 12) * 0.022 usingSpringWithDamping:0.9 initialSpringVelocity:0
+                                options:UIViewAnimationOptionAllowUserInteraction animations:^{
+                block.alpha = 1;
+                block.transform = CGAffineTransformIdentity;
+            } completion:nil];
+        }];
+    });
+    [self buildAheadSoon];
 }
 
 - (void)shrinkAway:(void (^)(void))completion {
@@ -1049,13 +1068,15 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
         [UIView animateWithDuration:0.2 animations:^{ self.alpha = 0; } completion:^(BOOL finished) { if (completion) completion(); }];
         return;
     }
-    CGFloat left = MAX(1, height + 40 - self.transform.ty);
-    [UIView animateWithDuration:0.42 delay:0 usingSpringWithDamping:1 initialSpringVelocity:_releaseSpeed / left
-                        options:UIViewAnimationOptionBeginFromCurrentState animations:^{
-        self.transform = CGAffineTransformMakeTranslation(0, height + 40);
-    } completion:^(BOOL finished) {
-        if (completion) completion();
-    }];
+    CGFloat left = MAX(1, height + 40 - self.transform.ty), speed = _releaseSpeed;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:1 initialSpringVelocity:speed / left
+                            options:UIViewAnimationOptionBeginFromCurrentState animations:^{
+            self.transform = CGAffineTransformMakeTranslation(0, height + 40);
+        } completion:^(BOOL finished) {
+            if (completion) completion();
+        }];
+    });
 }
 
 @end

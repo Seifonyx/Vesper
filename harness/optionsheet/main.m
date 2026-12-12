@@ -6,8 +6,9 @@
 //     its 4; In your library with Downloaded on, Private off, On your profile on, Move to folder and Add to another
 //     playlist; Delete playlist alone; the 7 others under More. 11 rows on its first page under the big buttons.
 //   2 a song's rows: 19, 11 and 9 across the top in that order, 27 at the bottom in red, Go to album and artist
-//   3 the song's sheet on a phone (390 wide): at the bottom, 8 in from the edges; the song's name at its top; every
-//     row's name whole on one line, none cut short; the big buttons side by side in one row
+//   3 the song's sheet on a phone (390 wide): it rises (asked from a layout with animations off, still moving 0.12 s
+//     in); at the bottom, 8 in from the edges; the song's name at its top; every row's name whole on one line, none
+//     cut short; the big buttons side by side in one row
 //   4 Sound opened: a page of its own named Sound, with its view, the sheet's height that of the page and its shadow
 //     gliding to it with it; back, the first page again at its height
 //   5 Lyrics' Source: a choice tapped takes the checkmark from the one before
@@ -51,6 +52,7 @@ static NSArray<NSString *> *playlistRows(void) {
 @property (nonatomic) BOOL switched;
 @property (nonatomic) CGFloat firstHeight;
 @property (nonatomic) BOOL shadowMoved;
+@property (nonatomic) CGFloat risingAt;
 @end
 
 @implementation HarnessDelegate
@@ -176,8 +178,16 @@ static NSArray<NSString *> *playlistRows(void) {
     ]];
     [self place];
     [card layoutIfNeeded];
-    [card growFrom:CGPointZero];
+    // Asked to rise from a layout with animations off, as Spotify's sheet lays out (12 December: on the phone it was
+    // simply there from one frame to the next): it still rises.
+    [UIView performWithoutAnimation:^{ [card growFrom:CGPointZero]; }];
+    [self performSelector:@selector(rising) withObject:nil afterDelay:0.12];
     [self performSelector:@selector(firstPage) withObject:nil afterDelay:1.2];
+}
+
+- (void)rising {
+    CALayer *shown = self.card.layer.presentationLayer;
+    self.risingAt = shown ? CATransform3DGetAffineTransform(shown.transform).ty : 0;
 }
 
 - (void)firstPage {
@@ -206,8 +216,9 @@ static NSArray<NSString *> *playlistRows(void) {
         CGRect t = [tile convertRect:tile.bounds toView:card];
         if (fabs(CGRectGetMidY(t) - CGRectGetMidY([tiles[0] convertRect:((UIView *)tiles[0]).bounds toView:card])) > 1 || t.size.width < 90) row = NO;
     }
-    check(bottom && header && !cut.count && row, [NSString stringWithFormat:@"the song's sheet at %@: at the bottom 8 in %d, the song named %d, names cut or wrapped %@, big buttons in a row %d",
-                                                 NSStringFromCGRect(frame), bottom, header, cut.count ? [cut componentsJoinedByString:@"; "] : @"none", row]);
+    BOOL rose = self.risingAt > 20;
+    check(bottom && header && !cut.count && row && rose, [NSString stringWithFormat:@"the song's sheet at %@: at the bottom 8 in %d, the song named %d, names cut or wrapped %@, big buttons in a row %d, still rising 0.12 s in (%.0f pt below) %d",
+                                                 NSStringFromCGRect(frame), bottom, header, cut.count ? [cut componentsJoinedByString:@"; "] : @"none", row, self.risingAt, rose]);
     NSLog(@"[harness] keep the screenshot");
     self.firstHeight = card.bounds.size.height;
     [card openPageForKey:@"spotifyglass.speedPitch"];
