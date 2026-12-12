@@ -92,6 +92,8 @@ NSNotificationName const SGSpeedPitchChangedNotification = @"SGSpeedPitchChanged
     float _shownSpeed, _shownPitch, _shownReverb, _shownBoost;
     NSTimeInterval _speedSentAt;
     BOOL _speedPending;
+    // The swipes of what the panel sits in, off while a slider is held (see sliderHeld:).
+    NSHashTable<UIGestureRecognizer *> *_heldSwipes;
 }
 
 static UIImage *symbol(NSString *name, CGFloat size, UIImageSymbolWeight weight) {
@@ -150,7 +152,40 @@ static UIImage *endImage(NSString *name, CGFloat size) {
     [slider insertSubview:tick atIndex:0];
     [slider addTarget:self action:@selector(sliderMoved:) forControlEvents:UIControlEventValueChanged];
     [slider addTarget:self action:@selector(sliderReleased:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+    [slider addTarget:self action:@selector(sliderHeld:) forControlEvents:UIControlEventTouchDown];
     return slider;
+}
+
+// A slider held: the swipes of everything the panel sits in are off until it is let go. On 12 December dragging Boost
+// to the right closed the whole menu: the sheet Spotify's menu is in (the redesign's card sits in its container) took the
+// drag for its own swipe to close. The player's volume slider does the same (Redesigned/Player/PlayerVolume.m).
+- (void)sliderHeld:(UISlider *)slider {
+    if (_heldSwipes) return;
+    _heldSwipes = [NSHashTable weakObjectsHashTable];
+    for (UIView *view = slider.superview; view; view = view.superview) {
+        for (UIGestureRecognizer *recognizer in view.gestureRecognizers) {
+            BOOL swipe = [recognizer isKindOfClass:UIPanGestureRecognizer.class] || [recognizer isKindOfClass:UISwipeGestureRecognizer.class];
+            if (!swipe || !recognizer.enabled) continue;
+            recognizer.enabled = NO;
+            [_heldSwipes addObject:recognizer];
+        }
+    }
+    if (_heldSwipes.count) SGLog(@"sound panel: %lu swipes around the panel held off while a slider is dragged", (unsigned long)_heldSwipes.count);
+}
+
+- (void)letSwipesGo {
+    for (UIGestureRecognizer *recognizer in _heldSwipes) recognizer.enabled = YES;
+    _heldSwipes = nil;
+}
+
+// The panel taken away mid-drag: the swipes come back with it.
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (!self.window) [self letSwipesGo];
+}
+
+- (void)dealloc {
+    [self letSwipesGo];
 }
 
 // The tick at the normal value's x on the track, found the way the thumb is placed.
@@ -599,6 +634,7 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
 }
 
 - (void)sliderReleased:(UISlider *)slider {
+    [self letSwipesGo];
     if (slider == _speed) {
         slider.value = _shownSpeed;
         if (_speedPending || snappedSpeed(SGPlayerSpeed()) != _shownSpeed) [self sendSpeed];
