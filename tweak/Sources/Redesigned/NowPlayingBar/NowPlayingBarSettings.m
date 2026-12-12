@@ -35,7 +35,7 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
     return @[
         SGSwitchRow(@"Sung line in the bar", @"The line being sung in place of the artist", SGRKeyBarLyricLine),
         roundedArtwork,
-        progressThickness,
+        SGFixedBy(progressThickness, SGRKeyNowPlayingProgressThickness),
         SGFlagRow(@"Mini player transition animations", @"ios-feature-nowplaying.miniplayer_transition_animations"),
     ];
 }

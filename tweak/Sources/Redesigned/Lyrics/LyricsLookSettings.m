@@ -324,6 +324,8 @@ static UIButtonConfiguration *chipConfiguration(NSString *title, NSString *symbo
     [_reset addTarget:self action:@selector(resetTapped) forControlEvents:UIControlEventPrimaryActionTriggered];
     [_strip addSubview:_reset];
     [_header addSubview:_strip];
+    // The lyrics style is Vesper's own now (Core/SGPrefs.h SGLookFixed): no presets, sliders or Default to pick from.
+    _strip.hidden = SGLookFixed(SGRKeyLyricsLook);
     [_header addSubview:_note];
     _feedback = [UISelectionFeedbackGenerator new];
     [self showLook];
@@ -392,7 +394,7 @@ static UIButtonConfiguration *chipConfiguration(NSString *title, NSString *symbo
     _reset.frame = CGRectMake(x, kStripPad, resetWide, kChipHeight);
     x += resetWide + kChipGap;
     // Padded above and below so the glass's shadow is not cut off where the strip clips its sides.
-    _strip.frame = CGRectMake(0, top, width, kChipHeight + 2 * kStripPad);
+    _strip.frame = CGRectMake(0, top, width, _strip.hidden ? 2 * kStripPad : kChipHeight + 2 * kStripPad);
     _strip.contentInset = UIEdgeInsetsMake(0, inset, 0, inset);
     _strip.contentSize = CGSizeMake(MAX(0, x - kChipGap), _strip.bounds.size.height);
     if (!_stripPlaced) {   // the first button at the inset, where the card starts

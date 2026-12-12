@@ -180,6 +180,9 @@ Shared:
                   time stretch to smear it. The block goes into Spotify's own context menu sheet
                   and is drawn from its own measures, not the Kit's, so it sits there under either look. Tested on the
                   Mac against harness/pitch/ and in the simulator against harness/speed/ and harness/menu/
+    (look)        Vesper's look is fixed (Core/SGPrefs.m SGLookFixedKeys): reads give the default, writes are ignored, an
+                  earlier build's stored choice is cleared once; Settings/SGModPage.m leaves out a row whose key, or
+                  SGFixedBy key, is fixed (and a section left with none). harness/fixedlook.
     AudioBoost/   Boost, a slider on Vesper's root page (0 to +12 dB, live): SGBoostDSP.m is a gain then a 5 ms look-ahead
                   limiter (lowest need over the window, slow release, then a box average of the same length, so no sample
                   passes the -1 dB ceiling and the gain never jumps); AudioBoost.x runs it at Audio/SGAudioPipeline's Boost

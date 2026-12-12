@@ -771,6 +771,10 @@ static void restartAnimatedArtwork(void) {
 }
 
 void SGRPlayerMenuSetBackground(SGRPlayerBackgroundKind kind) {
+    if (SGLookFixed(SGRKeyPlayerBackground)) {
+        SGLog(@"redesign player: the background is Vesper's own, not changed");
+        return;
+    }
     if (kind < SGRPlayerBackgroundStill || kind > SGRPlayerBackgroundPicture) {
         SGLog(@"redesign player: ignored invalid background style %ld", (long)kind);
         return;

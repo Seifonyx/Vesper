@@ -484,11 +484,28 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
     if (self.isViewLoaded) [self.tableView reloadData];
 }
 
+// A row for a setting that is Vesper's choice now: never shown.
+static BOOL SGModRowFixed(SGModRow *row) {
+    return SGLookFixed(row.fixedBy) || SGLookFixed(row.key);
+}
+
+// A section all of whose rows are such: its title and note go with them.
+static BOOL fixedSection(SGModSection *section) {
+    if (!section.rows.count) return NO;
+    for (SGModRow *row in section.rows) if (!SGModRowFixed(row)) return NO;
+    return YES;
+}
+
+SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
+    row.fixedBy = key;
+    return row;
+}
+
 - (NSArray<NSArray<SGModRow *> *> *)rowsToShow {
     NSMutableArray<NSArray<SGModRow *> *> *shown = [NSMutableArray arrayWithCapacity:_sections.count];
     for (SGModSection *s in _sections) {
         NSMutableArray<SGModRow *> *rows = [NSMutableArray arrayWithCapacity:s.rows.count];
-        for (SGModRow *row in s.rows) if (!row.visible || row.visible()) [rows addObject:row];
+        for (SGModRow *row in s.rows) if (!SGModRowFixed(row) && (!row.visible || row.visible())) [rows addObject:row];
         [shown addObject:rows];
     }
     return shown;
@@ -623,23 +640,24 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
 
 - (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
     NSString *title = _sections[(NSUInteger)section].title;
-    if (!title) return nil;
+    if (!title || fixedSection(_sections[(NSUInteger)section])) return nil;
     return self.spotifyStyle ? SGSpotifySectionHeader(table, title) : SGSectionHeader(table, title);
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
+    if (fixedSection(_sections[(NSUInteger)section])) return CGFLOAT_MIN;
     if (!_sections[(NSUInteger)section].title) return SGSectionGap;
     return self.spotifyStyle ? SGSpotifySectionHeaderHeight : SGSectionHeaderHeight;
 }
 
 - (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {
     NSString *footer = _sections[(NSUInteger)section].footer;
-    return footer ? SGSectionFooter(table, footer) : nil;
+    return footer && !fixedSection(_sections[(NSUInteger)section]) ? SGSectionFooter(table, footer) : nil;
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
     NSString *footer = _sections[(NSUInteger)section].footer;
-    return footer ? SGSectionFooterHeight(table, footer) : CGFLOAT_MIN;
+    return footer && !fixedSection(_sections[(NSUInteger)section]) ? SGSectionFooterHeight(table, footer) : CGFLOAT_MIN;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {

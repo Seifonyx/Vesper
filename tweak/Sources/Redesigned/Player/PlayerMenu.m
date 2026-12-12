@@ -101,7 +101,7 @@ static NSArray<UIMenuElement *> *playerItems(void) {
     UIAction *sound = soundMenu();
     if (sound) [items addObject:sound];
     [items addObject:lockScreenStyleMenu()];
-    [items addObject:backgroundStyleMenu()];
+    if (!SGLookFixed(SGRKeyPlayerBackground)) [items addObject:backgroundStyleMenu()];   // Vesper's choice now
     UIAction *lyrics = saveLyricsItem();
     if (lyrics) [items addObject:lyrics];
     return items;

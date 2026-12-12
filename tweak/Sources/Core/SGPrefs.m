@@ -1,7 +1,68 @@
 #import "SGPrefs.h"
+#import "SGLog.h"
+
+NSArray<NSString *> *SGLookFixedKeys(void) {
+    return @[
+        // the colour: Vesper's blue in both looks
+        @"spotifyglass.redesign.accent", @"spotifyglass.redesign.accent.auto", @"spotifyglass.accent", @"spotifyglass.amoled",
+        // the playing sign, always Vesper's mark; the checkmark and badges, Vesper's own
+        @"spotifyglass.redesign.playingsign", @"spotifyglass.playingsign", @"spotifyglass.redesign.plaincheck",
+        @"spotifyglass.redesign.prettierIcons",
+        // Home's colour
+        @"spotifyglass.redesign.home.gradient.mode", @"spotifyglass.redesign.home.gradient.color",
+        @"spotifyglass.redesign.home.topPicksColor",
+        // the player's background
+        @"spotifyglass.redesign.player.background", @"spotifyglass.redesign.player.animatedFallback",
+        @"spotifyglass.redesign.player.blackBackground", @"spotifyglass.redesign.player.shader",
+        @"spotifyglass.redesign.fluid.speed", @"spotifyglass.redesign.fluid.warp", @"spotifyglass.redesign.fluid.blur",
+        @"spotifyglass.redesign.fluid.saturation", @"spotifyglass.redesign.fluid.brightness",
+        @"spotifyglass.redesign.player.backdropOpacity", @"spotifyglass.redesign.player.fillOpacity",
+        @"spotifyglass.redesign.player.fluidOpacity", @"spotifyglass.redesign.player.canvasBlurOpacity",
+        @"spotifyglass.redesign.player.lyricsBlurOpacity", @"spotifyglass.redesign.player.visualiserBlurOpacity",
+        // the player's layout and progress
+        @"spotifyglass.redesign.player.trace", @"spotifyglass.redesign.player.lyricLine", @"spotifyglass.redesign.player.musicTop",
+        @"spotifyglass.redesign.player.musicIcons", @"spotifyglass.redesign.player.volume.matchSlider",
+        @"spotifyglass.redesign.lyricsKeepTitle", @"spotifyglass.visualizer.lyrics",
+        @"spotifyglass.redesign.nowPlayingBar.roundedArtwork", @"spotifyglass.redesign.nowPlayingBar.progressThickness",
+        // the lyrics style
+        @"spotifyglass.redesign.lyricsLook", @"spotifyglass.redesign.lyricsFont", @"spotifyglass.redesign.lyricsAnimation",
+        @"spotifyglass.redesign.lyricsShader", @"spotifyglass.redesign.lyricsShaderOptions",
+        @"spotifyglass.redesign.lyricsWholeWords", @"spotifyglass.redesign.lyricsScrollSpeed",
+    ];
+}
+
+static NSSet<NSString *> *fixedKeys(void) {
+    static NSSet<NSString *> *keys;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        keys = [NSSet setWithArray:SGLookFixedKeys()];
+        // What an earlier build stored for them, cleared once: the readers that go to the store themselves then
+        // find nothing and take the default too.
+        NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+        NSMutableArray<NSString *> *cleared = [NSMutableArray array];
+        for (NSString *key in keys) {
+            if (![store objectForKey:key]) continue;
+            [store removeObjectForKey:key];
+            [cleared addObject:key];
+        }
+        if (cleared.count) SGLog(@"look: %lu choices of an earlier build cleared, Vesper's look is fixed now (%@)", (unsigned long)cleared.count,
+                                 [[cleared sortedArrayUsingSelector:@selector(compare:)] componentsJoinedByString:@", "]);
+    });
+    return keys;
+}
+
+BOOL SGLookFixed(NSString *key) {
+    return key && [fixedKeys() containsObject:key];
+}
+
+// At load, before the hooks read their switches.
+__attribute__((constructor)) static void fixLookEarly(void) {
+    fixedKeys();
+}
 
 BOOL SGFlag(NSString *key, BOOL fallback) {
     NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+    if (SGLookFixed(key)) return fallback && ![store boolForKey:SGKeyStock];
     id value = [store objectForKey:key];
     if (value) return [value boolValue];
     return fallback && ![store boolForKey:SGKeyStock];
@@ -16,15 +77,18 @@ BOOL SGHidden(NSString *key) {
 }
 
 void SGSetEnabled(NSString *key, BOOL on) {
+    if (SGLookFixed(key)) return;
     [NSUserDefaults.standardUserDefaults setBool:on forKey:key];
 }
 
 NSInteger SGInt(NSString *key, NSInteger fallback) {
+    if (SGLookFixed(key)) return fallback;
     id value = [NSUserDefaults.standardUserDefaults objectForKey:key];
     return value ? [value integerValue] : fallback;
 }
 
 void SGSetInt(NSString *key, NSInteger value) {
+    if (SGLookFixed(key)) return;
     [NSUserDefaults.standardUserDefaults setInteger:value forKey:key];
 }
 

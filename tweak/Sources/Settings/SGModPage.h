@@ -21,6 +21,9 @@
 // An ⓘ button beside the row's switch, whose tap reads this out under the row's title.
 @property (nonatomic, copy) NSString *info;
 @property (nonatomic, copy) BOOL (^visible)(void);
+// The fixed setting (Core/SGPrefs.h SGLookFixed) that takes this row out of the page: set by SGFixedBy for a row
+// whose own key is not the setting (a slider, a colour, a menu).
+@property (nonatomic, copy) NSString *fixedBy;
 // A choice row's: a line under each name in its list, in the same order, and what runs once one is stored.
 @property (nonatomic, copy) NSArray<NSString *> *choiceNotes;
 @property (nonatomic, copy) NSString *choiceFooter;   // under a choice row's list
@@ -78,6 +81,8 @@ SGModRow *SGSliderRow(NSString *title, NSString *subtitle, double minimum, doubl
 SGModRow *SGLinkRow(NSString *title, NSString *subtitle, NSString *url);
 SGModRow *SGStatActionRow(NSString *title, NSString *subtitle, NSString *(^value)(void), void (^action)(void));
 SGModSection *SGSection(NSString *title, NSArray<SGModRow *> *rows);
+// The row, left out of its page while `key` is one of Vesper's fixed look settings.
+SGModRow *SGFixedBy(SGModRow *row, NSString *key);
 SGModSection *SGNotedSection(NSString *title, NSArray<SGModRow *> *rows, NSString *footer);
 // Gives a row its leading symbol, drawn on a tile unless the row has a colour of its own.
 SGModRow *SGWithSymbol(SGModRow *row, NSString *symbol);

@@ -6,8 +6,11 @@ static const uint32_t kGreens[] = {0x1ED760, 0x1DB954};
 
 static NSInteger sg_accent = -1;   // 0xRRGGBB once chosen, read at launch
 
+// Vesper's blue, as the redesign's (Redesigned/Kit/SGRAccent.x), now the colour is Vesper's choice (Core/SGPrefs.h).
+static const NSInteger kVesperBlue = 0x4F72DB;
+
 static NSInteger chosen(void) {
-    NSInteger rgb = SGInt(SGKeyAccent, -1);
+    NSInteger rgb = SGLookFixed(SGKeyAccent) ? kVesperBlue : SGInt(SGKeyAccent, -1);
     return rgb >= 0 && rgb <= 0xFFFFFF ? rgb : -1;
 }
 

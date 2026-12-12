@@ -304,8 +304,12 @@ static NSArray<NSString *> *backgroundNotes(void) {
     CGFloat cardWidth = width - 2 * inset;
     CGFloat cardHeight = round(MIN(kCardMaxHeight, MAX(kCardMinHeight, cardWidth * kCardAspect)));
     self.showcase.frame = CGRectMake(inset, 16, cardWidth, cardHeight);
-    CGFloat controlHeight = MAX(32, ceil([self.backgrounds sizeThatFits:CGSizeMake(cardWidth, CGFLOAT_MAX)].height));
-    self.backgrounds.frame = CGRectMake(inset, CGRectGetMaxY(self.showcase.frame) + 12, cardWidth, controlHeight);
+    // The background is Vesper's choice now: no buttons to pick one, and no note about the one picked.
+    BOOL fixed = SGLookFixed(SGRKeyPlayerBackground);
+    self.backgrounds.hidden = fixed;
+    _note.hidden = fixed;
+    CGFloat controlHeight = fixed ? 0 : MAX(32, ceil([self.backgrounds sizeThatFits:CGSizeMake(cardWidth, CGFLOAT_MAX)].height));
+    self.backgrounds.frame = CGRectMake(inset, CGRectGetMaxY(self.showcase.frame) + (fixed ? 0 : 12), cardWidth, controlHeight);
 
     CGFloat noteWidth = cardWidth - 2 * 4, room = 0;
     UILabel *measure = [UILabel new];
@@ -318,7 +322,7 @@ static NSArray<NSString *> *backgroundNotes(void) {
     CGFloat noteHeight = ceil([_note sizeThatFits:CGSizeMake(noteWidth, CGFLOAT_MAX)].height);
     CGFloat noteTop = CGRectGetMaxY(self.backgrounds.frame) + 8;
     _note.frame = CGRectMake(inset + 4, noteTop, noteWidth, noteHeight);
-    CGSize size = CGSizeMake(width, noteTop + room);
+    CGSize size = CGSizeMake(width, fixed ? CGRectGetMaxY(self.showcase.frame) + 8 : noteTop + room);
     if (CGSizeEqualToSize(_header.bounds.size, size)) return;
     _header.frame = (CGRect){CGPointZero, size};
     table.tableHeaderView = _header;
@@ -520,6 +524,14 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
 
     SGModRow *keepTitle = SGOptionRow(@"Keep title and cover", @"Leave the song's name and cover up", SGRKeyLyricsKeepTitle);
     keepTitle.waitsOn = SGRKeyLyricsAutoHide;
+
+    // The background is Vesper's choice now (Core/SGPrefs.h SGLookFixed): its picture, Fluid's sliders, the shaders and
+    // the opacities go; the rows with keys of their own go by those.
+    SGFixedBy(lyricsBlur, SGRKeyPlayerBackground);
+    SGFixedBy(choosePicture, SGRKeyPlayerBackground);
+    SGFixedBy(shaderLibrary, SGRKeyShaderStyle);
+    for (SGModRow *row in fluid) SGFixedBy(row, @"spotifyglass.redesign.fluid.speed");
+    for (SGModRow *row in blur) SGFixedBy(row, SGRKeyPlayerBackdropOpacity);
 
     NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithObjects:
         SGNotedSection(@"This song", @[lyricsBlur, lyricsSource],

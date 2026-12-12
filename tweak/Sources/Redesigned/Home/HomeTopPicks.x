@@ -435,7 +435,7 @@ NSArray<SGModRow *> *SGRHomeGradientRows(void) {
     }, ^{ pickGradientColor(); });
     color.visible = ^BOOL { return SGRHomeGlassStyle() && gradientMode() == kGradientCustom; };
     color.refreshOn = kGradientSettingsDidChange;
-    return @[mode, color];
+    return @[SGFixedBy(mode, SGRKeyHomeGradientMode), SGFixedBy(color, SGRKeyHomeGradientMode)];
 }
 
 // The cards style themselves as they lay out, which can be before the shelf is large: ask each once more.

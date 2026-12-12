@@ -54,7 +54,8 @@ NSArray<SGModRow *> *SGRAppearanceRows(void) {
     return @[
         profile,
         gradient,
-        SGWithSymbol(SGStatActionRow(@"Accent colour", nil, ^NSString *{ return SGRAccentLabel(); }, ^{ chooseAccent(); }), @"paintpalette"),
+        SGFixedBy(SGWithSymbol(SGStatActionRow(@"Accent colour", nil, ^NSString *{ return SGRAccentLabel(); }, ^{ chooseAccent(); }), @"paintpalette"),
+                  SGRKeyAccent),
         autoAccent,
         plainCheck,
         playingSign,

@@ -852,7 +852,7 @@ static NSArray<SGRPlayerMenuSection *> *sectionsFor(SGRPlayerMenuTakeover *t, NS
     }
     [main addObject:speedAndPitchItem()];
     [main addObject:lockScreenStyleItem(t)];
-    [main addObject:backgroundStyleItem(t)];
+    if (!SGLookFixed(SGRKeyPlayerBackground)) [main addObject:backgroundStyleItem(t)];   // Vesper's choice now
     [main addObject:lyricsTimingItem(t)];
     [main addObject:lyricsBlurItem(t)];
     [main addObject:lyricsSourceItem(t)];
