@@ -52,8 +52,10 @@ SGROptionsPlacement *SGROptionsPlacePageRow(NSString *title) {
     // Edit.
     if (starts(title, @"Add to this playlist")) return placed(SGROptionsPlaceEdit, @"Add songs", 0, @"plus");
     if (starts(title, @"Edit playlist")) return placed(SGROptionsPlaceEdit, @"Edit playlist", 1, @"list.bullet");
-    if (starts(title, @"Name") && has(title, @"details")) return placed(SGROptionsPlaceEdit, @"Name and details", 2, @"pencil");
-    if (has(title, @"cover art")) return placed(SGROptionsPlaceEdit, @"Cover art", 3, @"photo");
+    // Name & details is where the name, the description and the cover picture are changed.
+    if (starts(title, @"Name") && has(title, @"details")) return placed(SGROptionsPlaceEdit, @"Name, cover and details", 2, @"pencil");
+    // Create cover art (Spotify's generator) is rarely used: under More, so the first page keeps to 11 rows.
+    if (has(title, @"cover art")) return placed(SGROptionsPlaceMore, title, 20, @"photo");
     if (has(title, @"collaborator")) return placed(SGROptionsPlaceEdit, @"Invite collaborators", 4, @"person.badge.plus");
     // In your library: what is on or off as a switch, each the way round its row says now.
     if (starts(title, @"Remove download")) return switched(@"Downloaded", 0, YES);

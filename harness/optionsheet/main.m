@@ -3,8 +3,8 @@
 // names wrapping over lines) and a playlist's "unorganised, cluttered and overwhelming" (20 rows, nothing grouped).
 // Checks:
 //   1 the playlist's 20 rows as the phone showed them: Add to queue, Start a Jam and Share across the top; Edit with
-//     its 5; In your library with Downloaded on, Private off, On your profile on, Move to folder and Add to another
-//     playlist; Delete playlist alone; the 6 others under More. 11 rows on its first page.
+//     its 4; In your library with Downloaded on, Private off, On your profile on, Move to folder and Add to another
+//     playlist; Delete playlist alone; the 7 others under More. 11 rows on its first page under the big buttons.
 //   2 a song's rows: 19, 11 and 9 across the top in that order, 27 at the bottom in red, Go to album and artist
 //   3 the song's sheet on a phone (390 wide): at the bottom, 8 in from the edges; the song's name at its top; every
 //     row's name whole on one line, none cut short; the big buttons side by side in one row
@@ -86,10 +86,11 @@ static NSArray<NSString *> *playlistRows(void) {
     });
     NSArray *tiles = titles(SGROptionsPlaceTile), *edit = titles(SGROptionsPlaceEdit), *library = titles(SGROptionsPlaceLibrary);
     NSArray *more = titles(SGROptionsPlaceMore), *bottom = titles(SGROptionsPlaceDestructive);
-    BOOL right = [tiles isEqualToArray:@[@"Add to queue", @"Start a Jam", @"Share"]] && edit.count == 5 &&
+    BOOL right = [tiles isEqualToArray:@[@"Add to queue", @"Start a Jam", @"Share"]] &&
+        [edit isEqualToArray:@[@"Add songs", @"Edit playlist", @"Name, cover and details", @"Invite collaborators"]] &&
         [library isEqualToArray:@[@"Downloaded", @"Private", @"On your profile", @"Move to folder", @"Add to another playlist"]] &&
         [switches[@"Downloaded"] boolValue] && ![switches[@"Private"] boolValue] && [switches[@"On your profile"] boolValue] &&
-        [bottom isEqualToArray:@[@"Delete playlist"]] && more.count == 6 && edit.count + library.count + 1 + bottom.count == 11;
+        [bottom isEqualToArray:@[@"Delete playlist"]] && more.count == 7 && edit.count + library.count + 1 + bottom.count == 11;
     check(right, [NSString stringWithFormat:@"a playlist's 20 rows: top %@; Edit %@; library %@ (switches %@); More %@; bottom %@",
                   [tiles componentsJoinedByString:@", "], [edit componentsJoinedByString:@", "], [library componentsJoinedByString:@", "],
                   switches, [more componentsJoinedByString:@", "], [bottom componentsJoinedByString:@", "]]);
