@@ -201,8 +201,31 @@ static CGFloat alphaOf(UIColor *color) {
     check(@"Slowed + reverb", slowRight, [NSString stringWithFormat:@"speed %.2f, follows %d, reverb %.0f, lit %d, summary %@",
           HarnessSpeed, HarnessFollows, HarnessReverb, slowed.selected, SGSpeedPitchSummary()]);
     // Pitch folds away while it follows speed, so the panel is a slider shorter.
-    check(@"panel height follows", fabs(SGSpeedPitchPanelHeight() - (48 + 72 * 2 + 44 * 3 + 12)) < 0.5,
+    // In groups (the presets; Loudness: Boost, Reverb; Speed and pitch; This song), each group's name 30 pt.
+    check(@"panel height follows", fabs(SGSpeedPitchPanelHeight() - (48 + 30 * 3 + 72 * 3 + 44 * 3 + 12)) < 0.5,
           [NSString stringWithFormat:@"%.0f pt", SGSpeedPitchPanelHeight()]);
+
+    // Boost is in the panel, first under Loudness: dragged to +6 dB it is kept, and the row's summary says so.
+    UISlider *boost = nil;
+    UILabel *loudness = nil;
+    NSMutableArray<UIView *> *queue = [NSMutableArray arrayWithObject:_panel];
+    while (queue.count) {
+        UIView *view = queue.firstObject;
+        [queue removeObjectAtIndex:0];
+        if ([view isKindOfClass:UISlider.class] && [view.accessibilityLabel isEqualToString:@"Boost"]) boost = (UISlider *)view;
+        if ([view isKindOfClass:UILabel.class] && [((UILabel *)view).text isEqualToString:@"Loudness"]) loudness = (UILabel *)view;
+        [queue addObjectsFromArray:view.subviews];
+    }
+    [_panel layoutIfNeeded];
+    boost.value = 6;
+    [boost sendActionsForControlEvents:UIControlEventValueChanged];
+    [boost sendActionsForControlEvents:UIControlEventTouchUpInside];
+    CGRect boostAt = [boost convertRect:boost.bounds toView:_panel], loudnessAt = [loudness convertRect:loudness.bounds toView:_panel];
+    BOOL under = loudness && boost && CGRectGetMinY(boostAt) > CGRectGetMinY(loudnessAt) && CGRectGetMinY(boostAt) - CGRectGetMaxY(loudnessAt) < 40;
+    check(@"Boost in the Sound panel", HarnessBoost == 6 && [SGSpeedPitchSummary() containsString:@"+6 dB"] && under,
+          [NSString stringWithFormat:@"boost %.1f dB, summary %@, under Loudness %d", HarnessBoost, SGSpeedPitchSummary(), under]);
+    boost.value = 0;
+    [boost sendActionsForControlEvents:UIControlEventValueChanged];
 
     [nightcore sendActionsForControlEvents:UIControlEventTouchUpInside];
     check(@"Nightcore", fabs(HarnessSpeed - 1.25) < 0.001 && HarnessFollows && HarnessReverb == 0 && nightcore.selected && !slowed.selected,

@@ -27,6 +27,12 @@
 static double sg_speed = 1;
 static float sg_pitch;
 void SGPlayFeedback(NSInteger feedback) {}
+// Boost (Shared/AudioBoost/AudioBoost.x), stood in for: the amount kept here.
+double HarnessBoost = 0;
+double SGBoostGainDB(void) { return HarnessBoost; }
+void SGBoostSetGainDB(double decibels) { HarnessBoost = decibels; }
+BOOL SGBoostReachable(void) { return YES; }
+
 void SGPrepareFeedback(NSInteger feedback) {}
 double SGPlayerSpeed(void) { return sg_speed; }
 BOOL SGPlayerSpeedAllowed(void) { return YES; }

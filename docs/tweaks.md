@@ -183,7 +183,7 @@ Shared:
     (look)        Vesper's look is fixed (Core/SGPrefs.m SGLookFixedKeys): reads give the default, writes are ignored, an
                   earlier build's stored choice is cleared once; Settings/SGModPage.m leaves out a row whose key, or
                   SGFixedBy key, is fixed (and a section left with none). harness/fixedlook.
-    AudioBoost/   Boost, a slider on Vesper's root page (0 to +12 dB, live): SGBoostDSP.m is a gain then a 5 ms look-ahead
+    AudioBoost/   Boost, in the player's ⋯ > Sound panel (Shared/Player/SpeedPitchMenu.x, under Loudness; 0 to +12 dB, live, kept): SGBoostDSP.m is a gain then a 5 ms look-ahead
                   limiter (lowest need over the window, slow release, then a box average of the same length, so no sample
                   passes the -1 dB ceiling and the gain never jumps); AudioBoost.x runs it at Audio/SGAudioPipeline's Boost
                   stage, after the effects. At 0 dB, settled, buffers are not touched. harness/boost measures it.

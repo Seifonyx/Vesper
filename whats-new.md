@@ -6,6 +6,11 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.9
+### Improved
+- Boost moved into the song's ⋯ menu, under Sound, next to Reverb. It stays as you set it for every song until you change it.
+- Sound (what was Speed, pitch and reverb) is grouped: Loudness (Boost, Reverb), Speed and pitch, and This song.
+
 ## 0.62.0.8
 ### New
 - Boost: drag it in Vesper's settings and songs get louder, up to 12 dB, without crackling. Vesper holds every peak just under the point where sound clips.

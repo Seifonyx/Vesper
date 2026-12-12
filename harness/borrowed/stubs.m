@@ -46,6 +46,12 @@ void SGPlayerSaveSongSpeedPitchIfKept(void) {}
 
 BOOL SGDSPSwitch(NSString *key) { return HarnessReverbOn; }
 double SGDSPNumber(NSString *key) { return HarnessReverb; }
+// Boost (Shared/AudioBoost/AudioBoost.x), stood in for: the amount kept here.
+double HarnessBoost = 0;
+double SGBoostGainDB(void) { return HarnessBoost; }
+void SGBoostSetGainDB(double decibels) { HarnessBoost = decibels; }
+BOOL SGBoostReachable(void) { return YES; }
+
 void SGDSPSetReverbAmount(double amount) { HarnessReverb = amount; HarnessReverbOn = amount > 0; }
 
 BOOL SGRPlayerLyricsAvailable(void) { return HarnessLines != nil; }

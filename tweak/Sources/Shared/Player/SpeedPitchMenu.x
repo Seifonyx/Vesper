@@ -6,10 +6,14 @@
 #import "Shared/Haptics/Haptics.h"
 #import "SpeedPitch.h"
 #import "SpeedPitchPresets.h"
+#import "Shared/AudioBoost/AudioBoost.h"
+#import "Shared/AudioBoost/SGBoostDSP.h"
 
 // A menu this soon after the more button's tap is the player's.
 static const NSTimeInterval kMenuAfterTap = 3;
 static const CGFloat kRowHeight = 56, kSliderBlockHeight = 72, kFollowHeight = 44, kPanelBottom = 12, kPresetHeight = 48;
+// A group's name over its controls: Loudness, Speed and pitch, This song.
+static const CGFloat kCaptionHeight = 30;
 static const CGFloat kSideMargin = 16, kGrid = 8;
 static const NSTimeInterval kOpenDuration = 0.45;
 
@@ -77,14 +81,15 @@ NSNotificationName const SGSpeedPitchChangedNotification = @"SGSpeedPitchChanged
     UIImageView *_icon, *_chevron;
     UILabel *_title, *_summary;
     UIView *_panel;
-    UILabel *_speedName, *_pitchName, *_followName, *_keepSongName, *_fadePauseName, *_reverbName;
-    UIButton *_speedValue, *_pitchValue, *_reverbValue;
-    UISlider *_speed, *_pitch, *_reverb;
+    UILabel *_speedName, *_pitchName, *_followName, *_keepSongName, *_fadePauseName, *_reverbName, *_boostName;
+    NSArray<UILabel *> *_captions;   // Loudness, Speed and pitch, This song
+    UIButton *_speedValue, *_pitchValue, *_reverbValue, *_boostValue;
+    UISlider *_speed, *_pitch, *_reverb, *_boost;
     UISwitch *_follow, *_keepSong, *_fadePause;
     UIView *_accessoryView;
     // Normal, Slowed + reverb, Nightcore (SpeedPitchPresets.h), above the sliders.
     NSArray<UIButton *> *_presets;
-    float _shownSpeed, _shownPitch, _shownReverb;
+    float _shownSpeed, _shownPitch, _shownReverb, _shownBoost;
     NSTimeInterval _speedSentAt;
     BOOL _speedPending;
 }
@@ -176,7 +181,7 @@ static void placeTick(UISlider *slider) {
     _icon = [[UIImageView alloc] initWithImage:paintedSymbol(@"slider.horizontal.3", 20, UIImageSymbolWeightRegular, secondary())];
     _icon.contentMode = UIViewContentModeCenter;
     _title = makeLabel(font(UIFontTextStyleBody, UIFontWeightRegular, UIContentSizeCategoryExtraLarge), primary());
-    _title.text = @"Speed, pitch and reverb";
+    _title.text = @"Sound";
     _summary = makeLabel(monospacedDigits(font(UIFontTextStyleSubheadline, UIFontWeightRegular, UIContentSizeCategoryExtraLarge)), secondary());
     _summary.textAlignment = NSTextAlignmentRight;
     _chevron = [[UIImageView alloc] initWithImage:paintedSymbol(@"chevron.down", 13, UIImageSymbolWeightSemibold, secondary())];
@@ -204,6 +209,21 @@ static void placeTick(UISlider *slider) {
     _reverbValue = [self valueButton:@selector(resetReverb)];
     _reverb = [self slider:0 max:100 normal:0 minImage:@"speaker.slash.fill" maxImage:@"speaker.wave.3.fill"];
     _reverb.accessibilityLabel = @"Reverb";
+    // Boost (Shared/AudioBoost): louder, held under clipping; kept until changed, for every song, like Reverb.
+    _boostName = makeLabel(nameFont, secondary());
+    _boostName.text = @"Boost";
+    _boostValue = [self valueButton:@selector(resetBoost)];
+    _boost = [self slider:0 max:SGBoostMaximumDB normal:0 minImage:@"speaker.fill" maxImage:@"speaker.plus.fill"];
+    _boost.accessibilityLabel = @"Boost";
+    _boost.accessibilityHint = @"Louder, without crackling";
+    NSMutableArray<UILabel *> *captions = [NSMutableArray array];
+    for (NSString *name in @[@"Loudness", @"Speed and pitch", @"This song"]) {
+        UILabel *caption = makeLabel(font(UIFontTextStyleFootnote, UIFontWeightSemibold, UIContentSizeCategoryExtraLarge), secondary());
+        caption.text = name;
+        caption.accessibilityTraits = UIAccessibilityTraitHeader;
+        [captions addObject:caption];
+    }
+    _captions = captions;
     _followName = makeLabel(nameFont, secondary());
     _followName.text = @"Pitch follows speed";
     _followName.adjustsFontSizeToFitWidth = YES;
@@ -250,15 +270,19 @@ static void placeTick(UISlider *slider) {
     }
     _presets = presets;
     for (UIView *view in @[_speedName, _speedValue, _speed, _followName, _follow, _keepSongName, _keepSong, _fadePauseName, _fadePause,
-                           _pitchName, _pitchValue, _pitch, _reverbName, _reverbValue, _reverb]) [_panel addSubview:view];
+                           _pitchName, _pitchValue, _pitch, _reverbName, _reverbValue, _reverb, _boostName, _boostValue, _boost])
+        [_panel addSubview:view];
+    for (UILabel *caption in _captions) [_panel addSubview:caption];
 
     [self refresh];
     return self;
 }
 
-// The sliders' part: speed, the switches, and pitch unless it follows speed.
+// The sliders' part, in groups: the presets; Loudness (Boost, Reverb); Speed and pitch (speed, the switch, and pitch
+// unless it follows speed); This song (keep, fade on pause).
 static CGFloat panelHeight(void) {
-    return kPresetHeight + kSliderBlockHeight * 2 + kFollowHeight * 3 + (SGPlayerPitchFollowsSpeed() ? 0 : kSliderBlockHeight) + kPanelBottom;
+    return kPresetHeight + kCaptionHeight * 3 + kSliderBlockHeight * 3 + kFollowHeight * 3 +
+           (SGPlayerPitchFollowsSpeed() ? 0 : kSliderBlockHeight) + kPanelBottom;
 }
 
 + (CGFloat)heightOpen:(BOOL)open {
@@ -302,7 +326,8 @@ static CGFloat panelHeight(void) {
 
     _row.hidden = self.panelOnly;
     // Pitch stays laid out under the switch when it folds away, so it fades where it was rather than moving.
-    _panel.frame = CGRectMake(0, self.panelOnly ? 0 : kRowHeight, width, kPresetHeight + kSliderBlockHeight * 3 + kFollowHeight * 3 + kPanelBottom);
+    _panel.frame = CGRectMake(0, self.panelOnly ? 0 : kRowHeight, width,
+                              kPresetHeight + kCaptionHeight * 3 + kSliderBlockHeight * 4 + kFollowHeight * 3 + kPanelBottom);
     // The presets share the width, each as wide as the room allows, capsules of 34 points.
     CGFloat gap = kGrid, presetWidth = floor((width - 2 * side - gap * (_presets.count - 1)) / MAX(1, _presets.count));
     for (NSUInteger i = 0; i < _presets.count; i++) {
@@ -310,8 +335,15 @@ static CGFloat panelHeight(void) {
         _presets[i].layer.cornerRadius = 17;
     }
     CGFloat y = kPresetHeight;
-    for (NSArray<UIView *> *line in @[@[_speedName, _speedValue, _speed], @[_followName, _follow], @[_keepSongName, _keepSong],
-                                      @[_fadePauseName, _fadePause], @[_reverbName, _reverbValue, _reverb], @[_pitchName, _pitchValue, _pitch]]) {
+    BOOL follows = SGPlayerPitchFollowsSpeed();
+    for (NSArray<UIView *> *line in @[@[_captions[0]], @[_boostName, _boostValue, _boost], @[_reverbName, _reverbValue, _reverb],
+                                      @[_captions[1]], @[_speedName, _speedValue, _speed], @[_followName, _follow], @[_pitchName, _pitchValue, _pitch],
+                                      @[_captions[2]], @[_keepSongName, _keepSong], @[_fadePauseName, _fadePause]]) {
+        if (line.count == 1) {
+            line[0].frame = CGRectMake(side, y + 8, width - 2 * side, kCaptionHeight - 8);
+            y += kCaptionHeight;
+            continue;
+        }
         if (line.count == 2) {
             CGSize toggle = [_follow sizeThatFits:CGSizeZero];
             line[1].frame = CGRectMake(width - side - toggle.width, y + roundf((kFollowHeight - toggle.height) / 2), toggle.width, toggle.height);
@@ -324,6 +356,8 @@ static CGFloat panelHeight(void) {
         line[2].frame = CGRectMake(side, y + 30, width - 2 * side, 36);
         [line[2] layoutIfNeeded];
         placeTick((UISlider *)line[2]);
+        // Pitch folds away where it is while it follows speed: faded there, and what follows moves up over it.
+        if (line[2] == _pitch && follows) continue;
         y += kSliderBlockHeight;
     }
     if (self.accessoryView) {
@@ -362,8 +396,13 @@ static NSString *followedPitchText(float speed) {
 }
 
 // What the row says beside its name: the speed, and the pitch where it is moved, set or followed.
-static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL follows, float reverb, BOOL reverbOn) {
+static NSString *boostText(float decibels) {
+    return decibels > 0 ? [NSString stringWithFormat:decibels == roundf(decibels) ? @"+%.0f dB" : @"+%.1f dB", decibels] : @"Off";
+}
+
+static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL follows, float reverb, BOOL reverbOn, float boost) {
     NSMutableArray<NSString *> *changed = [NSMutableArray array];
+    if (boost > 0) [changed addObject:boostText(boost)];
     if (speedShown && speed != 1) [changed addObject:speedText(speed)];
     NSString *moved = follows ? (speedShown ? followedPitchText(speed) : nil) : pitch != 0 ? [pitchText(pitch) stringByAppendingString:@" st"] : nil;
     if (moved) [changed addObject:moved];
@@ -377,6 +416,11 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
     if (!_speed.tracking) _shownSpeed = snappedSpeed(SGPlayerSpeed());
     if (!_pitch.tracking) _shownPitch = SGPlayerPitch();
     if (!_reverb.tracking) _shownReverb = SGDSPNumber(SGKeyDSPReverbAmount);
+    if (!_boost.tracking) _shownBoost = (float)SGBoostGainDB();
+    BOOL boostable = SGBoostReachable();
+    _boost.value = _shownBoost;
+    _boost.enabled = boostable;
+    _boost.alpha = boostable ? 1 : 0.4;
     _speed.value = _shownSpeed;
     _pitch.value = _shownPitch;
     _reverb.value = _shownReverb;
@@ -398,6 +442,8 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
         [_speedValue setTitle:speedAllowed ? speedText(_shownSpeed) : @"Unavailable here" forState:UIControlStateNormal];
         [_pitchValue setTitle:pitchAvailable ? [pitchText(_shownPitch) stringByAppendingString:_shownPitch ? @" st" : @""] : @"Unavailable" forState:UIControlStateNormal];
         [_reverbValue setTitle:reverbText(_shownReverb) forState:UIControlStateNormal];
+        [_boostValue setTitle:_boost.enabled ? boostText(_shownBoost) : @"Unavailable here" forState:UIControlStateNormal];
+        [_boostValue layoutIfNeeded];
         [_speedValue layoutIfNeeded];
         [_pitchValue layoutIfNeeded];
         [_reverbValue layoutIfNeeded];
@@ -405,6 +451,8 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
     _speedValue.enabled = speedAllowed && _shownSpeed != 1;
     _pitchValue.enabled = pitchAvailable && _shownPitch != 0;
     _reverbValue.enabled = _shownReverb != 0;
+    _boostValue.enabled = _boost.enabled && _shownBoost > 0;
+    _boost.accessibilityValue = boostText(_shownBoost);
     BOOL follows = SGPlayerPitchFollowsSpeed();
     NSString *followed = follows ? followedPitchText(_shownSpeed) : nil;
     _speed.accessibilityValue = !speedAllowed ? @"Unavailable" : followed ? [NSString stringWithFormat:@"%@, pitch %@", speedText(_shownSpeed), followed] : speedText(_shownSpeed);
@@ -420,9 +468,9 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
         button.accessibilityTraits = UIAccessibilityTraitButton | (chosen ? UIAccessibilityTraitSelected : 0);
     }
 
-    NSString *summary = summaryText(_shownSpeed, YES, _shownPitch, follows, _shownReverb, SGDSPSwitch(SGKeyDSPReverb));
+    NSString *summary = summaryText(_shownSpeed, YES, _shownPitch, follows, _shownReverb, SGDSPSwitch(SGKeyDSPReverb), _shownBoost);
     _summary.text = sg_open ? nil : summary;
-    _row.accessibilityLabel = summary ? [@"Speed, pitch and reverb, " stringByAppendingString:[summary stringByReplacingOccurrencesOfString:@"  " withString:@", "]] : @"Speed, pitch and reverb";
+    _row.accessibilityLabel = summary ? [@"Sound, " stringByAppendingString:[summary stringByReplacingOccurrencesOfString:@"  " withString:@", "]] : @"Sound";
     _row.accessibilityValue = sg_open ? @"Expanded" : @"Collapsed";
     _chevron.transform = sg_open ? CGAffineTransformMakeRotation(M_PI) : CGAffineTransformIdentity;
     BOOL showsPanel = sg_open || self.panelOnly;
@@ -533,6 +581,13 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
         if (pitch == 0 || _shownPitch == 0) SGPlayFeedback(SGFeedbackDetent);
         _shownPitch = pitch;
         SGSetPlayerPitch(pitch);
+    } else if (slider == _boost) {
+        // Half a decibel a step; live as it is dragged, kept until changed.
+        float decibels = roundf(slider.value * 2) / 2;
+        if (decibels == _shownBoost) return;
+        if (decibels == 0 || _shownBoost == 0) SGPlayFeedback(SGFeedbackDetent);
+        _shownBoost = decibels;
+        SGBoostSetGainDB(decibels);
     } else {
         float amount = roundf(slider.value);
         if (amount == _shownReverb) return;
@@ -549,6 +604,9 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
         if (_speedPending || snappedSpeed(SGPlayerSpeed()) != _shownSpeed) [self sendSpeed];
     } else if (slider == _pitch) {
         slider.value = _shownPitch;
+    } else if (slider == _boost) {
+        slider.value = _shownBoost;
+        SGLog(@"boost: set to %@ from the Sound panel", boostText(_shownBoost));
     } else {
         slider.value = _shownReverb;
     }
@@ -566,6 +624,13 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
     _shownPitch = 0;
     SGSetPlayerPitch(0);
     [_pitch setValue:0 animated:YES];
+    [self showValues];
+}
+
+- (void)resetBoost {
+    _shownBoost = 0;
+    SGBoostSetGainDB(0);
+    [_boost setValue:0 animated:YES];
     [self showValues];
 }
 
@@ -593,7 +658,7 @@ UIView *SGSpeedPitchPanelMake(void) {
 
 NSString *SGSpeedPitchSummary(void) {
     return summaryText(snappedSpeed(SGPlayerSpeed()), SGPlayerSpeedAllowed(), SGPlayerPitch(), SGPlayerPitchFollowsSpeed(),
-                       SGDSPNumber(SGKeyDSPReverbAmount), SGDSPSwitch(SGKeyDSPReverb));
+                       SGDSPNumber(SGKeyDSPReverbAmount), SGDSPSwitch(SGKeyDSPReverb), (float)SGBoostGainDB());
 }
 
 #pragma mark - the player's more button
