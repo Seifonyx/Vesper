@@ -36,6 +36,8 @@
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Pages.h"
+#import "Shared/AudioBoost/AudioBoost.h"
+#import "Shared/AudioBoost/SGBoostDSP.h"
 
 
 // The Misc page's switch that hides the Discord banner row in modSettingsPage below.
@@ -512,6 +514,10 @@ static UIViewController *modSettingsPage(void) {
     // Vesper's settings, grouped by what people come to change (3 December): the sound, the player and what plays
     // around it, music beyond Spotify's, the look, then the rest. Names are plain words; Audio effects is Audio Lab.
     NSMutableArray<SGModRow *> *sound = [NSMutableArray array];
+    // Boost: dragged, the song gets louder at once; the limiter keeps it from crackling (Shared/AudioBoost).
+    if (hears) [sound addObject:SGSliderRow(@"Boost", @"Louder songs, held under clipping so they don't crackle", 0, SGBoostMaximumDB, 0.5,
+        ^double { return SGBoostGainDB(); }, ^(double value) { SGBoostSetGainDB(value); },
+        ^NSString *(double value) { return value > 0 ? [NSString stringWithFormat:@"+%.1f dB", value] : @"Off"; })];
     if (hears) [sound addObject:audioEffects];
     [sound addObject:autoMix];
     SGModRow *karaoke = nil;

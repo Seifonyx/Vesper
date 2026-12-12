@@ -7,6 +7,7 @@ typedef enum {
     SGAudioStageSing,
     SGAudioStageSpeedPitch,
     SGAudioStageEffects,
+    SGAudioStageBoost,      // Boost: louder, peaks held under clipping, after the effects
     SGAudioStageHaptics,
     SGAudioStageSpectrum,   // reads the finished buffer for the player's Visualiser and Shader; changes nothing
     SGAudioStageWebJam,     // bounded copy of finished audio for guests; never changes the output

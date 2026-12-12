@@ -1,4 +1,5 @@
 #import <mach/mach.h>
+#import <stdlib.h>
 #import <mach-o/dyld.h>
 #import <mach-o/loader.h>
 #import <mach-o/nlist.h>
@@ -6,14 +7,39 @@
 #import "SGRebind.h"
 #import "SGLog.h"
 
-static const struct mach_header_64 *mainExecutable(intptr_t *slide) {
-    for (uint32_t i = 0; i < _dyld_image_count(); i++) {
+static BOOL sameFile(const char *a, const char *b) {
+    if (!a || !b) return NO;
+    if (strcmp(a, b) == 0) return YES;
+    char left[PATH_MAX], right[PATH_MAX];
+    return realpath(a, left) && realpath(b, right) && strcmp(left, right) == 0;
+}
+
+int32_t SGRebindTargetImage(const char *executablePath) {
+    int32_t program = -1;
+    uint32_t count = _dyld_image_count();
+    for (uint32_t i = 0; i < count; i++) {
         const struct mach_header *header = _dyld_get_image_header(i);
-        if (header->magic != MH_MAGIC_64 || header->filetype != MH_EXECUTE) continue;
-        *slide = _dyld_get_image_vmaddr_slide(i);
-        return (const struct mach_header_64 *)header;
+        if (!header || header->magic != MH_MAGIC_64) continue;
+        if (executablePath && sameFile(_dyld_get_image_name(i), executablePath)) return (int32_t)i;
+        if (program < 0 && header->filetype == MH_EXECUTE) program = (int32_t)i;
     }
-    return NULL;
+    return program;
+}
+
+static const struct mach_header_64 *mainExecutable(intptr_t *slide) {
+    static int32_t chosen = -2;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString *path = NSBundle.mainBundle.executablePath;
+        chosen = SGRebindTargetImage(path.fileSystemRepresentation);
+        int32_t program = SGRebindTargetImage(NULL);
+        if (chosen >= 0 && chosen != program)
+            SGLog(@"rebind: the app's own program is image %d (%s), not the first program image %d (%s): looking there",
+                  chosen, _dyld_get_image_name((uint32_t)chosen), program, program >= 0 ? _dyld_get_image_name((uint32_t)program) : "none");
+    });
+    if (chosen < 0) return NULL;
+    *slide = _dyld_get_image_vmaddr_slide((uint32_t)chosen);
+    return (const struct mach_header_64 *)_dyld_get_image_header((uint32_t)chosen);
 }
 
 static BOOL writeSlot(void **slot, void *value, BOOL readOnly) {

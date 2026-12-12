@@ -145,6 +145,9 @@ Shared:
                   The IPA declares Connect and Google Cast Bonjour service types; pipeline.sh keeps the
                   IPA's existing types. This bridge handles Connect only; Cast is Bonjour-declared but
                   has no equivalent packet bridge here.
+    Audio/        the hooks find Spotify's calls in the image whose file is NSBundle.mainBundle's executable (Core/SGRebind.m),
+                  not the first program image: under LiveContainer that is LiveContainer's, and nothing that hears Spotify
+                  worked there until 0.62.0.6.
     Audio/        the mixer connection and RemoteIO render notify owned once (SGAudioPipeline.x): fixed processor slots
                   run speed and pitch, audio effects, then music haptics. Graph changes and disposal exclude active pulls;
                   the render thread never waits for them. Unsupported formats retain Spotify's connection. The PCM
@@ -177,6 +180,10 @@ Shared:
                   time stretch to smear it. The block goes into Spotify's own context menu sheet
                   and is drawn from its own measures, not the Kit's, so it sits there under either look. Tested on the
                   Mac against harness/pitch/ and in the simulator against harness/speed/ and harness/menu/
+    AudioBoost/   Boost, a slider on Vesper's root page (0 to +12 dB, live): SGBoostDSP.m is a gain then a 5 ms look-ahead
+                  limiter (lowest need over the window, slow release, then a box average of the same length, so no sample
+                  passes the -1 dB ceiling and the gain never jumps); AudioBoost.x runs it at Audio/SGAudioPipeline's Boost
+                  stage, after the effects. At 0 dB, settled, buffers are not touched. harness/boost measures it.
     AudioEffects/ the audio effects on Spotify's sound (AudioEffects.h has the keys and the page's calls): Audio/SGAudioPipeline's
                   ordered output processor runs each finished buffer through the mod's own engine, re-blocked to 1024 frames one block late,
                   in place (AudioEffects.x, SGDSPEngine.m). The buffers are in the unit's output format, the
