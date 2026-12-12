@@ -18,7 +18,7 @@ xcrun -sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator -fobjc-ar
     "$OUT"/gen/*.m \
     "$SRC"/Core/SGLog.m "$SRC"/Core/SGPrefs.m "$SRC"/Core/SGViewTree.m "$SRC"/Core/SGGlass.m \
     "$SRC"/Core/SGBackdrop.m "$SRC"/Core/SGFlagForce.m "$SRC"/Core/SGUIMode.m \
-    "$SRC"/Redesigned/Kit/SGRTokens.m "$SRC"/Redesigned/Kit/SGRGlass.m "$SRC"/Redesigned/Kit/SGRRestyle.m \
+    "$SRC"/Redesigned/Kit/SGRTokens.m "$SRC"/Redesigned/Kit/SGRWaveProgress.m "$SRC"/Redesigned/Kit/SGRGlass.m "$SRC"/Redesigned/Kit/SGRRestyle.m \
     "$SRC"/Redesigned/NowPlayingBar/BarLyricLine.m "$SRC"/Shared/Images/SGImageSize.m "$SRC"/Shared/Lyrics/LyricsShift.m \
     -framework UIKit -framework QuartzCore -framework CoreGraphics -framework Foundation -framework ImageIO \
     -o "$OUT/TabBarHarness.app/TabBarHarness"

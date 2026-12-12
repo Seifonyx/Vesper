@@ -6,6 +6,10 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.8
+### New
+- The playing bar's progress line is Vesper's wave: what you've heard swings gently in Vesper's blue while the song plays, and lies flat when it's paused.
+
 ## 0.62.0.7
 ### Improved
 - One Vesper look on every phone. Vesper's blue is the colour everywhere, in both looks, and the playing sign is always Vesper's mark.
