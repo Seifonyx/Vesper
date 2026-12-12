@@ -8,6 +8,10 @@
 //   ended    a short run started: the banner shows "Test finished in" with a check
 //   asking   a run starting with an ask of a long instruction: the banner shows every word of it, wrapped over lines
 //            inside the banner, which grows to hold them and stays on the screen (on one line it was cut in the middle)
+//   tucked   a run asking two things: the banner tapped tucks it to a pill at the right edge, clear of the top middle,
+//            its words gone; the pill tapped brings it back whole; tucked again, the second instruction brings it back
+//            by itself; the room around the glass lets touches through (12 December: the banner covered the top of
+//            the screen and could not be moved, so the sheet a test asked to be recorded could not be shown)
 // Each logs "teststrip checks: n of m right -- PASS".
 #import <UIKit/UIKit.h>
 #import "TestRunner.h"
@@ -86,6 +90,9 @@ static BOOL hasCloseButton(UIView *in) {
 static NSString *const kLongAsk = @"Lock the phone. When the screen goes dark, wait 10 s, wake it and watch the lyrics for 10 s. "
                                     @"Then unlock, open Settings and scroll down to Audio Lab";
 
+static NSString *const kFirstAsk = @"Open the player's menu and start a screen recording";
+static NSString *const kSecondAsk = @"Now stop the recording and come back";
+
 static NSString *runFile(void) {
     return [SGTestRunFolder() stringByAppendingPathComponent:@"test-run.json"];
 }
@@ -105,6 +112,11 @@ static NSString *runFile(void) {
     BOOL shortRun = [self.scenario isEqualToString:@"ended"] || [self.scenario isEqualToString:@"asking"];
     if ([self.scenario isEqualToString:@"asking"])
         [steps addObject:@{@"do": @"ask", @"text": kLongAsk, @"until": @{@"text": @"Never shown"}, @"s": @30}];
+    if ([self.scenario isEqualToString:@"tucked"]) {
+        shortRun = YES;
+        [steps addObjectsFromArray:@[@{@"do": @"ask", @"text": kFirstAsk, @"s": @8}, @{@"do": @"wait", @"s": @0.3},
+                                     @{@"do": @"ask", @"text": kSecondAsk, @"s": @6}]];
+    }
     while (steps.count < (shortRun ? 3 : 36)) [steps addObject:@{@"do": @"wait", @"s": shortRun ? @0.2 : @0.9}];
     [NSFileManager.defaultManager createDirectoryAtPath:SGTestRunFolder() withIntermediateDirectories:YES attributes:nil error:nil];
     [[NSJSONSerialization dataWithJSONObject:@{@"id": @"bar-tap-many", @"steps": steps} options:0 error:nil] writeToFile:runFile() atomically:YES];
@@ -162,7 +174,8 @@ static NSString *runFile(void) {
           [NSString stringWithFormat:@"a card at the top: %@", card ? NSStringFromCGRect(card.frame) : @"none"]);
     NSArray *shown = texts(card);
     // The ended scenario's run is a short one, of 3 steps.
-    BOOL shortRun = [self.scenario isEqualToString:@"ended"] || [self.scenario isEqualToString:@"asking"];
+    BOOL shortRun = [self.scenario isEqualToString:@"ended"] || [self.scenario isEqualToString:@"asking"] ||
+                    [self.scenario isEqualToString:@"tucked"];
     NSString *steps = shortRun ? @"3 steps" : @"36 steps";
     BOOL named = [shown containsObject:@"bar-tap-many"], about = NO;
     for (NSString *text in shown) if ([text containsString:steps]) about = YES;
@@ -204,8 +217,70 @@ static NSString *runFile(void) {
     [self finish];
 }
 
+// The banner's state now: its window, whether it is the pill, and whether `text` is shown (its label not faded out).
+- (BOOL)bannerTucked:(UIWindow *)bar {
+    CGFloat width = bar.windowScene.coordinateSpace.bounds.size.width;
+    return bar && bar.frame.size.width < 70 && CGRectGetMaxX(bar.frame) >= width - 14 &&
+        !CGRectContainsPoint(bar.frame, CGPointMake(width / 2, bar.frame.origin.y + 20));
+}
+
+- (BOOL)banner:(UIWindow *)bar shows:(NSString *)text {
+    __block BOOL shown = NO;
+    if (bar) eachView(bar, ^(UIView *view) {
+        if (![view isKindOfClass:UILabel.class] || ![((UILabel *)view).text isEqualToString:text]) return;
+        CGFloat alpha = 1;
+        for (UIView *up = view; up && up != bar; up = up.superview) alpha *= up.hidden ? 0 : up.alpha;
+        shown = alpha > 0.9;
+    });
+    return shown;
+}
+
+- (void)tuckFirst {
+    UIWindow *bar = banner(self.window);
+    BOOL shown = [self banner:bar shows:kFirstAsk];
+    // The room left under the glass for its shadow takes no touch.
+    BOOL through = bar && ![bar hitTest:CGPointMake(bar.bounds.size.width / 2, bar.bounds.size.height - 3) withEvent:nil];
+    check(shown && !self.collapsedNow && ![self bannerTucked:bar] && through,
+          [NSString stringWithFormat:@"asking: the first instruction shown %d, at the top %@, the shadow's room lets touches through %d",
+           shown, NSStringFromCGRect(bar.frame), through]);
+    [button(bar, @"Hide test banner") sendActionsForControlEvents:UIControlEventTouchUpInside];
+    [self performSelector:@selector(tucked1) withObject:nil afterDelay:1];
+}
+
+- (void)tucked1 {
+    UIWindow *bar = banner(self.window);
+    BOOL tucked = [self bannerTucked:bar], words = [self banner:bar shows:kFirstAsk];
+    check(tucked && !words && button(bar, @"Show test banner"),
+          [NSString stringWithFormat:@"tapped: a pill at the right edge %d (%@), the words gone %d", tucked, NSStringFromCGRect(bar.frame), !words]);
+    [button(bar, @"Show test banner") sendActionsForControlEvents:UIControlEventTouchUpInside];
+    [self performSelector:@selector(back1) withObject:nil afterDelay:1];
+}
+
+- (void)back1 {
+    UIWindow *bar = banner(self.window);
+    BOOL tucked = [self bannerTucked:bar], words = [self banner:bar shows:kFirstAsk];
+    check(!tucked && words && bar.frame.size.width >= 300,
+          [NSString stringWithFormat:@"the pill tapped: the banner back whole %@, the words %d", NSStringFromCGRect(bar.frame), words]);
+    [button(bar, @"Hide test banner") sendActionsForControlEvents:UIControlEventTouchUpInside];
+    [self performSelector:@selector(second) withObject:nil afterDelay:6.5];
+}
+
+- (void)second {
+    UIWindow *bar = banner(self.window);
+    BOOL tucked = [self bannerTucked:bar], words = [self banner:bar shows:kSecondAsk];
+    check(!tucked && words, [NSString stringWithFormat:@"tucked, then the second instruction: the banner back by itself %d, saying it %d (%@)",
+                                                      !tucked, words, NSStringFromCGRect(bar.frame)]);
+    [self finish];
+}
+
 - (void)started {
     UIWindow *card = strip(), *bar = banner(self.window);
+    if ([self.scenario isEqualToString:@"tucked"]) {
+        BOOL taken = ![NSFileManager.defaultManager fileExistsAtPath:runFile()];
+        check((!card || card.hidden) && taken && bar, [NSString stringWithFormat:@"Start tapped: a banner %@", bar ? NSStringFromCGRect(bar.frame) : @"none"]);
+        [self tuckFirst];
+        return;
+    }
     BOOL taken = ![NSFileManager.defaultManager fileExistsAtPath:runFile()];
     check((!card || card.hidden) && taken && bar,
           [NSString stringWithFormat:@"Start tapped: the card gone %d, the run taken %d, a banner %@", !card || card.hidden, taken,

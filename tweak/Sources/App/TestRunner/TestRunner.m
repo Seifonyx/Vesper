@@ -202,8 +202,12 @@ static UIWindow *windowAt(CGPoint screen) {
                                                                                     usingComparator:^NSComparisonResult(UIWindow *a, UIWindow *b) {
         return a.windowLevel > b.windowLevel ? NSOrderedAscending : a.windowLevel < b.windowLevel ? NSOrderedDescending : NSOrderedSame;
     }];
-    for (UIWindow *window in all)
+    // Not the run's own banner: it takes touches now (to tuck it away), and a test's taps are meant for the app.
+    Class banner = NSClassFromString(@"SGRunnerBannerWindow");
+    for (UIWindow *window in all) {
+        if (banner && [window isKindOfClass:banner]) continue;
         if ([window hitTest:[window convertPoint:screen fromWindow:nil] withEvent:nil]) return window;
+    }
     return nil;
 }
 
@@ -513,6 +517,7 @@ static NSArray<NSString *> *shot(void) {
 }
 
 static void askBanner(NSString *text, NSTimeInterval limit);
+static void quietBanner(BOOL quiet);
 
 // The phone's owner asked to do something only a person does (open Settings): the banner says it, with the seconds
 // left, and the run goes on as soon as what `until` names is on the screen (3 December: a run waited 15 s for Settings
@@ -590,6 +595,7 @@ static NSArray<NSString *> *ownRecording(NSDictionary *step) {
         if (captured && began < 0) {
             began = runnerNow();
             askBanner(then, limit - (began - start));
+            quietBanner(YES);
             [lines addObject:[NSString stringWithFormat:@"  the screen recording started after %.1f s", began - start]];
         }
         if (front && !captured && (began >= 0 || away)) {
@@ -599,6 +605,7 @@ static NSArray<NSString *> *ownRecording(NSDictionary *step) {
         usleep(250000);
     }
     onMain(^id { [NSNotificationCenter.defaultCenter removeObserver:observer]; return nil; });
+    quietBanner(NO);
     if (!done) {
         askBanner(nil, 0);
         SGTestVideoPause(NO);
@@ -830,8 +837,8 @@ static CGFloat topInset(UIWindowScene *scene) {
 
 // A banner at the top of the screen while a run goes, so the phone's owner knows a test is driving the app and when it
 // ends (asked for on 1 December): the run's name, a ring that fills as it goes, "12/36 · 25 s"; then a check and
-// "Finished in 31 s", or a stop sign and the step it stopped at, for two and a half seconds. Its window takes no
-// touches, and the frame log does not look at it.
+// "Finished in 31 s", or a stop sign and the step it stopped at, for two and a half seconds. Only the glass takes
+// touches (to tuck it away, below), and the frame log does not look at it.
 static UIWindow *sg_bannerWindow;
 static SGRunnerGlass *sg_bannerGlass;
 static UILabel *sg_bannerTitle, *sg_bannerCount;
@@ -856,20 +863,123 @@ static NSTimeInterval estimateOf(NSDictionary *step) {
     return 0.1;
 }
 
+// Tucked away (asked on 12 December 2026: "the test text takes the whole top of the screen and can't collapse", so the
+// sheet a test asked to be recorded could not be shown): tapped or swiped up, the banner shrinks to a pill at the right
+// edge with its ring or hand and a breathing dot, as the Start card does; the pill is dragged up and down the edge and
+// tapped to bring the banner back. A new instruction brings it back by itself, except while the owner's own screen
+// recording runs: then it tucks itself away three seconds after the recording starts, so the recording shows the app.
+static const CGFloat kBannerPillWidth = 58, kBannerPillHeight = 44;
+static BOOL sg_bannerTucked, sg_bannerQuiet, sg_bannerDragging;
+static CGFloat sg_bannerWidth, sg_bannerPillY;
+static UIView *sg_bannerFull, *sg_bannerDot;   // the text, gone when tucked; the pill's dot
+static UIButton *sg_bannerHide, *sg_bannerShow;
+
+@interface SGRunnerBannerWindow : UIWindow
+@end
+
+@implementation SGRunnerBannerWindow
+// Only the glass takes touches: the room left around it for its shadow lets them through to the app.
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = [super hitTest:point withEvent:event];
+    return hit == self ? nil : hit;
+}
+@end
+
+static CGRect bannerPillFrame(void) {
+    UIWindowScene *scene = sg_bannerWindow.windowScene;
+    CGRect screen = scene.coordinateSpace.bounds;
+    CGFloat top = topInset(scene);
+    CGFloat y = MIN(MAX(sg_bannerPillY > 0 ? sg_bannerPillY : top, top), screen.size.height - kBannerPillHeight - 110);
+    return CGRectMake(screen.size.width - kBannerPillWidth - 10, y, kBannerPillWidth, kBannerPillHeight);
+}
+
+static void setBannerTucked(BOOL tucked, BOOL animated);
+
+@interface SGRunnerBannerHandler : NSObject
+@end
+
+@implementation SGRunnerBannerHandler
+- (void)hideTapped {
+    setBannerTucked(YES, YES);
+}
+- (void)showTapped {
+    setBannerTucked(NO, YES);
+}
+// The banner swiped up: it follows the finger and, let go high or fast enough, tucks away, else springs back. The pill:
+// dragged up or down the edge and left where it is let go.
+- (void)dragged:(UIPanGestureRecognizer *)pan {
+    UIWindow *window = sg_bannerWindow;
+    CGFloat y = [window convertPoint:[pan locationInView:window] toCoordinateSpace:window.windowScene.coordinateSpace].y;
+    static CGFloat from;
+    BOOL over = pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled;
+    if (sg_bannerTucked) {
+        if (pan.state == UIGestureRecognizerStateBegan) {
+            from = y - window.frame.origin.y;
+        } else {
+            sg_bannerPillY = y - from;
+            window.frame = bannerPillFrame();
+        }
+        sg_bannerDragging = !over;
+        return;
+    }
+    if (pan.state == UIGestureRecognizerStateBegan) from = y;
+    CGFloat by = y - from;
+    if (pan.state == UIGestureRecognizerStateChanged) {
+        sg_bannerDragging = YES;
+        sg_bannerGlass.transform = CGAffineTransformMakeTranslation(0, by < 0 ? by : by * 0.15);
+    } else if (over) {
+        sg_bannerDragging = NO;
+        BOOL away = pan.state == UIGestureRecognizerStateEnded && (by < -24 || [pan velocityInView:window].y < -300);
+        [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0
+                            options:UIViewAnimationOptionBeginFromCurrentState animations:^{
+            sg_bannerGlass.transform = CGAffineTransformIdentity;
+        } completion:nil];
+        if (away) setBannerTucked(YES, YES);
+    }
+}
+@end
+
+static SGRunnerBannerHandler *sg_bannerHandler;
+
 static void makeBanner(void) {
     if (sg_bannerWindow) return;
     UIWindowScene *scene = activeScene();
     if (!scene) return;
-    sg_bannerWindow = [[UIWindow alloc] initWithWindowScene:scene];
+    sg_bannerWindow = [[SGRunnerBannerWindow alloc] initWithWindowScene:scene];
     sg_bannerWindow.windowLevel = UIWindowLevelAlert + 1;
-    sg_bannerWindow.userInteractionEnabled = NO;
     sg_bannerWindow.backgroundColor = UIColor.clearColor;
     CGRect screen = scene.coordinateSpace.bounds;
     CGFloat width = MIN(screen.size.width - 24, 360), height = 46;
+    sg_bannerWidth = width;
     sg_bannerWindow.frame = CGRectMake((screen.size.width - width) / 2, topInset(scene), width, height + 24);
     sg_bannerGlass = [[SGRunnerGlass alloc] initWithFrame:CGRectMake(0, 0, width, height) radius:height / 2];
     [sg_bannerWindow addSubview:sg_bannerGlass];
     UIView *content = sg_bannerGlass.content;
+    sg_bannerHandler = [SGRunnerBannerHandler new];
+    [sg_bannerGlass addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:sg_bannerHandler action:@selector(dragged:)]];
+    // Tapped: the banner tucks away; the pill tapped: it comes back. Under the text, over the glass.
+    sg_bannerHide = [UIButton buttonWithType:UIButtonTypeCustom];
+    sg_bannerHide.accessibilityLabel = @"Hide test banner";
+    sg_bannerShow = [UIButton buttonWithType:UIButtonTypeCustom];
+    sg_bannerShow.accessibilityLabel = @"Show test banner";
+    sg_bannerShow.hidden = YES;
+    for (UIButton *button in @[sg_bannerHide, sg_bannerShow]) {
+        button.frame = content.bounds;
+        button.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        [content addSubview:button];
+    }
+    [sg_bannerHide addTarget:sg_bannerHandler action:@selector(hideTapped) forControlEvents:UIControlEventTouchUpInside];
+    [sg_bannerShow addTarget:sg_bannerHandler action:@selector(showTapped) forControlEvents:UIControlEventTouchUpInside];
+    sg_bannerFull = [[UIView alloc] initWithFrame:content.bounds];
+    sg_bannerFull.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    sg_bannerFull.userInteractionEnabled = NO;
+    [content addSubview:sg_bannerFull];
+    sg_bannerDot = [[UIView alloc] initWithFrame:CGRectMake(kBannerPillWidth - 15, 8, 7, 7)];
+    sg_bannerDot.layer.cornerRadius = 3.5;
+    sg_bannerDot.backgroundColor = runnerAccent();
+    sg_bannerDot.userInteractionEnabled = NO;
+    sg_bannerDot.alpha = 0;
+    [content addSubview:sg_bannerDot];
 
     CGRect ring = CGRectMake(12, (height - 26) / 2, 26, 26);
     UIBezierPath *circle = [UIBezierPath bezierPathWithArcCenter:CGPointMake(13, 13) radius:11 startAngle:-M_PI_2 endAngle:1.5 * M_PI clockwise:YES];
@@ -887,13 +997,14 @@ static void makeBanner(void) {
     sg_bannerRing.strokeEnd = 0;
     sg_bannerMark = [[UIImageView alloc] initWithFrame:ring];
     sg_bannerMark.contentMode = UIViewContentModeCenter;
+    sg_bannerMark.userInteractionEnabled = NO;
     [content addSubview:sg_bannerMark];
 
     sg_bannerCount = [[UILabel alloc] init];
     sg_bannerCount.font = [UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightMedium];
     sg_bannerCount.textColor = SGRSecondary();
     sg_bannerCount.textAlignment = NSTextAlignmentRight;
-    [content addSubview:sg_bannerCount];
+    [sg_bannerFull addSubview:sg_bannerCount];
     sg_bannerTitle = [[UILabel alloc] init];
     sg_bannerTitle.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightSemibold];
     sg_bannerTitle.textColor = SGRPrimary();
@@ -901,37 +1012,87 @@ static void makeBanner(void) {
     // owner was cut in its middle and half its words could not be read (4 December).
     sg_bannerTitle.numberOfLines = 0;
     sg_bannerTitle.lineBreakMode = NSLineBreakByWordWrapping;
-    [content addSubview:sg_bannerTitle];
+    [sg_bannerFull addSubview:sg_bannerTitle];
 }
 
 static const CGFloat kBannerLine = 46;   // the banner's height for one line
 
-static void layoutBanner(void) {
-    CGFloat width = sg_bannerGlass.bounds.size.width;
-    CGFloat countWidth = ceil([sg_bannerCount sizeThatFits:CGSizeMake(200, kBannerLine)].width);
-    CGFloat titleWidth = width - 16 - countWidth - 8 - 48;
-    CGFloat titleHeight = ceil([sg_bannerTitle sizeThatFits:CGSizeMake(titleWidth, CGFLOAT_MAX)].height);
-    BOOL oneLine = titleHeight <= ceil(sg_bannerTitle.font.lineHeight) + 1;
-    CGFloat height = oneLine ? kBannerLine : titleHeight + 26;
-    if (fabs(sg_bannerGlass.bounds.size.height - height) > 0.5) {
-        // Bounds and centre, not frame: the banner may be sliding in (a transform) as it grows.
-        sg_bannerGlass.bounds = CGRectMake(0, 0, width, height);
-        sg_bannerGlass.center = CGPointMake(width / 2, height / 2);
-        sg_bannerGlass.radius = oneLine ? height / 2 : 22;
-        CGRect window = sg_bannerWindow.frame;
-        window.size.height = height + 24;
-        sg_bannerWindow.frame = window;
-    }
-    // The mark and the seconds level with the first line; the lines centred in the banner.
-    CGFloat firstLine = oneLine ? height / 2 : 13 + sg_bannerTitle.font.lineHeight / 2;
-    sg_bannerCount.frame = CGRectMake(width - 16 - countWidth, firstLine - 10, countWidth, 20);
-    sg_bannerTitle.frame = CGRectMake(48, (height - titleHeight) / 2, titleWidth, titleHeight);
-    CGRect ring = CGRectMake(12, firstLine - 13, 26, 26);
+static void placeRing(CGRect ring) {
     sg_bannerMark.frame = ring;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     sg_bannerTrack.frame = sg_bannerRing.frame = ring;
     [CATransaction commit];
+}
+
+static void layoutBanner(void) {
+    if (sg_bannerTucked) {
+        // The pill: the ring or the hand in its middle, the dot at its corner.
+        if (!CGSizeEqualToSize(sg_bannerGlass.bounds.size, CGSizeMake(kBannerPillWidth, kBannerPillHeight))) {
+            sg_bannerGlass.bounds = CGRectMake(0, 0, kBannerPillWidth, kBannerPillHeight);
+            sg_bannerGlass.center = CGPointMake(kBannerPillWidth / 2, kBannerPillHeight / 2);
+            sg_bannerGlass.radius = kBannerPillHeight / 2;
+        }
+        if (!sg_bannerDragging && !CGRectEqualToRect(sg_bannerWindow.frame, bannerPillFrame())) sg_bannerWindow.frame = bannerPillFrame();
+        placeRing(CGRectMake((kBannerPillWidth - 26) / 2, (kBannerPillHeight - 26) / 2, 26, 26));
+        return;
+    }
+    CGFloat width = sg_bannerWidth;
+    CGFloat countWidth = ceil([sg_bannerCount sizeThatFits:CGSizeMake(200, kBannerLine)].width);
+    CGFloat titleWidth = width - 16 - countWidth - 8 - 48;
+    CGFloat titleHeight = ceil([sg_bannerTitle sizeThatFits:CGSizeMake(titleWidth, CGFLOAT_MAX)].height);
+    BOOL oneLine = titleHeight <= ceil(sg_bannerTitle.font.lineHeight) + 1;
+    CGFloat height = oneLine ? kBannerLine : titleHeight + 26;
+    if (fabs(sg_bannerGlass.bounds.size.height - height) > 0.5 || fabs(sg_bannerGlass.bounds.size.width - width) > 0.5) {
+        // Bounds and centre, not frame: the banner may be sliding in (a transform) as it grows.
+        sg_bannerGlass.bounds = CGRectMake(0, 0, width, height);
+        sg_bannerGlass.center = CGPointMake(width / 2, height / 2);
+        sg_bannerGlass.radius = oneLine ? height / 2 : 22;
+    }
+    UIWindowScene *scene = sg_bannerWindow.windowScene;
+    CGRect screen = scene.coordinateSpace.bounds;
+    CGRect window = CGRectMake((screen.size.width - width) / 2, topInset(scene), width, height + 24);
+    if (!CGRectEqualToRect(sg_bannerWindow.frame, window)) sg_bannerWindow.frame = window;
+    // The mark and the seconds level with the first line; the lines centred in the banner.
+    CGFloat firstLine = oneLine ? height / 2 : 13 + sg_bannerTitle.font.lineHeight / 2;
+    sg_bannerCount.frame = CGRectMake(width - 16 - countWidth, firstLine - 10, countWidth, 20);
+    sg_bannerTitle.frame = CGRectMake(48, (height - titleHeight) / 2, titleWidth, titleHeight);
+    placeRing(CGRectMake(12, firstLine - 13, 26, 26));
+}
+
+static void breatheBannerDot(BOOL on) {
+    [sg_bannerDot.layer removeAnimationForKey:@"breathe"];
+    if (!on) return;
+    CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    fade.fromValue = @1;
+    fade.toValue = @0.3;
+    fade.duration = 1.1;
+    fade.autoreverses = YES;
+    fade.repeatCount = HUGE_VALF;
+    fade.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    [sg_bannerDot.layer addAnimation:fade forKey:@"breathe"];
+}
+
+static void setBannerTucked(BOOL tucked, BOOL animated) {
+    if (!sg_bannerWindow || sg_bannerTucked == tucked) return;
+    sg_bannerTucked = tucked;
+    sg_bannerDragging = NO;
+    sg_bannerHide.hidden = tucked;
+    sg_bannerShow.hidden = !tucked;
+    if (animated) [[UISelectionFeedbackGenerator new] selectionChanged];
+    void (^change)(void) = ^{
+        sg_bannerGlass.transform = CGAffineTransformIdentity;
+        layoutBanner();
+        sg_bannerFull.alpha = tucked ? 0 : 1;
+        sg_bannerDot.alpha = tucked ? 1 : 0;
+    };
+    if (animated)
+        [UIView animateWithDuration:0.55 delay:0 usingSpringWithDamping:0.8 initialSpringVelocity:0
+                            options:UIViewAnimationOptionBeginFromCurrentState animations:change completion:nil];
+    else
+        change();
+    breatheBannerDot(tucked);
+    SGLog(@"test runner: the banner %@", tucked ? @"tucked away to the right edge" : @"back at the top");
 }
 
 // In from above, or out upwards.
@@ -987,6 +1148,19 @@ static void askBanner(NSString *text, NSTimeInterval limit) {
         sg_askEnds = runnerNow() + limit;
         if (text) [[UINotificationFeedbackGenerator new] notificationOccurred:UINotificationFeedbackTypeWarning];
         if (sg_bannerTimer) updateBanner();
+        // Something new to do: the banner comes back to say it, unless the owner's recording is running.
+        if (text && !sg_bannerQuiet) setBannerTucked(NO, YES);
+    });
+}
+
+// The owner's own screen recording started (quiet) or ended: while it runs the banner keeps out of it.
+static void quietBanner(BOOL quiet) {
+    dispatch_async(dispatch_get_main_queue(), ^{ sg_bannerQuiet = quiet; });
+    if (!quiet) return;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (!sg_bannerQuiet || sg_bannerTucked) return;
+        setBannerTucked(YES, YES);
+        SGLog(@"test runner: the banner tucked away while the screen records");
     });
 }
 
@@ -1000,6 +1174,8 @@ static void startBanner(NSString *name, NSArray *steps) {
         sg_runSteps = steps.count;
         sg_runStep = 1;
         sg_runName = name;
+        sg_bannerQuiet = NO;
+        setBannerTucked(NO, NO);
         sg_bannerRing.strokeEnd = 0;
         [sg_bannerTimer invalidate];
         sg_bannerTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *timer) { updateBanner(); }];
@@ -1022,7 +1198,9 @@ static void endBanner(NSString *text, BOOL ok) {
         sg_bannerMark.transform = CGAffineTransformMakeScale(0.4, 0.4);
         sg_bannerTitle.text = text;
         sg_bannerCount.text = @"";
+        sg_bannerQuiet = NO;
         layoutBanner();
+        setBannerTucked(NO, YES);
         slideBanner(YES);
         [UIView animateWithDuration:0.45 delay:0 usingSpringWithDamping:0.55 initialSpringVelocity:0 options:0 animations:^{
             sg_bannerMark.transform = CGAffineTransformIdentity;

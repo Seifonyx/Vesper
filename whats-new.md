@@ -6,6 +6,10 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.10
+### Improved
+- Test builds: the test's banner at the top can be tapped or swiped up to tuck it into a small pill at the edge of the screen, and tapped to bring it back. It comes back by itself with the next instruction, and keeps out of the way while you make a screen recording for a test.
+
 ## 0.62.0.9
 ### Improved
 - Boost moved into the song's ⋯ menu, under Sound, next to Reverb. It stays as you set it for every song until you change it.
