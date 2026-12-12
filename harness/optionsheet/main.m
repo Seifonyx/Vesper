@@ -334,7 +334,8 @@ static NSArray<NSString *> *playlistRows(void) {
     for (NSString *title in @[@"Automatic", @"Imported LRC", @"Blur behind the lyrics", @"Replace Video", @"Remove Video"]) {
         if (![UIImage systemImageNamed:SGROptionsSymbolFor(title) ?: @""]) [plain addObject:title];
     }
-    BOOL shows = self.drawn >= 12 && !self.bare.count;
+    // The Lyrics page's 4 (3 sources, the blur switch) and the first page's 7 under the big buttons.
+    BOOL shows = self.drawn == 11 && !self.bare.count;
     check(shows && !plain.count, [NSString stringWithFormat:@"every option has its icon: %lu rows drawn, without one %@; rows known without a symbol of their own %@",
                                                             (unsigned long)self.drawn, self.bare.count ? [self.bare componentsJoinedByString:@", "] : @"none",
                                                             plain.count ? [plain componentsJoinedByString:@", "] : @"none"]);
