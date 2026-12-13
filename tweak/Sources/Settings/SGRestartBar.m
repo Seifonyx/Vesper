@@ -5,6 +5,7 @@
 static const CGFloat kBarHeight = 54, kBarGap = 12, kSide = 16;
 
 static NSMutableDictionary<NSString *, id> *sg_before;   // key -> what it held before its first change (NSNull: unset)
+static NSMutableDictionary<NSString *, id> *sg_first;    // key -> what its first change stored, for keys unset before
 static NSMutableSet<NSString *> *sg_live;
 static NSHashTable<UIViewController *> *sg_pages;
 static void (^sg_restart)(void);
@@ -34,7 +35,16 @@ NSArray<NSString *> *SGPendingRestartKeys(void) {
     NSMutableArray<NSString *> *keys = [NSMutableArray array];
     NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
     [sg_before enumerateKeysAndObjectsUsingBlock:^(NSString *key, id before, BOOL *stop) {
-        if (!same([store objectForKey:key], before)) [keys addObject:key];
+        id now = [store objectForKey:key];
+        id first = sg_first[key];
+        // A switch never stored before held its default, which this file does not know; but a switch has two sides,
+        // so it is back where it was whenever it no longer holds what its first change put there (the harness: on,
+        // then off again, was still counted).
+        if (before == NSNull.null && first && CFGetTypeID((__bridge CFTypeRef)first) == CFBooleanGetTypeID()) {
+            if ([now isEqual:first]) [keys addObject:key];
+            return;
+        }
+        if (!same(now, before)) [keys addObject:key];
     }];
     return [keys sortedArrayUsingSelector:@selector(compare:)];
 }
@@ -173,10 +183,15 @@ void SGRestartBarPageDisappeared(UIViewController *page) {
 
 __attribute__((constructor)) static void watchChanges(void) {
     sg_before = [NSMutableDictionary dictionary];
+    sg_first = [NSMutableDictionary dictionary];
     SGWatchPrefChanges(^(NSString *key, id before) {
         if (!NSThread.isMainThread || ![key hasPrefix:@"spotifyglass."] || [sg_live containsObject:key]) return;
         if (!sg_pages.allObjects.count) return;   // only what is changed on the settings pages
-        if (!sg_before[key]) sg_before[key] = before ?: NSNull.null;
+        if (!sg_before[key]) {
+            sg_before[key] = before ?: NSNull.null;
+            id stored = [NSUserDefaults.standardUserDefaults objectForKey:key];
+            if (!before && stored) sg_first[key] = stored;
+        }
         refresh(YES);
     });
 }

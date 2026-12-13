@@ -20,8 +20,6 @@ NSString *const SGRNavbarURI = @"uri";
 NSString *const SGRNavbarIcon = @"icon";
 NSString *const SGRNavbarIconSet = @"iconSet";
 NSArray<NSDictionary *> *SGRNavbarLayout(void) { return nil; }
-NSString *const SGTabIconSetSymbols = @"symbols";
-UIView *SGTabIconView(NSString *name, BOOL symbol, UIColor *color) { return nil; }
 void SGRRefreshTabBar(void) {}
 NSNotificationName const SGRNowPlayingArtworkDidChangeNotification = @"spotifyglass.redesign.nowPlayingArtworkDidChange";
 UIImage *SGRNowPlayingArtwork(NSString **trackURI, NSString **identity) { return nil; }
