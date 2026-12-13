@@ -2,7 +2,8 @@
 // saw 0.62.0.15, the updater's store holding this build's notes. Checks:
 //   1 the three highlights: New first, then Improved, then Fixed, whatever order the notes give them in
 //   2 by itself 2.4 s after launch the sheet comes up over the app: Vesper's pixel player at the top, "Vesper 0.62.0.16",
-//     "What's new" in the serif face, three lines in that order inside the sheet, Continue under them
+//     "What's new" in the serif face, three lines in that order inside the sheet, Continue under them, and See
+//     everything above the bottom of the screen (the sheet as tall as what it holds)
 //   3 the version is stored as seen, so the next launch shows nothing
 // The screen is kept ("keep the screenshot"). Logs "whatsnew checks: n of 3 right -- PASS".
 #import <UIKit/UIKit.h>
@@ -73,13 +74,19 @@ __attribute__((constructor(101))) static void harnessDefaults(void) {
             inside = inside && CGRectContainsRect(view.bounds, frame) && CGRectGetMinY(frame) >= lastBottom - 0.5;
             lastBottom = CGRectGetMaxY(frame);
         }
+        __block UIButton *all = nil;
+        eachView(view, ^(UIView *v) {
+            if ([v isKindOfClass:UIButton.class] && [[(UIButton *)v titleForState:UIControlStateNormal] isEqualToString:@"See everything"]) all = (UIButton *)v;
+        });
+        CGRect allFrame = all ? [all convertRect:all.bounds toView:self.window] : CGRectNull;
+        BOOL allShown = all && CGRectGetMaxY(allFrame) <= self.window.bounds.size.height - self.window.safeAreaInsets.bottom + 1;
         CGRect doneFrame = done ? [done convertRect:done.bounds toView:view] : CGRectNull;
         BOOL buttonUnder = done && CGRectGetMinY(doneFrame) >= lastBottom && CGRectGetMaxY(doneFrame) <= view.bounds.size.height;
         CGRect artFrame = art ? [art convertRect:art.bounds toView:view] : CGRectNull;
-        check(sheet && order && inside && buttonUnder && art && CGRectGetMaxY(artFrame) <= CGRectGetMinY([labels.firstObject convertRect:labels.firstObject.bounds toView:view]),
-              [NSString stringWithFormat:@"sheet: %@ shown, lines %@, in order and inside %d, serif title %d (%@), pixel player %@, Continue at %@",
+        check(sheet && order && inside && buttonUnder && allShown && art && CGRectGetMaxY(artFrame) <= CGRectGetMinY([labels.firstObject convertRect:labels.firstObject.bounds toView:view]),
+              [NSString stringWithFormat:@"sheet: %@ shown, lines %@, in order and inside %d, serif title %d (%@), pixel player %@, Continue at %@, See everything on screen %d at %@",
                NSStringFromClass(sheet.class), [texts componentsJoinedByString:@" | "], inside, serif, title.font.fontName,
-               NSStringFromCGRect(artFrame), NSStringFromCGRect(doneFrame)]);
+               NSStringFromCGRect(artFrame), NSStringFromCGRect(doneFrame), allShown, NSStringFromCGRect(allFrame)]);
         NSLog(@"[harness] keep the screenshot");
         NSString *seen = [NSUserDefaults.standardUserDefaults stringForKey:SGKeyWhatsNewSeen];
         check([seen isEqualToString:@"0.62.0.16"], [NSString stringWithFormat:@"seen stored as %@", seen]);

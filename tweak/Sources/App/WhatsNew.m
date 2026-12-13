@@ -44,6 +44,7 @@ NSArray<NSString *> *SGWhatsNewHighlights(NSString *notes, NSUInteger count) {
 
 @interface SGWhatsNewSheet : UIViewController
 - (instancetype)initWithVersion:(NSString *)version notes:(NSString *)notes;
+- (CGFloat)heightForWidth:(CGFloat)width;
 @end
 
 @implementation SGWhatsNewSheet {
@@ -61,7 +62,16 @@ NSArray<NSString *> *SGWhatsNewHighlights(NSString *notes, NSUInteger count) {
     self.modalPresentationStyle = UIModalPresentationPageSheet;
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     UISheetPresentationController *sheet = self.sheetPresentationController;
-    sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
+    // As tall as what it holds (the harness's screenshot of 13 December: at the medium height "See everything" fell
+    // off the bottom), and the large height for a long note.
+    __weak SGWhatsNewSheet *weakSelf = self;
+    UISheetPresentationControllerDetent *fits = [UISheetPresentationControllerDetent customDetentWithIdentifier:@"vesper.whatsNew.fits"
+        resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> context) {
+            SGWhatsNewSheet *me = weakSelf;
+            CGFloat width = me.view.bounds.size.width > 0 ? me.view.bounds.size.width : UIScreen.mainScreen.bounds.size.width;
+            return MIN(context.maximumDetentValue, [me heightForWidth:width]);
+        }];
+    sheet.detents = @[fits, UISheetPresentationControllerDetent.largeDetent];
     sheet.prefersGrabberVisible = YES;
     sheet.preferredCornerRadius = 28;
     return self;
@@ -116,6 +126,21 @@ static UILabel *label(UIFont *font, UIColor *color) {
     [_all addTarget:self action:@selector(everything) forControlEvents:UIControlEventTouchUpInside];
     for (UIView *view in [@[_art, _kicker, _title] arrayByAddingObjectsFromArray:[_rows arrayByAddingObjectsFromArray:@[_done, _all]]])
         [self.view addSubview:view];
+}
+
+// Where the last line ends at `width`, Continue and See everything under it with the home indicator's room: the
+// height the sheet asks for.
+- (CGFloat)heightForWidth:(CGFloat)width {
+    [self loadViewIfNeeded];
+    CGFloat side = 24, inner = width - 2 * side, y = 30;
+    y += _art.image.size.height + 18 + 22;
+    y += ceil([_title sizeThatFits:CGSizeMake(inner, CGFLOAT_MAX)].height) + 16;
+    for (UIView *row in _rows) {
+        UILabel *text = (UILabel *)[row viewWithTag:2];
+        y += ceil([text sizeThatFits:CGSizeMake(inner - 18, CGFLOAT_MAX)].height) + 12;
+    }
+    CGFloat bottom = self.view.window.safeAreaInsets.bottom > 0 ? self.view.window.safeAreaInsets.bottom : 34;
+    return y + 12 + 50 + 4 + 40 + bottom;
 }
 
 - (void)viewDidLayoutSubviews {
