@@ -41,10 +41,10 @@ NSArray<NSString *> *SGPendingRestartKeys(void) {
 
 #pragma mark - the bar
 
-@interface SGRestartBarView : UIView
+@interface SGRestartBarPane : UIView
 @end
 
-@implementation SGRestartBarView {
+@implementation SGRestartBarPane {
     UIButton *_button;
 }
 
@@ -122,7 +122,7 @@ static void refresh(BOOL animated) {
     UIViewController *front = pageInFront();
     BOOL show = count > 0 && front;
     if (show && !sg_bar) {
-        sg_bar = [[SGRestartBarView alloc] initWithFrame:CGRectMake(0, 0, 320, kBarHeight)];
+        sg_bar = [[SGRestartBarPane alloc] initWithFrame:CGRectMake(0, 0, 320, kBarHeight)];
         sg_bar.alpha = 0;
     }
     if (count) sg_label.text = count == 1 ? @"1 change waits for a restart" : [NSString stringWithFormat:@"%lu changes wait for a restart", (unsigned long)count];
