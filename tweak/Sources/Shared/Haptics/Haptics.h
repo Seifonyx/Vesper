@@ -68,6 +68,10 @@ typedef NS_ENUM(NSInteger, SGFeedback) {
 void SGPlayFeedback(SGFeedback feedback);
 // Wakes the Taptic Engine for feedback about to follow quickly (a finger on the scrubber).
 void SGPrepareFeedback(SGFeedback feedback);
+// Vesper's two-beat signature for a save (SGFeedbackAdd) or a skip (SGFeedbackSkip), at full strength: the first and
+// second beats' styles (UIImpactFeedbackStyle) and intensities, and the second's delay in seconds; NO for any other.
+BOOL SGFeedbackSignature(SGFeedback feedback, NSInteger *firstStyle, CGFloat *firstIntensity, NSInteger *secondStyle,
+                         CGFloat *secondIntensity, double *gap);
 
 // The two Music Haptics switches. Both may be on: while iOS plays its haptic track for the song (In the
 // Background), the mod's own stays quiet; while Spotify is in front and iOS has none, the mod's own plays.

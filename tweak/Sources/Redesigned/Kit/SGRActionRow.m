@@ -6,6 +6,7 @@
 #import "SGRAccent.h"
 #import "SGRDownload.h"
 #import "SGRReveal.h"
+#import "SGRControlSymbols.h"
 
 static const CGFloat kGlyphSide = 44, kCapsuleLead = 4, kCapsuleTrail = 20;
 // The mirrored glyph, the size Spotify draws one inside a 48pt round button.
@@ -32,6 +33,32 @@ static NSString *wordIn(UIView *button) {
         if (!word && v.accessibilityLabel.length) word = v.accessibilityLabel;
     });
     return word;
+}
+
+// The symbol for a button, at the weight of the redesign's own, or nil (Spotify's glyph kept, said once a word).
+static UIImage *vesperGlyph(UIView *source, NSString *word, CGFloat pointSize) {
+    NSString *name = SGRSymbolForControl(word, source.accessibilityIdentifier);
+    if (!name) {
+        static NSMutableSet<NSString *> *said;
+        if (!said) said = [NSMutableSet set];
+        NSString *key = word ?: source.accessibilityIdentifier ?: NSStringFromClass(source.class);
+        if (key && ![said containsObject:key]) {
+            [said addObject:key];
+            SGLog(@"icons: no symbol for Spotify's \"%@\" (%@), its own glyph kept", key, source.accessibilityIdentifier ?: @"no id");
+        }
+        return nil;
+    }
+    // Kept, so a button fed again gets the same picture and nothing is drawn twice.
+    static NSMutableDictionary<NSString *, UIImage *> *made;
+    if (!made) made = [NSMutableDictionary dictionary];
+    NSString *key = [NSString stringWithFormat:@"%@@%.1f", name, pointSize];
+    UIImage *image = made[key];
+    if (!image) {
+        UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:pointSize weight:UIImageSymbolWeightSemibold];
+        image = [[UIImage systemImageNamed:name withConfiguration:config] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+        if (image) made[key] = image;
+    }
+    return image;
 }
 
 #pragma mark - the Play capsule
@@ -98,7 +125,8 @@ static NSString *wordIn(UIView *button) {
 
     UIFont *font = SGRFont(UIFontTextStyleSubheadline, UIFontWeightSemibold, UIContentSizeCategoryLarge);
     if (![_title.font isEqual:font]) _title.font = font;
-    UIColor *content = self.contentColor ?: SGRAccent();
+    // White unless the page gives its own: Vesper's colour marks only what is on, chosen or playing, and Play is neither.
+    UIColor *content = self.contentColor ?: SGRPrimary();
     if (![_title.textColor isEqual:content]) _title.textColor = content;
     if (word && ![_title.text isEqualToString:word]) {
         _title.text = word;
@@ -107,7 +135,10 @@ static NSString *wordIn(UIView *button) {
     }
     if (![_glyph.tintColor isEqual:content]) _glyph.tintColor = content;
 
-    if (glyph.image && _glyph.image != glyph.image) {
+    // One icon set: the system's play or pause in place of Spotify's (SGRSymbolForControl), Spotify's own if neither.
+    UIImage *own = vesperGlyph(source, word, 17);
+    if (own && _glyph.image != own) _glyph.image = own;
+    if (!own && glyph.image && _glyph.image != glyph.image) {
         _glyph.image = [glyph.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
         static dispatch_once_t once;
         dispatch_once(&once, ^{
@@ -324,7 +355,16 @@ static BOOL indicatorOn(UIView *button, BOOL *found) {
     BOOL on = self.onGlyphColor && indicatorOn(source, &hasDot);
     UIColor *ownColor = !self.onGlyphColor ? self.glyphColor
                       : hasDot ? (on ? self.onGlyphColor : self.glyphColor ?: SGRPrimary()) : nil;
-    if (glyph.image && (_takenGlyph != glyph.image || (ownColor != nil) != (_glyph.image.renderingMode == UIImageRenderingModeAlwaysTemplate))) {
+    // One icon set: the system's symbol for what the button does (SGRSymbolForControl) in place of Spotify's glyph,
+    // drawn in the colour Spotify's showed it in; Spotify's own only for a button not known.
+    UIImage *own = glyph.image ? vesperGlyph(source, word, kMirrorGlyph * 0.75) : nil;
+    if (own) {
+        if (_takenGlyph != glyph.image || _glyph.image != own) {
+            _takenGlyph = glyph.image;
+            _glyph.image = own;
+        }
+        if (!ownColor) ownColor = glyph.image.renderingMode == UIImageRenderingModeAlwaysTemplate && glyph.tintColor ? glyph.tintColor : SGRPrimary();
+    } else if (glyph.image && (_takenGlyph != glyph.image || (ownColor != nil) != (_glyph.image.renderingMode == UIImageRenderingModeAlwaysTemplate))) {
         _takenGlyph = glyph.image;
         _glyph.image = ownColor ? [glyph.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] : glyph.image;
     }

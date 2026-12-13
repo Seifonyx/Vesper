@@ -1,6 +1,7 @@
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
+#import "Settings/SGVesperArt.h"
 #import "ListeningStats.h"
 #import "SGPlayLog.h"
 #import "Recap.h"
@@ -161,6 +162,7 @@ static NSString *formatRecapMinutes(int64_t ms) {
         [_cardContainer drawViewHierarchyInRect:_cardContainer.bounds afterScreenUpdates:YES];
     }];
     if (!image) return;
+    image = SGVesperSigned(image);
     UIActivityViewController *act = [[UIActivityViewController alloc] initWithActivityItems:@[image] applicationActivities:nil];
     act.popoverPresentationController.sourceView = self.view;
     [self presentViewController:act animated:YES completion:nil];

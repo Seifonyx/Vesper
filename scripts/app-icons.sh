@@ -10,7 +10,8 @@
 # Spotify.icon is the stock icon's look, drawn for its picture only.
 #
 # Without Xcode 26's Icon Composer, or without the logo in a later Spotify, the IPA is left as it was and
-# the setting is not offered.
+# the setting is not offered. Vesper.icon is the one with art of its own: Vesper's mark (scripts/identity/icon_mark.py
+# writes it from the mark's brush stamps) in starlight on navy.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -40,7 +41,8 @@ for TEMPLATE in "$ROOT"/icons/*.icon; do
   NAME="$(basename "$TEMPLATE" .icon)"
   cp -R "$TEMPLATE" "$WORK/art/$NAME.icon"
   mkdir -p "$WORK/art/$NAME.icon/Assets"
-  cp "$WORK/Logo.svg" "$WORK/art/$NAME.icon/Assets/Logo.svg"
+  # Vesper.icon carries its own art (Vesper's mark, Assets/Mark.svg); the others take Spotify's logo.
+  [ -f "$TEMPLATE/Assets/Mark.svg" ] || cp "$WORK/Logo.svg" "$WORK/art/$NAME.icon/Assets/Logo.svg"
   "$ICTOOL" "$WORK/art/$NAME.icon" --export-image --output-file "$PREVIEWS/$NAME.png" --platform iOS \
     --rendition Default --width 60 --height 60 --scale 3 >/dev/null 2>&1 || skip "ictool could not draw $NAME"
   [ "$NAME" = Spotify ] || NAMES+=("$NAME")

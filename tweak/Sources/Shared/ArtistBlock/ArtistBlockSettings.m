@@ -1,4 +1,5 @@
 #import "Core/SGCore.h"
+#import "Settings/SGVesperArt.h"
 #import "Settings/SGPage.h"
 #import "Settings/SGPageStyle.h"
 #import "ArtistBlock.h"
@@ -88,6 +89,7 @@ typedef NS_ENUM(NSInteger, SGArtistSection) {
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             break;
         default:
+            SGVesperShowEmptyArt(table, !_blocked.count, @"Blocked artists");
             if (!_blocked.count) {
                 SGFillCell(cell, @"No one yet", nil, SGGrey(), nil);
                 break;

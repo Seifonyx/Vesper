@@ -26,7 +26,7 @@ UIColor *SGRSolidGlassFill(void);
 UIColor *SGRElevated(UIColor *field);
 UIColor *SGRHairline(void);
 // Vesper's look: a graphite surface (a Home tile, a card) a step above the black field, #1B1D22, and the deep navy
-// at the top of Home, #0F1C3C. What is on or chosen is marked in the accent (SGRAccent, starlight #B7C4E2, SGRAccent.h).
+// at the top of Home, #0F1C3C. What is on or chosen is marked in the accent (SGRAccent, starlight #A6BBED, SGRAccent.h).
 UIColor *SGRGraphite(void);
 UIColor *SGRDusk(void);
 // What is chosen (the tab on screen): a plate of the accent at 30% under it, and the accent lifted halfway to white
@@ -35,10 +35,11 @@ UIColor *SGRChosenPlate(void);
 UIColor *SGRChosenInk(void);
 
 UIFont *SGRFont(UIFontTextStyle style, UIFontWeight weight, UIContentSizeCategory largest);
-// Vesper's display face, Schibsted Grotesk, for page titles and section headings: the size SGRFont gives the style,
-// ExtraBold from UIFontWeightHeavy up and Bold below. SGRFont's own font if the face cannot be registered.
+// Vesper's display face, the system's serif New York, for big titles only (Home's greeting, Search, Library, a
+// playlist's or an album's name, Vesper's own name): the size SGRFont gives the style, Bold from UIFontWeightHeavy up
+// and Semibold below. Everything else is SF. SGRFont's own font if the serif cannot be had.
 UIFont *SGRDisplayFont(UIFontTextStyle style, UIFontWeight weight, UIContentSizeCategory largest);
-// Whether that face is in use (registered and found), for the harnesses.
+// Whether that face is in use, for the harnesses.
 BOOL SGRDisplayFontAvailable(void);
 // The same font with digits of one width, so a time or a count does not twitch as it changes.
 UIFont *SGRMonospacedDigitsFont(UIFont *font);

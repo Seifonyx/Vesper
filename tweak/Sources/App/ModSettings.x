@@ -35,7 +35,9 @@
 #import "App/About/About.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "Redesigned/Kit/SGRTokens.h"
+#import "Shared/LyricsSources/LyricsSources.h"
 #import "Pages.h"
+#import "NowCard.h"
 
 
 // The Misc page's switch that hides the Discord banner row in modSettingsPage below.
@@ -45,64 +47,8 @@ static SGModRow *pageRow(NSString *title, NSString *symbol, UIViewController *(^
     return SGWithSymbol(SGPageRow(title, page), symbol);
 }
 
-// TaurusX's home: its name, a card with the version and the update state (Check, or Install when GitHub has a
-// newer TaurusX), search over every page, four pages a tap away as cards, then the pages grouped by what they
-// are for. Search narrows the list below and folds the cards away while there is a query.
-@interface SGQuickCard : UIControl
-@property (nonatomic, strong) SGModRow *row;
-- (void)refresh;
-@end
-
-@implementation SGQuickCard {
-    UIImageView *_icon;
-    UILabel *_title, *_status;
-}
-
-- (instancetype)initWithRow:(SGModRow *)row {
-    if (!(self = [super initWithFrame:CGRectZero])) return nil;
-    _row = row;
-    self.backgroundColor = SGCardBackground();
-    self.layer.cornerRadius = 16;
-    self.layer.cornerCurve = kCACornerCurveContinuous;
-    self.layer.borderWidth = 1;
-    self.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.06].CGColor;
-    _icon = [[UIImageView alloc] initWithImage:SGTileImage(row.symbol)];
-    _title = [UILabel new];
-    _title.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
-    _title.textColor = UIColor.whiteColor;
-    _title.text = row.title;
-    _status = [UILabel new];
-    _status.font = SGSubtitleFont();
-    _status.textColor = SGGrey();
-    for (UIView *view in @[_icon, _title, _status]) {
-        view.userInteractionEnabled = NO;
-        [self addSubview:view];
-    }
-    self.isAccessibilityElement = YES;
-    self.accessibilityTraits = UIAccessibilityTraitButton;
-    [self refresh];
-    return self;
-}
-
-- (void)refresh {
-    _status.text = self.row.value ? self.row.value() : @"";
-    self.accessibilityLabel = _status.text.length ? [NSString stringWithFormat:@"%@, %@", self.row.title, _status.text] : self.row.title;
-    [self setNeedsLayout];
-}
-
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    CGFloat width = self.bounds.size.width;
-    _icon.frame = CGRectMake(14, 14, 24, 24);
-    _title.frame = CGRectMake(14, self.bounds.size.height - 56, width - 28, 20);
-    _status.frame = CGRectMake(14, self.bounds.size.height - 33, width - 28, 18);
-}
-
-- (void)setHighlighted:(BOOL)highlighted {
-    [super setHighlighted:highlighted];
-    [UIView animateWithDuration:0.12 animations:^{ self.alpha = highlighted ? 0.6 : 1; }];
-}
-@end
+// Vesper's home: its mark and name, a card with the version and the update state, search over every page, the Now
+// card, then the pages grouped by where they act. Search narrows the list below and folds the cards away meanwhile.
 
 // The version card: the TaurusX mark, the version and what the update check said, and its one button.
 @interface SGVersionCard : UIView
@@ -191,6 +137,8 @@ static SGModRow *pageRow(NSString *title, NSString *symbol, UIViewController *(^
 // the page's background, and its TaurusX title is the heading between the two.
 @property (nonatomic) BOOL embedded;
 - (instancetype)initWithSections:(NSArray<SGModSection *> *)sections quick:(NSArray<SGModRow *> *)quick;
+// The Now card, for the harness.
+@property (nonatomic, readonly) UIView *nowCard;
 @end
 
 @implementation SGTaurusSettingsPage {
@@ -201,7 +149,7 @@ static SGModRow *pageRow(NSString *title, NSString *symbol, UIViewController *(^
     UILabel *_mastheadTitle, *_compactTitle;
     SGVesperMarkView *_mastheadMark;
     SGVersionCard *_versionCard;
-    NSArray<SGQuickCard *> *_quickCards;
+    SGNowCard *_nowCard;
     UISearchTextField *_searchField;
     BOOL _compactTitleVisible, _searching, _checking;
 }
@@ -240,27 +188,24 @@ static SGModRow *pageRow(NSString *title, NSString *symbol, UIViewController *(^
     _searchField.font = [UIFont systemFontOfSize:16];
     _searchField.delegate = self;
     [_searchField addTarget:self action:@selector(searchChanged:) forControlEvents:UIControlEventEditingChanged];
-    NSMutableArray<SGQuickCard *> *cards = [NSMutableArray array];
-    for (SGModRow *row in _quickRows) {
-        SGQuickCard *card = [[SGQuickCard alloc] initWithRow:row];
-        [card addTarget:self action:@selector(openQuick:) forControlEvents:UIControlEventTouchUpInside];
-        [cards addObject:card];
-        [_masthead addSubview:card];
+    if (_quickRows.count) {
+        _nowCard = [[SGNowCard alloc] initWithRows:_quickRows target:self action:@selector(openNow:)];
+        [_masthead addSubview:_nowCard];
+        NSMutableArray<NSString *> *said = [NSMutableArray array];
+        for (SGNowLine *line in _nowCard.lines) [said addObject:[NSString stringWithFormat:@"%@ \"%@\"", line.row.title, line.valueLabel.text]];
+        SGLog(@"settings: the Now card says %@", [said componentsJoinedByString:@", "]);
     }
-    _quickCards = cards;
     for (UIView *view in @[_mastheadMark, _mastheadTitle, _versionCard, _searchField]) [_masthead addSubview:view];
     self.tableView.tableHeaderView = _masthead;
 
     if (self.embedded) {
-        // One page with Spotify's (3 December): the Vesper title and every row in one list, no groups, cards,
-        // version card or search. The version card held the only Update button, so the list starts with an Update
+        // One page with Spotify's (3 December): the Vesper title, the Now card and every row in one list, no
+        // groups, version card or search. The version card held the only Update button, so the list starts with an Update
         // row in its place (3 December: on 0.60.6.63 there was no way to update to 0.60.6.64).
         NSMutableArray<SGModRow *> *rows = [NSMutableArray arrayWithObject:[self updateRow]];
         for (SGModSection *section in _allSections) [rows addObjectsFromArray:section.rows];
         _allSections = @[SGSection(nil, rows)];
         [self setSections:_allSections];
-        for (UIView *view in _quickCards) [view removeFromSuperview];
-        _quickCards = @[];
         [_versionCard removeFromSuperview];
         [_searchField removeFromSuperview];
         self.tableView.scrollEnabled = NO;
@@ -285,7 +230,7 @@ static SGModRow *pageRow(NSString *title, NSString *symbol, UIViewController *(^
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    for (SGQuickCard *card in _quickCards) [card refresh];
+    [_nowCard refresh];
     [_versionCard refreshChecking:_checking];
 }
 
@@ -322,8 +267,13 @@ static SGModRow *pageRow(NSString *title, NSString *symbol, UIViewController *(^
     SGCheckForUpdate();
 }
 
-- (void)openQuick:(SGQuickCard *)card {
-    if (card.row.page) SGShowPage(self, card.row.page());
+- (UIView *)nowCard {
+    return _nowCard;
+}
+
+- (void)openNow:(SGNowLine *)line {
+    SGLog(@"settings: Now card line \"%@\" opened", line.row.title);
+    if (line.row.page) SGShowPage(self, line.row.page());
 }
 
 - (BOOL)textFieldShouldReturn:(UITextField *)textField {
@@ -369,7 +319,7 @@ static void collectSectionsFromPage(NSString *prefix, SGModPage *page, NSMutable
     if (searching != _searching) {
         _searching = searching;
         [UIView animateWithDuration:0.2 animations:^{
-            for (UIView *view in self->_quickCards) view.alpha = searching ? 0 : 1;
+            self->_nowCard.alpha = searching ? 0 : 1;
             self->_versionCard.alpha = searching ? 0 : 1;
         }];
         [self.view setNeedsLayout];
@@ -403,7 +353,7 @@ static void collectSectionsFromPage(NSString *prefix, SGModPage *page, NSMutable
     [self setSections:results];
 }
 
-// Title, version card, search, then the cards two to a row; while searching only the title and the field.
+// Title, version card, search, then the Now card; while searching only the title and the field.
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     CGFloat width = self.tableView.bounds.size.width;
@@ -432,14 +382,10 @@ static void collectSectionsFromPage(NSString *prefix, SGModPage *page, NSMutable
         _searchField.frame = CGRectMake(side, y, width - 2 * side, 40);
         y += 40 + 16;
     }
-    if (!_searching && _quickCards.count) {
-        CGFloat gap = 10, cardWidth = floor((width - 2 * side - gap) / 2), cardHeight = 96;
-        for (NSUInteger i = 0; i < _quickCards.count; i++) {
-            NSUInteger column = i % 2, line = i / 2;
-            _quickCards[i].frame = CGRectMake(side + column * (cardWidth + gap), y + line * (cardHeight + gap), cardWidth, cardHeight);
-        }
-        NSUInteger lines = (_quickCards.count + 1) / 2;
-        y += lines * cardHeight + (lines - 1) * gap + 4;
+    if (!_searching && _nowCard) {
+        CGFloat height = _nowCard.height;
+        _nowCard.frame = CGRectMake(side, y, width - 2 * side, height);
+        y += height + (self.embedded ? 12 : 4);
     }
     if (_masthead.bounds.size.width != width || _masthead.bounds.size.height != y) {
         _masthead.frame = CGRectMake(0, 0, width, y);
@@ -470,14 +416,40 @@ static void collectSectionsFromPage(NSString *prefix, SGModPage *page, NSMutable
 
 @end
 
-static UIViewController *miscSettingsPage(void) {
+// About Vesper, with what was the More page's two switches above its last group (13 December 2026: More emptied).
+static UIViewController *aboutPage(void) {
+    UIViewController *about = SGAboutPage();
+    if (![about isKindOfClass:SGModPage.class]) return about;
+    SGModPage *page = (SGModPage *)about;
     SGModRow *hideSigning = SGHideRow(@"Hide the lock screen alert", @"Hide the notice that this build cannot be opened from the lock screen", SGKeyHideSigningWarning);
     SGModRow *hideDiscord = SGHideRow(@"Hide the Discord row", @"Hide the Discord row at the bottom of the Vesper page", SGKeyHideDiscordBanner);
-    SGModSection *banners = SGSection(nil, @[
+    NSMutableArray<SGModSection *> *sections = [page.sections mutableCopy];
+    SGModSection *banners = SGNotedSection(@"On the Vesper page", @[
         SGWithSymbol(hideSigning, @"lock.slash"),
         SGWithSymbol(hideDiscord, @"bubble.left.and.bubble.right"),
-    ]);
-    return [[SGModPage alloc] initWithTitle:@"More" intro:SGRestartNote sections:@[banners] footer:nil];
+    ], SGRestartNote);
+    [sections insertObject:banners atIndex:sections.count ? sections.count - 1 : 0];
+    page.sections = sections;
+    return page;
+}
+
+// Labs, with Vesper's own experiments first (13 December 2026: Web Jam and Flashlight sync moved in from the list).
+static UIViewController *labsPage(NSArray<SGModRow *> *experiments) {
+    UIViewController *labs = SGLabsPage();
+    if (![labs isKindOfClass:SGModPage.class]) return labs;
+    SGModPage *page = (SGModPage *)labs;
+    page.sections = [@[SGNotedSection(@"Vesper's experiments", experiments, @"These work, but are still being shaped.")]
+                     arrayByAddingObjectsFromArray:page.sections];
+    return page;
+}
+
+// A short name for the lyrics source asked first, or Off.
+static NSString *lyricsSummary(void) {
+    NSArray<NSString *> *order = SGLyricsOrder();
+    if (!order.count) return @"Spotify's";
+    SGLyricsProvider *first = SGLyricsProviderFor(order.firstObject);
+    if (!first.name.length) return @"On";
+    return order.count > 1 ? [NSString stringWithFormat:@"%@ +%lu", first.name, (unsigned long)order.count - 1] : first.name;
 }
 
 static UIViewController *modSettingsPage(void) {
@@ -509,92 +481,90 @@ static UIViewController *modSettingsPage(void) {
     SGModRow *lockScreen = pageRow(@"Lock Screen", @"lock.iphone", ^UIViewController *{ return SGLockScreenSettingsPage(); });
     lockScreen.value = ^NSString *{ return SGLockScreenLyricsViewEnabled() ? @"Lyrics" : @"Artwork"; };
 
-    // Vesper's settings, grouped by what people come to change (3 December): the sound, the player and what plays
-    // around it, music beyond Spotify's, the look, then the rest. Names are plain words; Audio effects is Audio Lab.
-    NSMutableArray<SGModRow *> *sound = [NSMutableArray array];
-    if (hears) [sound addObject:audioEffects];
-    [sound addObject:autoMix];
-    SGModRow *karaoke = nil;
+    // Vesper's settings, grouped by where they act (13 December 2026, the owner's choice): what you hear and the
+    // player, the screens and their look, what shows outside the app, music of your own, then the rest.
+    SGModRow *lyrics = pageRow(@"Lyrics", @"text.quote", ^UIViewController *{ return SGLyricsSettingsPage(); });
+    lyrics.value = ^NSString *{ return lyricsSummary(); };
+    NSMutableArray<SGModRow *> *listening = [NSMutableArray array];
+    if (hears) [listening addObject:audioEffects];
+    [listening addObject:autoMix];
     // Sing's microphone is the redesigned player's, so Karaoke is the redesign's; its row follows a download.
     if (SGRedesignedUIStored() && hears) {
-        karaoke = pageRow(@"Karaoke", @"music.mic", ^UIViewController *{ return SGRKaraokeSettingsPage(); });
+        SGModRow *karaoke = pageRow(@"Karaoke", @"music.mic", ^UIViewController *{ return SGRKaraokeSettingsPage(); });
         karaoke.value = ^NSString *{ return SGRKaraokeSummary(); };
         karaoke.refreshOn = SGSingModelDidChangeNotification;
-        [sound addObject:karaoke];
+        [listening addObject:karaoke];
     }
-    [sound addObject:ambient];
-
-    NSMutableArray<SGModRow *> *player = [NSMutableArray arrayWithArray:@[
+    [listening addObjectsFromArray:@[
+        ambient,
         pageRow(@"Player", @"play.circle", ^UIViewController *{ return SGPlayerSettingsPage(); }),
-        pageRow(@"Lyrics", @"text.quote", ^UIViewController *{ return SGLyricsSettingsPage(); }),
-        lockScreen,
+        lyrics,
+        pageRow(@"Vibrations", @"iphone.radiowaves.left.and.right", ^UIViewController *{ return SGVibrationsSettingsPage(); }),
+        pageRow(@"AirPods gestures", @"airpods", ^UIViewController *{ return SGHeadGesturesSettingsPage(); }),
     ]];
+
+    NSMutableArray<SGModRow *> *screens = [NSMutableArray arrayWithArray:@[
+        SGLookRow(),
+        pageRow(@"Colour & type", @"paintpalette", ^UIViewController *{ return SGAppearanceSettingsPage(); }),
+        pageRow(@"Tab bar", @"dock.rectangle", ^UIViewController *{ return SGNavbarPage(); }),
+    ]];
+    if (SGRedesignedUIStored()) {
+        [screens addObject:pageRow(@"Home", @"house", ^UIViewController *{ return SGRHomeSettingsPage(); })];
+        [screens addObject:pageRow(@"Search", @"magnifyingglass", ^UIViewController *{ return SGRSearchSettingsPage(); })];
+        [screens addObject:pageRow(@"Library", @"books.vertical", ^UIViewController *{ return SGRLibrarySettingsPage(); })];
+        [screens addObject:pageRow(@"Pages", @"rectangle.stack", ^UIViewController *{ return SGPagesSettingsPage(); })];
+    }
+    else [screens addObject:pageRow(@"Home & Library", @"house", ^UIViewController *{ return SGHomeSettingsPage(); })];
+    // 3D Themes comes from the Taurus 2 fork (gitlab.com/useriscoolb/taurus-3).
+    [screens addObject:pageRow(@"3D Themes", @"snowflake", ^UIViewController *{ return [SGThemes3DMenu makePageViewController]; })];
+
+    NSMutableArray<SGModRow *> *outside = [NSMutableArray arrayWithObject:lockScreen];
     if (@available(iOS 17.0, *)) {
         SGModRow *liveActivity = pageRow(@"Live Activity", @"platter.filled.top.iphone", ^UIViewController *{ return SGLiveActivitySettingsPage(); });
         liveActivity.value = ^NSString *{ return SGLiveActivitySummary(); };
-        [player addObject:liveActivity];
+        [outside addObject:liveActivity];
     }
-    // Flashlight sync and 3D Themes come from the Taurus 2 fork (gitlab.com/useriscoolb/taurus-3).
-    SGModRow *flashlight = pageRow(@"Flashlight sync", @"flashlight.on.fill", ^UIViewController *{ return SGFlashlightSettingsPage(); });
-    flashlight.value = ^NSString *{ return SGFlashlightEnabled() ? SGFlashlightStatus() ?: @"On" : @"Off"; };
-    flashlight.refreshOn = SGFlashlightStatusDidChangeNotification;
-    [player addObjectsFromArray:@[
-        pageRow(@"Vibrations", @"iphone.radiowaves.left.and.right", ^UIViewController *{ return SGVibrationsSettingsPage(); }),
-        pageRow(@"AirPods gestures", @"airpods", ^UIViewController *{ return SGHeadGesturesSettingsPage(); }),
-        flashlight,
-    ]];
 
     SGModRow *radio = pageRow(@"Radio", @"dot.radiowaves.left.and.right", ^UIViewController *{ return VSRadioPage(); });
-    NSArray<SGModRow *> *listen = @[
+    NSArray<SGModRow *> *music = @[
         radio,
         pageRow(@"Podcasts", @"mic", ^UIViewController *{ return VSPodcastsPage(); }),
         pageRow(@"Your files", @"folder", ^UIViewController *{ return SGLocalFilesSettingsPage(); }),
         downloads,
-        webJam,
         pageRow(@"Listening stats", @"chart.bar", ^UIViewController *{ return SGListeningStatsPage(); }),
         pageRow(@"Import a playlist", @"square.and.arrow.down.on.square", ^UIViewController *{ return SGPlaylistImportPage(); }),
     ];
 
-    NSMutableArray<SGModRow *> *look = [NSMutableArray arrayWithArray:@[
-        pageRow(@"Appearance", @"paintpalette", ^UIViewController *{ return SGAppearanceSettingsPage(); }),
-        pageRow(@"Tab bar", @"dock.rectangle", ^UIViewController *{ return SGNavbarPage(); }),
-    ]];
-    if (SGRedesignedUIStored()) {
-        [look addObject:pageRow(@"Home", @"house", ^UIViewController *{ return SGRHomeSettingsPage(); })];
-        [look addObject:pageRow(@"Search", @"magnifyingglass", ^UIViewController *{ return SGRSearchSettingsPage(); })];
-        [look addObject:pageRow(@"Library", @"books.vertical", ^UIViewController *{ return SGRLibrarySettingsPage(); })];
-        [look addObject:pageRow(@"Playlists", @"music.note.list", ^UIViewController *{ return SGRPlaylistSettingsPage(); })];
-        [look addObject:pageRow(@"Albums", @"square.stack", ^UIViewController *{ return SGRAlbumSettingsPage(); })];
-        [look addObject:pageRow(@"Artists", @"person.2", ^UIViewController *{ return SGRArtistSettingsPage(); })];
-    }
-    else [look addObject:pageRow(@"Home & Library", @"house", ^UIViewController *{ return SGHomeSettingsPage(); })];
-    [look addObject:pageRow(@"3D Themes", @"snowflake", ^UIViewController *{ return [SGThemes3DMenu makePageViewController]; })];
-
+    // Flashlight sync comes from the Taurus 2 fork too.
+    SGModRow *flashlight = pageRow(@"Flashlight sync", @"flashlight.on.fill", ^UIViewController *{ return SGFlashlightSettingsPage(); });
+    flashlight.value = ^NSString *{ return SGFlashlightEnabled() ? SGFlashlightStatus() ?: @"On" : @"Off"; };
+    flashlight.refreshOn = SGFlashlightStatusDidChangeNotification;
+    NSArray<SGModRow *> *experiments = @[webJam, flashlight];
+    SGModRow *labs = pageRow(@"Labs", @"testtube.2", ^UIViewController *{ return labsPage(experiments); });
     NSArray<SGModRow *> *advanced = @[
         pageRow(@"Premium, ads & privacy", @"crown", ^UIViewController *{ return SGAdsSettingsPage(); }),
-        pageRow(@"Labs", @"testtube.2", ^UIViewController *{ return SGLabsPage(); }),
-        pageRow(@"More", @"ellipsis.circle", ^UIViewController *{ return miscSettingsPage(); }),
+        labs,
         pageRow(@"All flags", @"flag", ^UIViewController *{ return SGAllFlagsPage(); }),
     ];
 
-    SGModRow *mod = pageRow(@"About Vesper", @"info.circle", ^UIViewController *{ return SGAboutPage(); });
+    SGModRow *mod = pageRow(@"About Vesper", @"info.circle", ^UIViewController *{ return aboutPage(); });
     mod.value = ^NSString *{ return @(SG_VERSION); };
     SGModRow *discord = SGLinkRow(@"Taurus Discord", @"Release pings, help and previews", SGDiscordURL);
     discord.image = SGDiscordIcon();
     discord.visible = ^BOOL { return !SGFlag(SGKeyHideDiscordBanner, NO); };
 
     [sections addObjectsFromArray:@[
-        SGSection(@"Sound", sound),
-        SGSection(@"Player", player),
-        SGSection(@"Listen", listen),
-        SGSection(@"Look", look),
+        SGSection(@"Listening", listening),
+        SGSection(@"Screens", screens),
+        SGSection(@"Outside the app", outside),
+        SGSection(@"Your music", music),
         SGSection(@"Advanced", advanced),
         SGSection(@"About", @[mod, discord]),
     ]];
-    // The four cards a tap away: Vesper's sound, its radio, the lock screen and AutoMix.
+    // The Now card's lines: the sound, the lyrics source, the lock screen and AutoMix, as they are set.
     NSMutableArray<SGModRow *> *quick = [NSMutableArray array];
     if (hears) [quick addObject:audioEffects];
-    [quick addObjectsFromArray:@[radio, lockScreen, autoMix]];
+    [quick addObjectsFromArray:@[lyrics, lockScreen, autoMix]];
     return [[SGTaurusSettingsPage alloc] initWithSections:sections quick:quick];
 }
 

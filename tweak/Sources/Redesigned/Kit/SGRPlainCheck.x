@@ -1,4 +1,7 @@
-// Plain checkmark (Appearance): Spotify's circled tick on a saved song swapped for a plain checkmark in the accent.
+// Vesper's checkmark: Spotify's circled tick on a saved song swapped for Vesper's own, a brushed tick in the accent
+// (its downstroke heavier, as the mark's brush is, tilted a little as the mark is) that draws itself when the song is
+// saved there and then, and stands whole when a saved song comes on screen. Always the redesign's (13 December 2026:
+// the owner asked for a Vesper checkmark on save); it was the Plain checkmark switch of Appearance.
 //
 // The Add button (id=Components.UI.AddToButton, a UIButton) draws its state with a Lottie animation in a
 // StateMicroInteractionView<AddToButtonState> (trees: player 1434-1436, the rows' buttons the same): a plus when the
@@ -8,18 +11,16 @@
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "SGRKit.h"
+#import "SGRSaveCheck.h"
 #define SGRKeyPlainCheck @"spotifyglass.redesign.plaincheck"
 
 
-static const CGFloat kCheckSize = 19;
 static char kCheckKey, kAnimationKey;
 
 BOOL SGRPlainCheckOn(void) {
-    static BOOL on;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ on = SGHidden(SGRKeyPlainCheck); });
-    return on;
+    return YES;
 }
+
 
 static UIView *animationIn(UIButton *button) {
     UIView *found = objc_getAssociatedObject(button, &kAnimationKey);
@@ -36,24 +37,30 @@ static UIView *animationIn(UIButton *button) {
     return found;
 }
 
+static char kShownKey;
+
 static void showState(UIButton *button) {
     UIView *animation = animationIn(button);
     if (!animation) return;
-    UIImageView *check = objc_getAssociatedObject(button, &kCheckKey);
+    SGRSaveCheck *check = objc_getAssociatedObject(button, &kCheckKey);
     BOOL saved = button.isSelected;
     if (saved && !check) {
-        UIImageSymbolConfiguration *configuration = [UIImageSymbolConfiguration configurationWithPointSize:kCheckSize weight:UIImageSymbolWeightBold];
-        check = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"checkmark" withConfiguration:configuration]];
+        check = [[SGRSaveCheck alloc] initWithFrame:button.bounds];
         check.tintColor = SGRAccent();
         check.accessibilityIdentifier = SGRPlainCheckIdentifier;
-        check.contentMode = UIViewContentModeCenter;
-        check.userInteractionEnabled = NO;
-        check.isAccessibilityElement = NO;
         objc_setAssociatedObject(button, &kCheckKey, check, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (check && check.superview != button) [button addSubview:check];
     check.frame = button.bounds;
     check.alpha = saved ? 1 : 0;
+    // Saved there and then (it was shown unsaved on screen a moment ago): the tick draws itself.
+    NSNumber *was = objc_getAssociatedObject(button, &kShownKey);
+    if (saved && was && !was.boolValue && button.window && !SGRReduceMotion()) {
+        [check drawIn];
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{ SGLog(@"identity: Vesper's checkmark drew itself on a save"); });
+    }
+    objc_setAssociatedObject(button, &kShownKey, @(saved), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     // Alpha, not hidden: Lottie's own state keeps running under it.
     animation.alpha = saved ? 0 : 1;
 }

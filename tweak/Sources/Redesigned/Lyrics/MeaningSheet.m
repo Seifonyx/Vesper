@@ -59,7 +59,7 @@ static NSString *authorSymbol(SGLyricsMeaningAuthor author) {
     UIButtonConfiguration *config = [UIButtonConfiguration plainButtonConfiguration];
     config.title = title;
     config.contentInsets = NSDirectionalEdgeInsetsZero;
-    config.baseForegroundColor = SGRAccent();
+    config.baseForegroundColor = SGRPrimary();
     config.titleTextAttributesTransformer = ^NSDictionary *(NSDictionary *attributes) {
         NSMutableDictionary *out = [attributes mutableCopy];
         out[NSFontAttributeName] = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
@@ -85,8 +85,8 @@ static NSString *authorSymbol(SGLyricsMeaningAuthor author) {
     badge.buttonSize = UIButtonConfigurationSizeMini;
     badge.imagePadding = 4;
     badge.contentInsets = NSDirectionalEdgeInsetsMake(4, 10, 4, 10);
-    badge.baseBackgroundColor = [SGRAccent() colorWithAlphaComponent:0.2];
-    badge.baseForegroundColor = SGRAccent();
+    badge.baseBackgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
+    badge.baseForegroundColor = SGRPrimary();
     _author = [UIButton buttonWithConfiguration:badge primaryAction:nil];
     _author.userInteractionEnabled = NO;
     [_scroll addSubview:_author];

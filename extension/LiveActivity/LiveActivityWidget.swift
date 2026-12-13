@@ -9,7 +9,8 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-private let green = Color(red: 0.12, green: 0.84, blue: 0.38)
+// What is on or playing, in Vesper's colour (VesperMark.swift), where Spotify's green was.
+private let green = vesperStarlight
 private let idle = Color.white.opacity(0.08)
 
 private typealias State = SGLyricsAttributes.ContentState
@@ -65,8 +66,9 @@ struct SGLyricsLiveActivity: Widget {
                     .padding(.horizontal, 4)
                 }
             } compactLeading: {
-                Image(systemName: "music.note")
-                    .foregroundStyle(green)
+                VesperMark()
+                    .fill(green)
+                    .frame(width: 22, height: 22 / VesperMark.aspect)
             } compactTrailing: {
                 if let end = context.state.timerEnd, end > Date() {
                     Text(timerInterval: Date()...end, countsDown: true)
@@ -78,8 +80,9 @@ struct SGLyricsLiveActivity: Widget {
                         .foregroundStyle(green)
                 }
             } minimal: {
-                Image(systemName: "music.note")
-                    .foregroundStyle(green)
+                VesperMark()
+                    .fill(green)
+                    .frame(width: 20, height: 20 / VesperMark.aspect)
             }
             .widgetURL(URL(string: "spotify:"))
         }

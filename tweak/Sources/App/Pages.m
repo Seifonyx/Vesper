@@ -28,6 +28,9 @@
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Redesigned/Player/Player.h"
 #import "Redesigned/Kit/SGRAccent.h"
+#import "Redesigned/Album/Album.h"
+#import "Redesigned/Artist/Artist.h"
+#import "Redesigned/Playlist/Playlist.h"
 
 NSString *const SGRedesignedUIInfo = @"Vesper's redesigned look, leaning towards Apple Music's style. It is not compatible with the legacy look's settings.\n\nThe legacy look gives you more freedom, yet still looks like Spotify.";
 NSNotificationName const SGSidebarBadgeTextDidChangeNotification = @"spotifyglass.sidebarBadgeTextDidChange";
@@ -82,36 +85,50 @@ static SGModRow *unavailableRow(void) {
         [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
         [SGTopController() presentViewController:alert animated:YES completion:nil];
     });
-    return SGWithSymbol(row, @"sparkles");
+    return SGWithSymbol(row, @"circle.lefthalf.filled");
 }
 
+// The look itself, a switch at the head of Screens on Vesper's page (13 December 2026: Appearance folded away, its
+// rows where they act: this switch on the page, Home's own on Home, colour and type on their page).
+SGModRow *SGLookRow(void) {
+    if (!SGRedesignAvailable()) return unavailableRow();
+    SGModRow *redesign = SGOptionRow(@"Redesigned UI", nil, SGKeyRedesign);
+    redesign.glows = YES;
+    redesign.info = SGRedesignedUIInfo;
+    redesign.changed = ^(BOOL on) {
+        SGSetRedesignedUI(on);
+        offerRestart(on);
+    };
+    return SGWithSymbol(redesign, @"circle.lefthalf.filled");
+}
+
+// What was left of Appearance: colour, icons and type, for the look in use.
 UIViewController *SGAppearanceSettingsPage(void) {
     NSMutableArray<SGModRow *> *rows = [NSMutableArray array];
-    if (!SGRedesignAvailable()) {
-        [rows addObject:unavailableRow()];
-        [rows addObjectsFromArray:SGNativeAppearanceRows()];
-    } else {
-        SGModRow *redesign = SGOptionRow(@"Redesigned UI", nil, SGKeyRedesign);
-        redesign.glows = YES;
-        redesign.info = SGRedesignedUIInfo;
-        redesign.changed = ^(BOOL on) {
-            SGSetRedesignedUI(on);
-            offerRestart(on);
-        };
-        [rows addObject:SGWithSymbol(redesign, @"sparkles")];
-        if (SGRedesignedUIStored()) {
-            [rows addObjectsFromArray:SGRAppearanceRows()];
-            [rows addObject:SGRHomeStyleRow()];
-            [rows addObject:SGRHomeTopPicksRow()];
-            [rows addObjectsFromArray:SGRHomeGradientRows()];
-        } else {
-            [rows addObjectsFromArray:SGNativeAppearanceRows()];
-        }
-    }
+    if (SGRedesignedUIStored()) [rows addObjectsFromArray:SGRAppearanceRows()];
+    else [rows addObjectsFromArray:SGNativeAppearanceRows()];
     [rows addObjectsFromArray:SGAppFontRows()];
     [rows addObject:sidebarBadgeTextRow()];
     SGModSection *section = SGNotedSection(nil, rows, @"Some changes apply after you restart Spotify.");
-    return [[SGModPage alloc] initWithTitle:@"Appearance" intro:nil sections:@[section] footer:nil];
+    return [[SGModPage alloc] initWithTitle:@"Colour & type" intro:nil sections:@[section] footer:nil];
+}
+
+// Playlists, albums and artists on one page (13 December 2026: the owner asked for one Pages page), each page's own
+// sections under its name: a section without a title takes the page's, one with a title gets the page's before it.
+UIViewController *SGPagesSettingsPage(void) {
+    NSMutableArray<SGModSection *> *sections = [NSMutableArray array];
+    NSArray *parts = @[@[@"Playlists", SGRPlaylistSettingsPage()], @[@"Albums", SGRAlbumSettingsPage()], @[@"Artists", SGRArtistSettingsPage()]];
+    for (NSArray *part in parts) {
+        SGModPage *page = part[1];
+        if (![page isKindOfClass:SGModPage.class]) continue;
+        for (SGModSection *section in page.sections) {
+            NSString *title = section.title.length ? [NSString stringWithFormat:@"%@ · %@", part[0], section.title] : part[0];
+            SGModSection *copy = section.footer.length ? SGNotedSection(title, section.rows, section.footer) : SGSection(title, section.rows);
+            [sections addObject:copy];
+        }
+    }
+    SGLog(@"settings: Pages holds %lu sections from Playlists, Albums and Artists", (unsigned long)sections.count);
+    return [[SGModPage alloc] initWithTitle:@"Pages" intro:SGRestartNote sections:sections footer:nil];
 }
 
 UIViewController *SGNavbarPage(void) {

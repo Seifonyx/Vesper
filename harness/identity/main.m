@@ -1,0 +1,389 @@
+// Vesper's identity across the app (0.62.0.15), with the real code, read back from what is drawn. Checks:
+//   1 launch: the first key window gets a black cover with the mark in its middle; it stays on top of a view added
+//     after it, takes no touch, the mark draws itself (part way at 0.2 s, whole by 0.6 s), and the cover is gone by
+//     1.3 s
+//   2 loading pictures: Encore's placeholder turns graphite, its glyph goes (alpha 0), Vesper's faint mark sits in its
+//     middle at 42% of its side; a placeholder under 28 pt gets none; once the picture has an image, the placeholder
+//     is as Spotify had it again (its colour, its glyph) and the mark gone
+//   3 the save check: a brushed tick in its tint, inside its box and centred, its short leg heavier; drawIn animates
+//     both strokes
+//   4 Vesper's words: Spotify's "No internet connection" reads "You're offline" with the unplugged pixel player above
+//     it, Spotify's picture just above steps aside; a sentence not known stays as it was and gets no art
+//   5 the share sign: the picture keeps its size; the lower right corner carries the mark and "Vesper" in light ink,
+//     the rest of the picture is untouched
+//   6 vibrations: a save is soft then firm 70 ms later, a skip two light ticks 45 ms apart; other taps are single
+//   7 one icon set: Spotify's buttons by word or identifier get system symbols that exist; Follow keeps Spotify's
+//   8 empty lists: the pixel player above an empty list, gone when it fills, a page's own header left alone
+// The screen is kept ("keep the screenshot"). Logs "identity checks: n of 8 right -- PASS".
+#import <UIKit/UIKit.h>
+#import <QuartzCore/QuartzCore.h>
+#import "Settings/SGVesperArt.h"
+#import "App/LaunchMark.h"
+#import "Redesigned/Kit/SGRLoadingMark.h"
+#import "Redesigned/Kit/SGRSaveCheck.h"
+#import "Redesigned/Kit/SGRWords.h"
+#import "Redesigned/Kit/SGRControlSymbols.h"
+#import "Shared/Haptics/Haptics.h"
+
+void SGLogMessage(NSString *message) { NSLog(@"[harness] tweak: %@", message); }
+UIColor *SGGrey(void) { return [UIColor colorWithWhite:0.6 alpha:1]; }
+UIColor *SGRGraphite(void) { return [UIColor colorWithRed:0x1B / 255.0 green:0x1D / 255.0 blue:0x22 / 255.0 alpha:1]; }
+BOOL SGRedesignedUI(void) { return YES; }
+BOOL SGEnabled(NSString *key) { return YES; }
+double SGHapticsStrength(NSString *key) { return 1; }
+
+@interface EncorePlaceholderView : UIView
+@end
+@implementation EncorePlaceholderView
+@end
+
+static NSUInteger checks, failures;
+
+static void check(BOOL right, NSString *what) {
+    checks++;
+    if (!right) failures++;
+    NSLog(@"[harness] check %lu %@ -- %@", (unsigned long)checks, what, right ? @"ok" : @"WRONG");
+}
+
+typedef struct { NSInteger width, height; uint8_t *bytes; } Bitmap;
+
+static Bitmap bitmapOfView(UIView *view) {
+    CGSize size = view.bounds.size;
+    Bitmap map = {(NSInteger)ceil(size.width * 2), (NSInteger)ceil(size.height * 2), NULL};
+    map.bytes = calloc(map.width * map.height * 4, 1);
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGContextRef context = CGBitmapContextCreate(map.bytes, map.width, map.height, 8, map.width * 4, space,
+                                                 kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(space);
+    CGContextTranslateCTM(context, 0, map.height);
+    CGContextScaleCTM(context, 2, -2);
+    [view.layer renderInContext:context];
+    CGContextRelease(context);
+    return map;
+}
+
+static Bitmap bitmapOfImage(UIImage *image) {
+    Bitmap map = {(NSInteger)CGImageGetWidth(image.CGImage), (NSInteger)CGImageGetHeight(image.CGImage), NULL};
+    map.bytes = calloc(map.width * map.height * 4, 1);
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGContextRef context = CGBitmapContextCreate(map.bytes, map.width, map.height, 8, map.width * 4, space,
+                                                 kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(space);
+    CGContextDrawImage(context, CGRectMake(0, 0, map.width, map.height), image.CGImage);
+    CGContextRelease(context);
+    return map;
+}
+
+static const uint8_t *pixel(Bitmap map, NSInteger x, NSInteger y) {
+    return map.bytes + (y * map.width + x) * 4;
+}
+
+@interface HarnessDelegate : UIResponder <UIApplicationDelegate>
+@property (nonatomic, strong) UIWindow *window;
+@end
+
+@implementation HarnessDelegate {
+    UIView *_root, *_cover, *_late;
+    SGVesperMarkView *_launchMark;
+    double _progressEarly, _progressLate;
+    BOOL _coverOnTop, _coverTakesNoTouch;
+}
+
+- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    self.window.rootViewController = [UIViewController new];
+    _root = self.window.rootViewController.view;
+    _root.backgroundColor = UIColor.blackColor;
+    [self.window makeKeyAndVisible];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self launchEarly]; });
+    return YES;
+}
+
+#pragma mark - 1 launch
+
+- (void)launchEarly {
+    _cover = SGLaunchMarkCover();
+    for (UIView *view in _cover.subviews) if ([view isKindOfClass:SGVesperMarkView.class]) _launchMark = (SGVesperMarkView *)view;
+    _progressEarly = _launchMark.progress;
+    // Spotify's first screen arrives after the cover.
+    _late = [[UIView alloc] initWithFrame:self.window.bounds];
+    _late.backgroundColor = UIColor.darkGrayColor;
+    [self.window addSubview:_late];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        self->_progressLate = self->_launchMark.progress;
+        self->_coverOnTop = self.window.subviews.lastObject == self->_cover;
+        CGPoint middle = CGPointMake(CGRectGetMidX(self.window.bounds), CGRectGetMidY(self.window.bounds));
+        UIView *hit = [self.window hitTest:middle withEvent:nil];
+        self->_coverTakesNoTouch = hit && hit != self->_cover && ![hit isDescendantOfView:self->_cover];
+    });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self launchDone]; });
+}
+
+- (void)launchDone {
+    BOOL black = [_cover.backgroundColor isEqual:UIColor.blackColor];
+    CGPoint markMiddle = CGPointMake(CGRectGetMidX(_launchMark.frame), CGRectGetMidY(_launchMark.frame));
+    BOOL centred = _cover && fabs(markMiddle.x - CGRectGetMidX(_cover.bounds)) < 1 && fabs(markMiddle.y - CGRectGetMidY(_cover.bounds)) < 1;
+    BOOL gone = SGLaunchMarkCover() == nil && !_cover.superview;
+    check(_cover && black && centred && _coverOnTop && _coverTakesNoTouch && _progressEarly > 0.05 && _progressEarly < 1 &&
+          _progressLate >= 0.999 && gone,
+          [NSString stringWithFormat:@"launch: cover %@, black %d, mark %.0fx%.0f centred %d, on top after a later view %d, "
+                                     "takes no touch %d, drawn %.2f at 0.2 s and %.2f at 0.6 s, gone by 1.4 s %d",
+                                     _cover ? @"shown" : @"MISSING", black, _launchMark.frame.size.width, _launchMark.frame.size.height,
+                                     centred, _coverOnTop, _coverTakesNoTouch, _progressEarly, _progressLate, gone]);
+    [_late removeFromSuperview];
+    [self checkLoading];
+}
+
+#pragma mark - 2 loading pictures
+
+- (void)checkLoading {
+    UIView *imageView = [[UIView alloc] initWithFrame:CGRectMake(16, 70, 120, 120)];
+    [_root addSubview:imageView];
+    EncorePlaceholderView *placeholder = [[EncorePlaceholderView alloc] initWithFrame:imageView.bounds];
+    placeholder.backgroundColor = [UIColor colorWithWhite:0.25 alpha:1];
+    UIImageView *note = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"music.note"]];
+    note.frame = CGRectMake(48, 48, 24, 24);
+    [placeholder addSubview:note];
+    [imageView addSubview:placeholder];
+    SGRStyleLoadingPictures(imageView);
+
+    UIView *small = [[UIView alloc] initWithFrame:CGRectMake(150, 70, 20, 20)];
+    [_root addSubview:small];
+    EncorePlaceholderView *tiny = [[EncorePlaceholderView alloc] initWithFrame:small.bounds];
+    [small addSubview:tiny];
+    SGRStyleLoadingPictures(small);
+
+    SGVesperMarkView *mark = SGRLoadingMarkIn(placeholder);
+    BOOL graphite = CGColorEqualToColor(placeholder.layer.backgroundColor, SGRGraphite().CGColor);
+    CGFloat expected = 120 * SGRLoadingMarkShare;
+    BOOL sized = mark && fabs(mark.frame.size.width - expected) <= 1 && fabs(CGRectGetMidX(mark.frame) - 60) <= 1 && fabs(CGRectGetMidY(mark.frame) - 60) <= 1;
+    CGFloat white = 0, alpha = 0;
+    [mark.tintColor getWhite:&white alpha:&alpha];
+    BOOL faint = alpha > 0.1 && alpha < 0.35;
+    // Drawn: some faint light inside the mark's box, none at the box's corner.
+    Bitmap map = bitmapOfView(imageView);
+    NSInteger lit = 0;
+    for (NSInteger y = (NSInteger)(CGRectGetMinY(mark.frame) * 2); y < (NSInteger)(CGRectGetMaxY(mark.frame) * 2); y++)
+        for (NSInteger x = (NSInteger)(CGRectGetMinX(mark.frame) * 2); x < (NSInteger)(CGRectGetMaxX(mark.frame) * 2); x++)
+            if (pixel(map, x, y)[0] > 0x30) lit++;
+    const uint8_t *corner = pixel(map, 4, 4);
+    BOOL cornerGraphite = abs(corner[0] - 0x1B) < 4 && abs(corner[2] - 0x22) < 4;
+    free(map.bytes);
+    BOOL tinyPlain = !SGRLoadingMarkIn(tiny) || SGRLoadingMarkIn(tiny).alpha == 0;
+    CGFloat glyphWhileLoading = note.alpha;
+    // The picture comes.
+    UIImageView *picture = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 60, 60)];
+    picture.image = [UIImage systemImageNamed:@"square.fill"];
+    [imageView insertSubview:picture atIndex:0];
+    SGRStyleLoadingPictures(imageView);
+    CGFloat back = 0, backAlpha = 0;
+    [[UIColor colorWithCGColor:placeholder.layer.backgroundColor] getWhite:&back alpha:&backAlpha];
+    BOOL putBack = fabs(back - 0.25) < 0.01 && note.alpha == 1 && mark.alpha == 0;
+    [picture removeFromSuperview];
+    SGRStyleLoadingPictures(imageView);
+    check(graphite && glyphWhileLoading == 0 && sized && faint && lit > 40 && cornerGraphite && tinyPlain && putBack,
+          [NSString stringWithFormat:@"loading picture: graphite %d, Spotify's glyph alpha %.0f, mark %@ (expected %.0f wide, centred), "
+                                     "ink alpha %.2f, %ld lit pixels in it, corner graphite %d, 20 pt box without one %d, "
+                                     "picture loaded: colour %.2f, glyph %.0f, mark %.0f (as Spotify had it %d)",
+                                     graphite, glyphWhileLoading, NSStringFromCGRect(mark.frame), expected, alpha, (long)lit, cornerGraphite, tinyPlain,
+                                     back, note.alpha, mark.alpha, putBack]);
+    [self checkSaveCheck];
+}
+
+#pragma mark - 3 save check
+
+- (void)checkSaveCheck {
+    UIColor *starlight = [UIColor colorWithRed:0xA6 / 255.0 green:0xBB / 255.0 blue:0xED / 255.0 alpha:1];
+    SGRSaveCheck *tick = [[SGRSaveCheck alloc] initWithFrame:CGRectMake(190, 80, 40, 40)];
+    tick.tintColor = starlight;
+    [_root addSubview:tick];
+    [tick layoutIfNeeded];
+    Bitmap map = bitmapOfView(tick);
+    NSInteger minX = map.width, maxX = 0, minY = map.height, maxY = 0, inked = 0;
+    BOOL tinted = YES;
+    for (NSInteger y = 0; y < map.height; y++) {
+        for (NSInteger x = 0; x < map.width; x++) {
+            const uint8_t *p = pixel(map, x, y);
+            if (p[3] < 200) continue;
+            inked++;
+            minX = MIN(minX, x); maxX = MAX(maxX, x); minY = MIN(minY, y); maxY = MAX(maxY, y);
+            if (abs(p[2] - 0xED) > 12 || abs(p[0] - 0xA6) > 12) tinted = NO;
+        }
+    }
+    free(map.bytes);
+    CGFloat width = (maxX - minX) / 2.0, height = (maxY - minY) / 2.0;
+    CGFloat middleX = (minX + maxX) / 4.0, middleY = (minY + maxY) / 4.0;
+    BOOL shape = inked > 60 && width > 11 && width < 19 && height > 8 && height < 16 && fabs(middleX - 20) < 3 && fabs(middleY - 20) < 3;
+    CAShapeLayer *line = tick.lineLayer, *leg = nil;
+    for (CALayer *layer in tick.layer.sublayers) if ([layer isKindOfClass:CAShapeLayer.class] && layer != line) leg = (CAShapeLayer *)layer;
+    BOOL heavier = leg.lineWidth > line.lineWidth;
+    [tick drawIn];
+    BOOL animates = [line animationForKey:@"vesper.check.draw"] && [leg animationForKey:@"vesper.check.draw"];
+    check(shape && tinted && heavier && animates,
+          [NSString stringWithFormat:@"save check: %ld inked pixels, %.1fx%.1f pt about %.1f,%.1f in a 40 pt box, starlight %d, "
+                                     "leg %.1f pt against %.1f, draws itself %d", (long)inked, width, height, middleX, middleY, tinted,
+                                     leg.lineWidth, line.lineWidth, animates]);
+    [self checkWords];
+}
+
+#pragma mark - 4 Vesper's words
+
+- (void)checkWords {
+    UIView *stack = [[UIView alloc] initWithFrame:CGRectMake(16, 200, 358, 260)];
+    [_root addSubview:stack];
+    UIImageView *spotifyPicture = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"wifi.slash"]];
+    spotifyPicture.frame = CGRectMake(159, 120, 40, 40);
+    [stack addSubview:spotifyPicture];
+    UILabel *heading = [[UILabel alloc] initWithFrame:CGRectMake(0, 180, 358, 28)];
+    heading.textAlignment = NSTextAlignmentCenter;
+    heading.textColor = UIColor.whiteColor;
+    heading.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
+    heading.text = @"No internet connection";
+    [stack addSubview:heading];
+    UILabel *body = [[UILabel alloc] initWithFrame:CGRectMake(0, 212, 358, 40)];
+    body.numberOfLines = 2;
+    body.textAlignment = NSTextAlignmentCenter;
+    body.textColor = SGGrey();
+    body.font = [UIFont systemFontOfSize:15];
+    body.text = @"Check your connection and try again.";
+    [stack addSubview:body];
+    UILabel *other = [UILabel new];
+    other.text = @"Liked Songs by someone";
+    [stack layoutIfNeeded];
+    [heading setNeedsLayout];
+    [heading layoutIfNeeded];
+    [stack layoutIfNeeded];
+    UIImageView *art = SGRWordsArtOf(heading);
+    CGRect artInStack = [heading convertRect:art.frame toView:stack];
+    BOOL artAbove = art && art.alpha == 1 && CGRectGetMaxY(artInStack) <= CGRectGetMinY(heading.frame) && fabs(CGRectGetMidX(artInStack) - 179) < 1;
+    BOOL words = [heading.text isEqualToString:@"You’re offline"] && [body.text hasPrefix:@"Your music picks up again"];
+    BOOL untouched = [other.text isEqualToString:@"Liked Songs by someone"] && !SGRWordsArtOf(other) && !SGRWordsArtOf(body);
+    NSInteger artKind = -2;
+    SGRVesperWords(@"No internet connection", &artKind);
+    check(words && artAbove && spotifyPicture.alpha == 0 && untouched && artKind == SGVesperArtUnplugged,
+          [NSString stringWithFormat:@"words: heading \"%@\", body \"%@\", pixel player %@ above it %d, Spotify's picture alpha %.0f, "
+                                     "unknown text kept %d", heading.text, body.text, NSStringFromCGRect(artInStack), artAbove,
+                                     spotifyPicture.alpha, untouched]);
+    [self checkShareSign];
+}
+
+#pragma mark - 5 share sign
+
+- (void)checkShareSign {
+    CGSize size = CGSizeMake(360, 640);
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 2;
+    UIImage *card = [[[UIGraphicsImageRenderer alloc] initWithSize:size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [[UIColor colorWithRed:0.75 green:0.2 blue:0.25 alpha:1] setFill];
+        UIRectFill(CGRectMake(0, 0, size.width, size.height));
+    }];
+    UIImage *signedCard = SGVesperSigned(card);
+    CGRect sign = SGVesperSignFrame(size);
+    Bitmap map = bitmapOfImage(signedCard);
+    NSInteger light = 0;
+    for (NSInteger y = (NSInteger)(CGRectGetMinY(sign) * 2); y < (NSInteger)(CGRectGetMaxY(sign) * 2); y++)
+        for (NSInteger x = (NSInteger)(CGRectGetMinX(sign) * 2); x < (NSInteger)(CGRectGetMaxX(sign) * 2); x++) {
+            const uint8_t *p = pixel(map, x, y);
+            if (p[1] > 150 && p[2] > 150) light++;
+        }
+    const uint8_t *top = pixel(map, 20, 20);
+    BOOL topUntouched = abs(top[0] - 191) < 3 && abs(top[1] - 51) < 3;
+    free(map.bytes);
+    BOOL corner = CGRectGetMaxX(sign) < size.width - 8 && CGRectGetMaxY(sign) < size.height - 8 && CGRectGetMinX(sign) > size.width / 2 &&
+                  CGRectGetMinY(sign) > size.height * 0.85;
+    BOOL kept = CGSizeEqualToSize(signedCard.size, size) && signedCard.scale == 2;
+    check(kept && corner && light > 150 && topUntouched,
+          [NSString stringWithFormat:@"share sign: %.0fx%.0f @%.0fx kept %d, sign %@ in the lower right %d, %ld light pixels in it, top untouched %d",
+                                     signedCard.size.width, signedCard.size.height, signedCard.scale, kept, NSStringFromCGRect(sign), corner,
+                                     (long)light, topUntouched]);
+    UIImageView *shown = [[UIImageView alloc] initWithImage:signedCard];
+    shown.frame = CGRectMake(250, 70, 90, 160);
+    shown.layer.cornerRadius = 8;
+    shown.clipsToBounds = YES;
+    [_root addSubview:shown];
+    [self checkVibrations];
+}
+
+#pragma mark - 6 vibrations
+
+- (void)checkVibrations {
+    NSInteger firstStyle = -9, secondStyle = -9;
+    CGFloat first = 0, second = 0;
+    double gap = 0;
+    BOOL save = SGFeedbackSignature(SGFeedbackAdd, &firstStyle, &first, &secondStyle, &second, &gap) &&
+                firstStyle == UIImpactFeedbackStyleSoft && secondStyle == UIImpactFeedbackStyleRigid && second > first && fabs(gap - 0.07) < 0.001;
+    NSString *saveSaid = [NSString stringWithFormat:@"save %ld %.2f then %ld %.2f after %.0f ms", (long)firstStyle, first, (long)secondStyle, second, gap * 1000];
+    BOOL skip = SGFeedbackSignature(SGFeedbackSkip, &firstStyle, &first, &secondStyle, &second, &gap) &&
+                firstStyle == UIImpactFeedbackStyleLight && secondStyle == UIImpactFeedbackStyleLight && second > first && fabs(gap - 0.045) < 0.001;
+    NSString *skipSaid = [NSString stringWithFormat:@"skip %ld %.2f then %ld %.2f after %.0f ms", (long)firstStyle, first, (long)secondStyle, second, gap * 1000];
+    BOOL single = !SGFeedbackSignature(SGFeedbackPlay, NULL, NULL, NULL, NULL, NULL) && !SGFeedbackSignature(SGFeedbackToggle, NULL, NULL, NULL, NULL, NULL);
+    SGPlayFeedback(SGFeedbackAdd);
+    SGPlayFeedback(SGFeedbackPlay);
+    check(save && skip && single, [NSString stringWithFormat:@"vibrations: %@; %@; play and toggle single %d", saveSaid, skipSaid, single]);
+    [self checkSymbols];
+}
+
+#pragma mark - 7 one icon set
+
+- (void)checkSymbols {
+    NSArray<NSArray *> *cases = @[
+        @[@"Play", @"", @"play.fill"], @[@"Pause", @"", @"pause.fill"], @[@"Shuffle", @"Components.UI.ShuffleButton", @"shuffle"],
+        @[@"", @"Components.UI.ContextMenuButton-7n2wHs1TKAczGzO7Dd2rGr", @"ellipsis"], @[@"More options for Album", @"", @"ellipsis"],
+        @[@"Share", @"", @"square.and.arrow.up"], @[@"Sort by", @"", @"arrow.up.arrow.down"],
+    ];
+    NSMutableArray<NSString *> *wrong = [NSMutableArray array];
+    for (NSArray *c in cases) {
+        NSString *got = SGRSymbolForControl([c[0] length] ? c[0] : nil, [c[1] length] ? c[1] : nil);
+        if (![got isEqualToString:c[2]] || ![UIImage systemImageNamed:got]) [wrong addObject:[NSString stringWithFormat:@"%@/%@ gave %@", c[0], c[1], got]];
+    }
+    NSString *follow = SGRSymbolForControl(@"Follow", @"Components.UI.FollowButton");
+    check(!wrong.count && !follow, [NSString stringWithFormat:@"icons: %lu buttons, wrong: %@; Follow gives %@ (keeps Spotify's)",
+                                                              (unsigned long)cases.count, wrong.count ? [wrong componentsJoinedByString:@", "] : @"none", follow]);
+    [self checkEmptyArt];
+}
+
+#pragma mark - 8 empty lists
+
+- (void)checkEmptyArt {
+    UITableView *table = [[UITableView alloc] initWithFrame:CGRectMake(0, 470, 390, 300) style:UITableViewStyleInsetGrouped];
+    table.backgroundColor = UIColor.clearColor;
+    [_root addSubview:table];
+    UITableView *own = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 390, 300) style:UITableViewStylePlain];
+    UIView *ownHeader = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 390, 60)];
+    own.tableHeaderView = ownHeader;
+    SGVesperShowEmptyArt(table, YES, @"The harness's list");
+    SGVesperShowEmptyArt(own, YES, @"A page with its own header");
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIView *header = table.tableHeaderView;
+        BOOL shown = [header.subviews.firstObject.accessibilityIdentifier isEqualToString:@"vesper.art"];
+        UIView *art = header.subviews.firstObject;
+        BOOL centred = fabs(CGRectGetMidX(art.frame) - 195) <= 1;
+        BOOL ownKept = own.tableHeaderView == ownHeader;
+        SGVesperShowEmptyArt(table, NO, @"The harness's list");
+        dispatch_async(dispatch_get_main_queue(), ^{
+            BOOL goneWhenFilled = table.tableHeaderView == nil;
+            SGVesperShowEmptyArt(table, YES, @"The harness's list");
+            dispatch_async(dispatch_get_main_queue(), ^{
+                check(shown && centred && ownKept && goneWhenFilled && table.tableHeaderView,
+                      [NSString stringWithFormat:@"empty list: pixel player shown %d centred %d, gone once filled %d, a page's own header kept %d",
+                                                 shown, centred, goneWhenFilled, ownKept]);
+                [self finish];
+            });
+        });
+    });
+}
+
+- (void)finish {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        NSLog(@"[harness] keep the screenshot");
+        NSLog(@"[harness] identity checks: %lu of %lu right -- %@", (unsigned long)(checks - failures), (unsigned long)checks,
+              failures || checks != 8 ? @"FAIL" : @"PASS");
+    });
+}
+@end
+
+int main(int argc, char *argv[]) {
+    @autoreleasepool {
+        return UIApplicationMain(argc, argv, nil, NSStringFromClass(HarnessDelegate.class));
+    }
+}

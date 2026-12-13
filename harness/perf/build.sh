@@ -4,4 +4,4 @@
 . "$(dirname "$0")/../common.sh"
 build_app PerfHarness pw.taurus.perfharness \
     "Redesigned/Kit/SGRPlainCheck.x Shared/WedgeForensics.x App/DrawerAddAccount.x Redesigned/Player/PlayerHeader.x" \
-    "Core/SGLog.m Core/SGPrefs.m Core/SGViewTree.m Core/SGGlass.m Core/SGFlagForce.m Core/SGUIMode.m Redesigned/Kit/SGRTokens.m Redesigned/Kit/SGRGlass.m Redesigned/Kit/SGRRestyle.m"
+    "Core/SGLog.m Core/SGPrefs.m Core/SGViewTree.m Core/SGGlass.m Core/SGFlagForce.m Core/SGUIMode.m Redesigned/Kit/SGRTokens.m Redesigned/Kit/SGRGlass.m Redesigned/Kit/SGRRestyle.m Redesigned/Kit/SGRSaveCheck.m"

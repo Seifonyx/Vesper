@@ -39,7 +39,7 @@ recorded trees: both are read out of Spotify's own binary and belong to whoever 
 
 ## Layers
 
-The mod has two looks, picked by Redesigned UI in Appearance: Spotify's own screens with the mod's
+The mod has two looks, picked by Redesigned UI at the head of Screens on Vesper's page: Spotify's own screens with the mod's
 tweaks on them, or the redesign, which starts from a clean sheet. What does not draw on Spotify's
 screens works under both. So the sources are four layers, each a directory of features:
 
@@ -329,7 +329,7 @@ Redesigned:
 App:
 
     ModSettings.x  the root page and the row that opens it from Spotify's settings
-    Pages.m        the Appearance card with Redesigned UI, the Player and Lyrics pages, which Navbar page opens
+    Pages.m        the Redesigned UI switch (SGLookRow), Colour & type, Pages (playlists, albums, artists), the Player and Lyrics pages, which Navbar page opens
     About/         the silent check against Taurus's GitHub Releases and the update alert at the top of Mod Settings;
                    backup, the signing warning and the Mod page with the reset
     Onboarding/    the welcome page over Home on the first launch, with Redesigned UI, offered again from the Mod page
@@ -341,7 +341,7 @@ which makes every unset switch read off, so a reset is stock Spotify whatever sw
 A hook reads its switch when it runs (`SGEnabled`, `SGHidden`, `SGFlag` from Core/SGPrefs.h), so a
 change shows after Spotify restarts; the tab editor on the Navbar page is the exception and applies as soon as the bar lays
 out again, as are the Home gradient's colour, strength and height, but not the switch that turns it on, and Vibrations
-and Live Activity. The root page in `App/ModSettings.x` holds the Appearance card and links the page of each part of Spotify, and only the stored look's.
+and Live Activity. The root page in `App/ModSettings.x` opens on the Now card (`App/NowCard.m`: the sound, the lyrics source, the lock screen and AutoMix, each line opening its page), then groups its pages as Listening, Screens (the look switch first, then Colour & type and the page of each part of Spotify, only the stored look's), Outside the app, Your music, Advanced (Labs holds Web Jam and Flashlight sync) and About (with the two switches that were the More page).
 
 ## Make targets
 
@@ -380,7 +380,7 @@ drawing; never edit the data by hand):
   The update sheet shows the one with the mark on its screen. About shows the listening one over its rows (`SGModPage.headerView`), and the
   notice after an unexpected close (`App/About/CloseNotice.m`) the unplugged one.
 
-**The playing sign** (Appearance > Vesper's playing sign, on by default; each look its own copy,
+**The playing sign** (Colour & type > Vesper's playing sign, on by default; each look its own copy,
 `Native/Appearance/PlayingSign.x` and `Redesigned/Kit/SGRPlayingSign.x`): Spotify marks what is playing with a
 `Lottie.LottieAnimationView` in a `StatefulAnimationView<PlayIndicator.State>` under a view identified
 `Components.UI.PlayIndicator` (rows, Home shortcuts, the playing bar's Jam badge alike). The hooks on Lottie's view
@@ -396,7 +396,7 @@ Mod Settings, opened by holding Home on the tab bar or from the
 last row of Spotify's Settings, sorts every
 setting by the part of Spotify it changes, so a part's glass, its hide switches and its flags sit on
 one page, the mod's own rows first and Spotify's flags below them or on a sub page named after what
-they change. It opens on the Appearance card: Redesigned UI, then the stored look's accent colour, and in the native
+they change. It opens on the Now card, and Screens starts with Redesigned UI; Colour & type holds the stored look's accent colour, and in the native
 look AMOLED (the redesign is always black); Spotify's green is offered from the colour row once a colour
 is set. Redesigned UI is the one switch between the two looks (see Layers): it glows
 (Settings/SGGlowSwitch), its ⓘ says what it changes, and flipping it offers to restart Spotify.
@@ -405,8 +405,8 @@ what the restart will bring. In the redesign Karaoke comes next, on a card of it
 voice model's download (Redesigned/Lyrics/SingSettings.m), with Off, On, No model or the download's percentage
                 beside the row, "Needs iOS 18" below iOS 18. Then a card of parts. Navbar: the tab editor of the stored look,
 each with its own list of tabs. Player: Gestures and Blocked artists (with the count on the row), which work
-with either look. In the redesigned look Appearance holds the profile-photo toggle and accent colour;
-Home page style and the Top picks first-shelf size are independent switches.
+with either look. In the redesigned look Colour & type holds the profile-photo toggle and accent colour, and Home's own
+page its look (Home page style, the top gradient) beside the Top picks first-shelf size, independent switches.
 With Home page off, Top picks enlarges the first shelf without changing the feed's order or hiding its heading.
 Regular shelf headings, including Jump back in and Recently played, stay visible.
 The redesigned Player page also has independent Show Sing button and Show Translate button

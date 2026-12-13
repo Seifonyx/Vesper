@@ -1,5 +1,6 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "Core/SGCore.h"
+#import "Settings/SGVesperArt.h"
 #import "Settings/SGPage.h"
 #import "Settings/SGPageStyle.h"
 #import "AudioEffectsPage.h"
@@ -180,6 +181,7 @@ static UITableViewCell *tiledCell(UITableView *table, NSString *title, NSString 
         return tiledCell(table, @"Import file…", subtitle, @"square.and.arrow.down", nil);
     }
     UITableViewCell *cell = SGDequeueCell(table, @"file");
+    SGVesperShowEmptyArt(table, !_files.count, @"Audio Lab's files");
     if (!_files.count) {
         SGFillCell(cell, @"No files yet", nil, SGGrey(), nil);
         cell.accessibilityTraits = UIAccessibilityTraitNone;

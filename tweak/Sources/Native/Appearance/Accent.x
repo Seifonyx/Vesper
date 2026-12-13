@@ -8,7 +8,7 @@ static NSInteger sg_accent = -1;   // 0xRRGGBB once chosen, read at launch
 
 // Vesper's colour, starlight, as the redesign's (Redesigned/Kit/SGRAccent.h), now the colour is Vesper's choice
 // (Core/SGPrefs.h): a pale silver-blue where Spotify has its green, in place of the full blue that read as forced.
-static const NSInteger kVesperAccent = 0xB7C4E2;
+static const NSInteger kVesperAccent = 0xA6BBED;
 
 static NSInteger chosen(void) {
     NSInteger rgb = SGLookFixed(SGKeyAccent) ? kVesperAccent : SGInt(SGKeyAccent, -1);

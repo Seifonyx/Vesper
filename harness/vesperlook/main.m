@@ -168,8 +168,9 @@ static SGRTraceView *traceIn(UIView *slider) {
     UIFont *system = SGRFont(UIFontTextStyleLargeTitle, UIFontWeightHeavy, UIContentSizeCategoryLarge);
     CGFloat ours = [@"Vesper" sizeWithAttributes:@{NSFontAttributeName: large}].width;
     CGFloat theirs = [@"Vesper" sizeWithAttributes:@{NSFontAttributeName: system}].width;
-    BOOL right = SGRDisplayFontAvailable() && [large.fontName isEqualToString:@"SchibstedGrotesk-ExtraBold"]
-        && [heading.fontName isEqualToString:@"SchibstedGrotesk-Bold"] && large.pointSize == system.pointSize
+    // New York, the system's serif, for big titles (13 December 2026), where Schibsted Grotesk was.
+    BOOL right = SGRDisplayFontAvailable() && [large.fontName.lowercaseString containsString:@"newyork"]
+        && [heading.fontName.lowercaseString containsString:@"newyork"] && large.pointSize == system.pointSize
         && ours > 10 && fabs(ours - theirs) > 0.5;
     check(@"display face", right, [NSString stringWithFormat:@"title %@ %.0fpt (system %.0fpt), heading %@, \"Vesper\" %.1fpt wide against %.1fpt in SF",
                                    large.fontName, large.pointSize, system.pointSize, heading.fontName, ours, theirs]);

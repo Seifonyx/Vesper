@@ -16,6 +16,8 @@ UIViewController *SGRHomeSettingsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Home"
                                       intro:nil
                                    sections:@[
+                                       // Home's look, from what was Appearance (13 December 2026).
+                                       SGSection(@"Look", [@[SGRHomeStyleRow()] arrayByAddingObjectsFromArray:SGRHomeGradientRows()]),
                                        SGSection(@"Top picks", @[topPicks, topPicksColor]),
                                        SGSection(@"On Home", onHome),
                                    ]

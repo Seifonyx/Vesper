@@ -48,7 +48,7 @@ static NSString *placeLine(SGConcert *concert) {
 - (instancetype)initWithConcert:(SGConcert *)concert {
     if (!(self = [super initWithFrame:CGRectZero])) return nil;
     self.userInteractionEnabled = NO;
-    _month = label(SGRFont(UIFontTextStyleCaption2, UIFontWeightSemibold, UIContentSizeCategoryLarge), SGRAccent(), NSTextAlignmentCenter);
+    _month = label(SGRFont(UIFontTextStyleCaption2, UIFontWeightSemibold, UIContentSizeCategoryLarge), SGRSecondary(), NSTextAlignmentCenter);
     _day = label(SGRMonospacedDigitsFont(SGRFont(UIFontTextStyleTitle3, UIFontWeightBold, UIContentSizeCategoryLarge)), SGRPrimary(), NSTextAlignmentCenter);
     _venue = label(SGRFont(UIFontTextStyleSubheadline, UIFontWeightSemibold, UIContentSizeCategoryLarge), SGRPrimary(), NSTextAlignmentNatural);
     _place = label(SGRFont(UIFontTextStyleFootnote, UIFontWeightRegular, UIContentSizeCategoryLarge), SGRSecondary(), NSTextAlignmentNatural);
@@ -147,7 +147,8 @@ static NSString *placeLine(SGConcert *concert) {
     row.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [cell.contentView addSubview:row];
     // The ticket link, in the app's language, at the trailing edge.
-    UILabel *tickets = label(SGRFont(UIFontTextStyleSubheadline, UIFontWeightSemibold, UIContentSizeCategoryLarge), SGRAccent(), NSTextAlignmentNatural);
+    // White: Vesper's colour marks only what is on, chosen or playing.
+    UILabel *tickets = label(SGRFont(UIFontTextStyleSubheadline, UIFontWeightSemibold, UIContentSizeCategoryLarge), SGRPrimary(), NSTextAlignmentNatural);
     tickets.text = concert.ticketURL ? SGConcertString(SGConcertTextTickets) : nil;
     [tickets sizeToFit];
     cell.accessoryView = concert.ticketURL ? tickets : nil;

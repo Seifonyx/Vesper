@@ -1,0 +1,40 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "display-p3:0.07800,0.09800,0.16100,1.00000",
+      "display-p3:0.02700,0.03100,0.05500,1.00000"
+    ]
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "fill": {
+            "solid": "display-p3:0.65100,0.73300,0.92900,1.00000"
+          },
+          "glass": true,
+          "image-name": "Mark.svg",
+          "name": "Mark",
+          "position": {
+            "scale": 0.78,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.1
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

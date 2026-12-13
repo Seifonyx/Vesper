@@ -1,5 +1,6 @@
 #import "SLDownloadsPage.h"
 #import "Core/SGCore.h"
+#import "Settings/SGVesperArt.h"
 #import "Settings/SGPageStyle.h"
 #import "Shared/Navigation/Links.h"
 #import "Shared/Player/PlayerState.h"
@@ -359,6 +360,7 @@ static NSString *slSize(unsigned long long bytes) {
         cell.backgroundColor = UIColor.clearColor;
         return cell;
     }
+    SGVesperShowEmptyArt(tableView, !_entries.count, @"Lossless downloads");
     if (!_entries.count) {
         UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lossless-empty"] ?:
             [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"lossless-empty"];

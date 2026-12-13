@@ -2,8 +2,7 @@
 
 Vesper's own look, checked on the simulator with the real code:
 
-- the display face: Schibsted Grotesk registers from the bytes in `Kit/SGRDisplayFontData.h`, and page titles
-  (Heavy) and headings (Bold) get its ExtraBold and Bold;
+- the display face: big titles are the system's serif, New York (its Bold for Heavy, Semibold below), at SF's size;
 - Home's shortcut tiles: graphite (#1B1D22) whatever the cover's colour, with a 10pt corner;
 - the graphite glass of the playing bar and the tab bar's round buttons: the system's glass with a graphite tint;
 - the player's trace (`Player/PlayerTrace.m`): the recorder keeps a song's loudness per slice from the spectrum, the

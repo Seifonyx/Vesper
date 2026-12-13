@@ -6,6 +6,25 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.15
+### New
+- Vesper opens with its mark drawing itself on black for a moment, then Spotify fades in.
+- Pictures still loading show Vesper's faint mark on graphite instead of grey boxes.
+- Saving a song draws Vesper's own brushed checkmark.
+- Offline, error and empty screens speak in Vesper's words, with its pixel player above them, and Vesper's own empty lists (blocked artists, downloads, audio files) show it too.
+- A Recap you share carries Vesper's mark and name in its corner.
+- Saving and skipping have Vesper's own two-beat vibrations.
+- A Vesper app icon: the mark in starlight on navy (needs a new IPA).
+- The Live Activity shows Vesper's mark and colour instead of the note and Spotify's green (needs a new IPA).
+- A Now card at the top of Settings shows your sound, lyrics source, lock screen and AutoMix at a glance; tap a line to open it.
+### Improved
+- Vesper's colour is a touch brighter starlight, and it's kept for what's on, chosen or playing; Play buttons, ticket links and the A-Z index are white or grey.
+- Big titles (Home, Search, Library, a playlist's or album's name, Vesper's own) are set in Apple's serif, New York.
+- Buttons on playlist, album and artist pages use Apple's icons throughout.
+- Settings are grouped by where they act: Listening, Screens, Outside the app, Your music, Advanced and About.
+- Playlists, Albums and Artists settings are one Pages page; Appearance is gone, with the look switch at the top of Screens, Home's look on Home, and the rest in Colour & type.
+- Web Jam and Flashlight sync moved into Labs, and the More page's two switches into About.
+
 ## 0.62.0.14
 ### Improved
 - Every option in the options sheet has its icon, the switches, the lyrics sources and Delete included.

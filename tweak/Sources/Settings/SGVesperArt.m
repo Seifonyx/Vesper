@@ -1,4 +1,5 @@
 #import "SGVesperArt.h"
+#import "Core/SGLog.h"
 #import <QuartzCore/QuartzCore.h>
 #import "SGVesperArtData.h"
 
@@ -275,7 +276,7 @@ static UIColor *paletteColour(char letter) {
         case 'D': rgb = 0x464B56; break;
         case 'S': rgb = 0x2C3038; break;
         case 'N': rgb = 0x223462; break;
-        case 'B': rgb = 0x4F72DB; break;
+        case 'B': rgb = 0xA6BBED; break;   // Vesper's colour, starlight (Redesigned/Kit/SGRAccent.h)
         default: return nil;
     }
     return [UIColor colorWithRed:((rgb >> 16) & 0xFF) / 255.0 green:((rgb >> 8) & 0xFF) / 255.0 blue:(rgb & 0xFF) / 255.0 alpha:1];
@@ -327,6 +328,69 @@ void SGVesperPlaceMarkBeforeTitle(UIView *mark, UILabel *title, CGRect line) {
     mark.frame = CGRectMake(CGRectGetMinX(line), round(capMiddle - markHeight / 2), markWidth, markHeight);
     CGFloat titleX = CGRectGetMaxX(mark.frame) + round(markHeight * 0.3);
     title.frame = CGRectMake(titleX, CGRectGetMinY(line), MAX(0, CGRectGetMaxX(line) - titleX), line.size.height);
+}
+
+static BOOL isArtHeader(UIView *header) {
+    return [header.subviews.firstObject.accessibilityIdentifier isEqualToString:@"vesper.art"];
+}
+
+void SGVesperShowEmptyArt(UITableView *table, BOOL empty, NSString *what) {
+    if (!table) return;
+    UIView *header = table.tableHeaderView;
+    if (header && !isArtHeader(header)) return;
+    if (empty == (header != nil)) return;
+    __weak UITableView *weakTable = table;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UITableView *list = weakTable;
+        if (!list || (list.tableHeaderView && !isArtHeader(list.tableHeaderView)) || empty == (list.tableHeaderView != nil)) return;
+        CGFloat width = list.bounds.size.width ?: UIScreen.mainScreen.bounds.size.width;
+        list.tableHeaderView = empty ? SGVesperArtHeader(SGVesperArtListening, width) : nil;
+        if (empty) SGLog(@"identity: %@ is empty, Vesper's pixel player shown above it", what);
+    });
+}
+
+CGRect SGVesperSignFrame(CGSize size) {
+    CGFloat unit = MAX(10, MIN(size.width, size.height) * 0.034);
+    CGFloat markHeight = unit * 1.25, markWidth = markHeight * SGVesperMarkAspect();
+    UIFont *font = [UIFont systemFontOfSize:unit weight:UIFontWeightSemibold];
+    CGFloat wordWidth = ceil([@"Vesper" sizeWithAttributes:@{NSFontAttributeName: font}].width);
+    CGFloat width = markWidth + unit * 0.45 + wordWidth, height = MAX(markHeight, font.lineHeight);
+    CGFloat margin = unit * 1.6;
+    return CGRectMake(size.width - margin - width, size.height - margin - height, width, height);
+}
+
+UIImage *SGVesperSigned(UIImage *image) {
+    if (!image) return nil;
+    CGSize size = image.size;
+    CGRect sign = SGVesperSignFrame(size);
+    CGFloat unit = MAX(10, MIN(size.width, size.height) * 0.034);
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = image.scale;
+    UIImage *signed_ = [[[UIGraphicsImageRenderer alloc] initWithSize:size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [image drawAtPoint:CGPointZero];
+        CGContextRef cg = context.CGContext;
+        // A fade up from the lower edge, under the sign only, so white reads on a pale card.
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGFloat components[] = {0, 0, 0, 0, 0, 0, 0, 0.32};
+        CGGradientRef fade = CGGradientCreateWithColorComponents(space, components, NULL, 2);
+        CGFloat top = CGRectGetMinY(sign) - unit * 2.4;
+        CGContextSaveGState(cg);
+        CGContextClipToRect(cg, CGRectMake(0, top, size.width, size.height - top));
+        CGContextDrawLinearGradient(cg, fade, CGPointMake(0, top), CGPointMake(0, size.height), 0);
+        CGContextRestoreGState(cg);
+        CGGradientRelease(fade);
+        CGColorSpaceRelease(space);
+        UIColor *ink = [UIColor colorWithWhite:1 alpha:0.7];
+        CGFloat markHeight = unit * 1.25;
+        UIImage *mark = SGVesperMarkImage(markHeight, ink);
+        [mark drawInRect:CGRectMake(CGRectGetMinX(sign), CGRectGetMidY(sign) - markHeight / 2, markHeight * SGVesperMarkAspect(), markHeight)];
+        UIFont *font = [UIFont systemFontOfSize:unit weight:UIFontWeightSemibold];
+        CGFloat x = CGRectGetMinX(sign) + markHeight * SGVesperMarkAspect() + unit * 0.45;
+        [@"Vesper" drawAtPoint:CGPointMake(x, CGRectGetMidY(sign) - font.lineHeight / 2)
+                withAttributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: ink, NSKernAttributeName: @(unit * 0.02)}];
+    }];
+    SGLog(@"identity: Vesper's sign put on a picture to share (%.0fx%.0f, sign at %@)", size.width, size.height, NSStringFromCGRect(sign));
+    return signed_;
 }
 
 UIView *SGVesperArtHeader(SGVesperArt art, CGFloat width) {

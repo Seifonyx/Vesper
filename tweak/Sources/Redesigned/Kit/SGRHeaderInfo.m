@@ -53,7 +53,8 @@ static BOOL setText(UILabel *label, NSString *text) {
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
-    _title = infoLabel(self, SGRFont(UIFontTextStyleTitle2, UIFontWeightBold, UIContentSizeCategoryExtraLarge),
+    // The page's name in Vesper's serif (SGRTokens.h SGRDisplayFont), a little larger than the SF it was.
+    _title = infoLabel(self, SGRDisplayFont(UIFontTextStyleTitle1, UIFontWeightHeavy, UIContentSizeCategoryExtraLarge),
                        SGRPrimary(), 2, NSTextAlignmentCenter);
     _title.accessibilityTraits = UIAccessibilityTraitHeader;
     _creator = infoLabel(self, SGRFont(UIFontTextStyleBody, UIFontWeightRegular, UIContentSizeCategoryExtraLarge),

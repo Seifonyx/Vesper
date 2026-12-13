@@ -44,15 +44,68 @@ static UIFeedbackGenerator *generatorFor(NSInteger style) {
     return generator;
 }
 
-void SGPlayFeedback(SGFeedback feedback) {
-    if (!SGEnabled(SGKeyControlHaptics)) return;
-    Tap tap = tapAtStrength(feedback);
+static void playTap(Tap tap) {
     UIFeedbackGenerator *generator = generatorFor(tap.style);
     if (tap.style == kSelection) [(UISelectionFeedbackGenerator *)generator selectionChanged];
     else [(UIImpactFeedbackGenerator *)generator impactOccurredWithIntensity:tap.intensity];
 }
 
+// Vesper's own two-beat signatures (13 December 2026: the owner asked for a vibration pattern of Vesper's for saves
+// and skips): a save is a soft touch and then a firm one, like a stamp set down and pressed; a skip is two light ticks,
+// the second firmer, like a page turned. The second beat follows the first by `gap`, at the user's strength.
+typedef struct {
+    Tap second;
+    double gap;
+} Signature;
+
+BOOL SGFeedbackSignature(SGFeedback feedback, NSInteger *firstStyle, CGFloat *firstIntensity, NSInteger *secondStyle,
+                         CGFloat *secondIntensity, double *gap) {
+    Tap first;
+    Signature signature;
+    switch (feedback) {
+        case SGFeedbackAdd:
+            first = (Tap){UIImpactFeedbackStyleSoft, 0.55};
+            signature = (Signature){(Tap){UIImpactFeedbackStyleRigid, 0.9}, 0.07};
+            break;
+        case SGFeedbackSkip:
+            first = (Tap){UIImpactFeedbackStyleLight, 0.6};
+            signature = (Signature){(Tap){UIImpactFeedbackStyleLight, 0.95}, 0.045};
+            break;
+        default:
+            return NO;
+    }
+    if (firstStyle) *firstStyle = first.style;
+    if (firstIntensity) *firstIntensity = first.intensity;
+    if (secondStyle) *secondStyle = signature.second.style;
+    if (secondIntensity) *secondIntensity = signature.second.intensity;
+    if (gap) *gap = signature.gap;
+    return YES;
+}
+
+void SGPlayFeedback(SGFeedback feedback) {
+    if (!SGEnabled(SGKeyControlHaptics)) return;
+    NSInteger firstStyle, secondStyle;
+    CGFloat firstIntensity, secondIntensity;
+    double gap;
+    if (SGFeedbackSignature(feedback, &firstStyle, &firstIntensity, &secondStyle, &secondIntensity, &gap)) {
+        double strength = MIN(1, SGHapticsStrength(SGKeyControlStrength));
+        Tap first = {firstStyle, firstIntensity * strength}, second = {secondStyle, secondIntensity * strength};
+        playTap(first);
+        [generatorFor(second.style) prepare];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(gap * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ playTap(second); });
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{ SGLog(@"identity: Vesper's two-beat vibration played (%@)", feedback == SGFeedbackAdd ? @"save" : @"skip"); });
+        return;
+    }
+    playTap(tapAtStrength(feedback));
+}
+
 void SGPrepareFeedback(SGFeedback feedback) {
     if (!SGEnabled(SGKeyControlHaptics)) return;
+    NSInteger firstStyle;
+    if (SGFeedbackSignature(feedback, &firstStyle, NULL, NULL, NULL, NULL)) {
+        [generatorFor(firstStyle) prepare];
+        return;
+    }
     [generatorFor(tapAtStrength(feedback).style) prepare];
 }

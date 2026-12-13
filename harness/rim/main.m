@@ -178,8 +178,8 @@ static const CGFloat W = 386, H = 56, R = 24;
     CGFloat hue = 0, saturation = 0, brightness = 0, alpha = 0;
     [accent() getHue:&hue saturation:&saturation brightness:&brightness alpha:&alpha];
     CGFloat contrast = (luminance(accent()) + 0.05) / 0.05;
-    check(saturation < 0.3 && brightness > 0.8 && contrast >= 7,
-          [NSString stringWithFormat:@"Vesper's colour #%06X: saturation %.2f (under 0.30), brightness %.2f (over 0.80), black on it %.1f:1 (7 at least)",
+    check(saturation < 0.35 && brightness > 0.8 && contrast >= 7,
+          [NSString stringWithFormat:@"Vesper's colour #%06X: saturation %.2f (under 0.35), brightness %.2f (over 0.80), black on it %.1f:1 (7 at least)",
                                      (unsigned)SGRVesperAccentRGB, saturation, brightness, contrast]);
 
     [rim.playedLayer removeAllAnimations];

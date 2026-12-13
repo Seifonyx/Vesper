@@ -4,7 +4,7 @@
 // Spotify's play button, the one the capsule reads and fires. Set by -feedFrom:.
 @property (nonatomic, weak, readonly) UIView *source;
 @property (nonatomic, copy) UIColor *fillColor;
-// The glyph's and the word's colour; nil is the accent.
+// The glyph's and the word's colour; nil is white.
 @property (nonatomic, copy) UIColor *contentColor;
 - (void)feedFrom:(UIView *)source;
 - (CGFloat)sgr_width;

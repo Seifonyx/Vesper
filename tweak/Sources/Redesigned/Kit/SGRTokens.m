@@ -1,10 +1,8 @@
 #import <CoreText/SFNTLayoutTypes.h>
 #import <math.h>
-#import <dlfcn.h>
 #import "Core/SGCore.h"
 #import "SGRTokens.h"
 #import "SGRAccent.h"
-#import "SGRDisplayFontData.h"
 
 const CGFloat SGRSideMargin = 16;
 const CGFloat SGRGrid = 8;
@@ -97,39 +95,24 @@ UIFont *SGRFont(UIFontTextStyle style, UIFontWeight weight, UIContentSizeCategor
     return [UIFont systemFontOfSize:size weight:weight];
 }
 
-// CoreText is in every UIKit process but is not linked by every harness, so its one call is looked up.
-static BOOL registerFace(const unsigned char *bytes, size_t length) {
-    bool (*registerFont)(CGFontRef, CFErrorRef *) = (bool (*)(CGFontRef, CFErrorRef *))dlsym(RTLD_DEFAULT, "CTFontManagerRegisterGraphicsFont");
-    if (!registerFont) return NO;
-    CFDataRef data = CFDataCreateWithBytesNoCopy(NULL, bytes, (CFIndex)length, kCFAllocatorNull);
-    CGDataProviderRef provider = data ? CGDataProviderCreateWithCFData(data) : NULL;
-    CGFontRef font = provider ? CGFontCreateWithDataProvider(provider) : NULL;
-    BOOL registered = font && registerFont(font, NULL);
-    if (font) CGFontRelease(font);
-    if (provider) CGDataProviderRelease(provider);
-    if (data) CFRelease(data);
-    return registered;
-}
-
-static NSString *const kDisplayBold = @"SchibstedGrotesk-Bold", *const kDisplayExtraBold = @"SchibstedGrotesk-ExtraBold";
-
+// Vesper's titles in the system's serif, New York (13 December 2026: "it instantly stops looking like Spotify"):
+// Heavy asked for is Bold in it and anything lighter Semibold, which is how heavy a serif title reads as SF's Heavy.
 BOOL SGRDisplayFontAvailable(void) {
     static BOOL available;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        BOOL bold = registerFace(kSchibstedBold, sizeof kSchibstedBold);
-        BOOL extraBold = registerFace(kSchibstedExtraBold, sizeof kSchibstedExtraBold);
-        available = [UIFont fontWithName:kDisplayBold size:17] && [UIFont fontWithName:kDisplayExtraBold size:17];
-        SGLog(@"display face: Schibsted Grotesk %@ (registered bold %d, extra bold %d)", available ? @"in use" : @"MISSING", bold, extraBold);
+        UIFontDescriptor *serif = [[UIFont systemFontOfSize:17].fontDescriptor fontDescriptorWithDesign:UIFontDescriptorSystemDesignSerif];
+        available = serif != nil;
+        SGLog(@"display face: New York %@%@", available ? @"in use, " : @"MISSING", available ? [UIFont fontWithDescriptor:serif size:17].fontName : @"");
     });
     return available;
 }
 
 UIFont *SGRDisplayFont(UIFontTextStyle style, UIFontWeight weight, UIContentSizeCategory largest) {
-    UIFont *system = SGRFont(style, weight, largest);
-    if (!SGRDisplayFontAvailable()) return system;
-    UIFont *face = [UIFont fontWithName:weight >= UIFontWeightHeavy ? kDisplayExtraBold : kDisplayBold size:system.pointSize];
-    return face ?: system;
+    UIFont *system = SGRFont(style, weight >= UIFontWeightHeavy ? UIFontWeightBold : UIFontWeightSemibold, largest);
+    if (!SGRDisplayFontAvailable()) return SGRFont(style, weight, largest);
+    UIFontDescriptor *serif = [system.fontDescriptor fontDescriptorWithDesign:UIFontDescriptorSystemDesignSerif];
+    return serif ? [UIFont fontWithDescriptor:serif size:system.pointSize] : SGRFont(style, weight, largest);
 }
 
 UIFont *SGRMonospacedDigitsFont(UIFont *font) {

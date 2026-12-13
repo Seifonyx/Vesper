@@ -65,7 +65,7 @@ NSString *SGRListeningCompared(int64_t weekMs, int64_t lastWeekMs) {
     _heading.font = SGRFont(UIFontTextStyleFootnote, UIFontWeightSemibold, UIContentSizeCategoryExtraLarge);
     _heading.textColor = SGRSecondary();
     _total = [UILabel new];
-    _total.font = SGRMonospacedDigitsFont(SGRDisplayFont(UIFontTextStyleTitle2, UIFontWeightBold, UIContentSizeCategoryExtraLarge));
+    _total.font = SGRMonospacedDigitsFont(SGRFont(UIFontTextStyleTitle2, UIFontWeightBold, UIContentSizeCategoryExtraLarge));
     _total.textColor = SGRPrimary();
     _total.adjustsFontSizeToFitWidth = YES;
     _total.minimumScaleFactor = 0.7;

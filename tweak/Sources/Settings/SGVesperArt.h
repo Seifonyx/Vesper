@@ -11,6 +11,12 @@ CGFloat SGVesperMarkAspect(void);
 CGPathRef SGVesperMarkCreatePath(CGRect box, double progress) CF_RETURNS_RETAINED;
 // The whole mark, height points tall, in colour (a template image when colour is nil, to take a view's tint).
 UIImage *SGVesperMarkImage(CGFloat height, UIColor *colour);
+// A picture to share with Vesper's sign on it (13 December 2026: the owner asked for the mark on share cards): the mark
+// and the word "Vesper" in white at 70%, small, in the lower right corner, a margin in from both edges, on a soft dark
+// fade so it reads on any colour. The picture's own size and scale.
+UIImage *SGVesperSigned(UIImage *image);
+// Where SGVesperSigned puts the sign in a picture of that size, for the harness.
+CGRect SGVesperSignFrame(CGSize size);
 // The whole mark fitted in box with its wave swinging about the line it rides on, as at phase (0 to 1, a beat):
 // the swings shrink and grow in a ripple from left to right, the V moving least, so it stays the mark.
 CGPathRef SGVesperMarkCreateBeatPath(CGRect box, double phase) CF_RETURNS_RETAINED;
@@ -55,3 +61,7 @@ UIColor *SGVesperArtColourAt(SGVesperArt art, NSInteger x, NSInteger y);
 void SGVesperPlaceMarkBeforeTitle(UIView *mark, UILabel *title, CGRect line);
 // A page's empty state for a table's header: the art centred, its pixels about 3 points, with room around it.
 UIView *SGVesperArtHeader(SGVesperArt art, CGFloat width);
+// A list of Vesper's own with nothing in it yet (no one blocked, no downloads, no files): the pixel player above it,
+// as its table's header, while empty is YES; the header taken away once it is not. Safe to call as cells are made
+// (the change waits for the list to finish); does nothing when the list's header is something else of the page's.
+void SGVesperShowEmptyArt(UITableView *table, BOOL empty, NSString *what);
