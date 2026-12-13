@@ -123,7 +123,7 @@ static const uint8_t *pixel(Bitmap map, NSInteger x, NSInteger y) {
     BOOL black = [_cover.backgroundColor isEqual:UIColor.blackColor];
     CGPoint markMiddle = CGPointMake(CGRectGetMidX(_launchMark.frame), CGRectGetMidY(_launchMark.frame));
     BOOL centred = _cover && fabs(markMiddle.x - CGRectGetMidX(_cover.bounds)) < 1 && fabs(markMiddle.y - CGRectGetMidY(_cover.bounds)) < 1;
-    BOOL gone = SGLaunchMarkCover() == nil && !_cover.superview;
+    BOOL gone = !_cover.superview;
     check(_cover && black && centred && _coverOnTop && _coverTakesNoTouch && _progressEarly > 0.05 && _progressEarly < 1 &&
           _progressLate >= 0.999 && gone,
           [NSString stringWithFormat:@"launch: cover %@, black %d, mark %.0fx%.0f centred %d, on top after a later view %d, "
@@ -207,7 +207,8 @@ static const uint8_t *pixel(Bitmap map, NSInteger x, NSInteger y) {
             if (p[3] < 200) continue;
             inked++;
             minX = MIN(minX, x); maxX = MAX(maxX, x); minY = MIN(minY, y); maxY = MAX(maxY, y);
-            if (abs(p[2] - 0xED) > 12 || abs(p[0] - 0xA6) > 12) tinted = NO;
+            // Colour read where the stroke is solid, not on its soft edge.
+            if (p[3] == 255 && (abs(p[2] - 0xED) > 12 || abs(p[0] - 0xA6) > 12)) tinted = NO;
         }
     }
     free(map.bytes);

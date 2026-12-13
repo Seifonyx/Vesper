@@ -185,13 +185,14 @@ static Bitmap markBitmap(CGSize size, double progress) {
             compared++;
             if (abs((int)c[0] - (int)lround(r * 255)) > 3 || abs((int)c[1] - (int)lround(g * 255)) > 3 || abs((int)c[2] - (int)lround(bl * 255)) > 3) wrong++;
         }
-        if (c[3] > 200 && c[2] > 200 && c[0] < 100) lit++;
+        // Lit: Vesper's colour, starlight (#A6BBED), well bluer than the art's whites and greys.
+        if (c[3] > 200 && c[2] > 220 && c[2] - c[0] > 50) lit++;
     }
     free(artMap.bytes);
     check(mixed == 0 && wrong == 0 && fabs(side * scale - round(side * scale)) < 0.01,
           [NSString stringWithFormat:@"the art sharp: %.0fx%.0f px of art at %.2f pt each (%.0f screen pixels), %lu blurred, %lu of %lu off their colour",
            pixels.width, pixels.height, side, side * scale, (unsigned long)mixed, (unsigned long)wrong, (unsigned long)compared]);
-    check(lit >= 12, [NSString stringWithFormat:@"the update art's screen shows the mark in lit navy: %lu pixels", (unsigned long)lit]);
+    check(lit >= 12, [NSString stringWithFormat:@"the update art's screen shows the mark lit in starlight: %lu pixels", (unsigned long)lit]);
 
     // 7: the empty page's header, on screen under the title: the art in its middle.
     UIView *header = SGVesperArtHeader(SGVesperArtListening, _root.view.bounds.size.width);

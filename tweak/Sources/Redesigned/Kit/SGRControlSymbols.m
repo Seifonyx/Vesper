@@ -18,7 +18,8 @@ NSString *SGRSymbolForControl(NSString *word, NSString *identifier) {
             @[@"Skip back", @"gobackward.15"], @[@"Skip forward", @"goforward.15"],
         ];
     });
-    for (NSArray<NSString *> *rule in table) {
+    // A button without words goes by its identifier alone (a nil word would match every rule).
+    for (NSArray<NSString *> *rule in word.length ? table : @[]) {
         if ([word rangeOfString:rule[0] options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound) return rule[1];
     }
     NSString *lower = identifier.lowercaseString;

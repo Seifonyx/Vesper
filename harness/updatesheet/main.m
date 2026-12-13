@@ -101,12 +101,12 @@ static NSString *const kEarlier = @"### New\n- Tests wait in a card at the top."
         CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
         CGContextRef context = CGBitmapContextCreate(bytes, w, h, 8, w * 4, space, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
         CGContextDrawImage(context, CGRectMake(0, 0, w, h), image);
-        for (size_t i = 0; i < w * h; i++) if (bytes[i * 4 + 3] > 200 && bytes[i * 4 + 2] > 200 && bytes[i * 4] < 100) lit++;
+        for (size_t i = 0; i < w * h; i++) if (bytes[i * 4 + 3] > 200 && bytes[i * 4 + 2] > 220 && bytes[i * 4 + 2] - bytes[i * 4] > 50) lit++;
         CGContextRelease(context); CGColorSpaceRelease(space); free(bytes);
     }
     check(art && !art.hidden && art.alpha > 0.9 && CGRectContainsRect(sheet.view.bounds, artFrame) && artFrame.size.height >= 60 &&
           artFrame.size.height <= 90 && CGRectGetMinX(nameFrame) >= CGRectGetMaxX(artFrame) && lit > 20,
-          [NSString stringWithFormat:@"Vesper's pixel player: %@ at %@, the name from x %.0f, %lu lit navy pixels",
+          [NSString stringWithFormat:@"Vesper's pixel player: %@ at %@, the name from x %.0f, %lu starlight pixels",
            art ? @"shown" : @"missing", NSStringFromCGRect(artFrame), CGRectGetMinX(nameFrame), (unsigned long)lit]);
     NSLog(@"[harness] keep the screenshot");
 
