@@ -48,7 +48,7 @@ static const Rule kRules[] = {
     {"radio", SGRMenuSectionPlay, NO, "dot.radiowaves.left.and.right"},
     {"jam", SGRMenuSectionPlay, NO, "person.3"},
     {"shuffle", SGRMenuSectionPlay, NO, "shuffle"},
-    {"create mix", SGRMenuSectionPlay, NO, "wand.and.stars"},
+    {"create mix", SGRMenuSectionPlay, NO, "waveform.path"},
     {"queue", SGRMenuSectionGo, NO, "list.bullet"},
     {"album", SGRMenuSectionGo, NO, "square.stack"},
     {"artist", SGRMenuSectionGo, NO, "music.mic"},

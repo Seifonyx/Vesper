@@ -7,10 +7,18 @@
 UIViewController *SGRNowPlayingBarSettingsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Now playing" intro:SGRestartNote sections:@[
         SGSection(nil, @[
-            SGHideRow(@"Hide the device button", nil, SGRHideBarConnect),
+            SGWithPreview(SGHideRow(@"Hide the device button", @"The speaker button on the mini player", SGRHideBarConnect), ^(CGRect s, BOOL on) {
+                for (int i = 0; i < 3; i++) SGPreviewFill(SGPreviewRect(s, 0.08, 0.08 + i * 0.2, 0.84, 0.15), 0.12, 2);
+                SGPreviewMiniPlayer(s, !on, NO);
+                SGPreviewTabBar(s);
+            }),
         ]),
         SGSection(nil, @[
-            SGSwitchRow(@"Moving background", nil, SGRKeyPlayerMotion),
+            SGWithPreview(SGSwitchRow(@"Moving background", @"The cover's colours drift behind the mini player", SGRKeyPlayerMotion), ^(CGRect s, BOOL on) {
+                for (int i = 0; i < 3; i++) SGPreviewFill(SGPreviewRect(s, 0.08, 0.08 + i * 0.2, 0.84, 0.15), 0.12, 2);
+                SGPreviewMiniPlayer(s, YES, on);
+                SGPreviewTabBar(s);
+            }),
         ]),
     ] footer:nil];
 }

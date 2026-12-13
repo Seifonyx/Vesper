@@ -27,7 +27,7 @@ SGModSection *SGLyricsSourcesSection(BOOL namingSource) {
     NSMutableArray<SGModRow *> *rows = [NSMutableArray arrayWithObjects:sources, imported,
         SGSwitchRow(@"Lyrics for every track", @"Even where Spotify has none", SGKeyLyricsAllTracks), nil];
     [rows addObject:SGSpicyLyricsKeyRow()];
-    if (namingSource) [rows addObject:SGOptionRow(@"Show source", nil, SGKeyLyricsCredit)];
+    if (namingSource) [rows addObject:SGOptionRow(@"Show source", @"Names where the lyrics came from", SGKeyLyricsCredit)];
     if (SGEeveeLyricsOn()) {
         [rows addObject:SGOptionRow(@"Use these sources anyway", @"Only if EeveeSpotify's lyrics are really off", SGKeyLyricsBesideEevee)];
         return SGNotedSection(@"Sources", rows, @"EeveeSpotify's lyrics are on, so it answers Spotify's lyrics and these sources stay "
@@ -51,7 +51,7 @@ SGModRow *SGLyricsTranslationLanguageRow(void) {
 
 // Only the redesign's lyrics view sweeps words.
 SGModRow *SGLyricsWordTimingRow(void) {
-    return SGOptionRow(@"Simulate word timing", nil, SGKeyLyricsSimulateWords);
+    return SGOptionRow(@"Simulate word timing", @"Words light up one by one when only lines are timed", SGKeyLyricsSimulateWords);
 }
 
 // Only the redesign's lyrics view draws it, and every one there is redrawn as the switch flips.

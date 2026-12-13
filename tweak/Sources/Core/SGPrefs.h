@@ -16,6 +16,11 @@ void SGSetFlagOverride(NSString *key, id value);
 
 void SGMigrateKey(NSString *from, NSString *to);
 
+// Told of every switch, number and flag stored through SGSetEnabled, SGSetInt and SGSetFlagOverride, after it is
+// stored, with the key as stored and what it held before (nil when unset). One watcher: Settings/SGRestartBar.m's,
+// which counts the changes a restart has yet to apply. Main thread or not, as the setter was called.
+void SGWatchPrefChanges(void (^watcher)(NSString *key, id before));
+
 // Vesper's look, Vesper's choice (the owner, 12 December 2026: fewer knobs, one look everyone recognises): the
 // settings that only changed how Vesper looks (its colour, the player's background, the lyrics style, the playing
 // sign's switch...) are fixed. Read, they give the app's own default whatever was stored; set, they are ignored; a

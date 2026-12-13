@@ -49,15 +49,15 @@ UIViewController *SGAdsSettingsPage(void) {
     })];
     [counts addObject:SGActionRow(@"Reset the counters", nil, ^{ SGResetAdBlock(); })];
 
-    SGModRow *fakePremium = SGOptionRow(@"Spoof Premium", nil, SGKeyFakePremium);
+    SGModRow *fakePremium = SGOptionRow(@"Spoof Premium", @"Spotify treats this account as Premium", SGKeyFakePremium);
     fakePremium.defaultOn = YES;
     fakePremium.warning = SGFakePremiumWarning;
 
     // The redesign's Search keeps only its category cards, so the video carousel switch is the native look's.
     NSMutableArray<SGModRow *> *ads = [NSMutableArray arrayWithObjects:
-        SGWithSymbol(SGSwitchRow(@"Hide ads", nil, SGKeyHideAds), @"speaker.slash"),
-        SGWithSymbol(SGSwitchRow(@"Hide upsells", nil, SGKeyHideUpsells), @"hand.raised"), nil];
-    if (!SGRedesignedUIStored()) [ads addObject:SGWithSymbol(SGSwitchRow(@"Hide the video carousel in Search", nil, SGKeyHideSearchVideos), @"play.rectangle.on.rectangle")];
+        SGWithSymbol(SGSwitchRow(@"Hide ads", @"No audio, banner or video ads", SGKeyHideAds), @"speaker.slash"),
+        SGWithSymbol(SGSwitchRow(@"Hide upsells", @"No prompts to buy Premium", SGKeyHideUpsells), @"hand.raised"), nil];
+    if (!SGRedesignedUIStored()) [ads addObject:SGWithSymbol(SGSwitchRow(@"Hide the video carousel in Search", @"The row of videos at the top of Search", SGKeyHideSearchVideos), @"play.rectangle.on.rectangle")];
     [ads addObject:SGWithSymbol(SGPageRow(@"Ad and upsell flags", ^UIViewController *{ return adFlagsPage(); }), @"flag")];
 
     return [[SGModPage alloc] initWithTitle:@"Premium, ads & privacy" intro:SGRestartNote sections:@[

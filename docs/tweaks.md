@@ -17,7 +17,8 @@
     tweak/Sources/App/          what brings the layers together: Mod Settings' root and composed pages, the Mod page,
                                 backup and signing, the welcome tour
     tweak/Sources/Diagnostics/  screen dumps, the tree server and the main thread hang sampler of FLEX builds
-    extension/LiveActivity/     the Live Activity widget, a WidgetKit extension of its own
+    extension/LiveActivity/     the Live Activity and Vesper's home screen widget (VesperWidget.swift), one WidgetKit
+                                extension; CI builds it too (harness/ci.sh, harness/extension/Host.plist)
     extension/Downloads/        the Pixie download engine: a companion dylib and guarded patches to Spotify 9.1.90
                                 that enable its offline-download implementation (see its README)
     extension/AppGroups/        a dylib loaded by Spotify and its home screen widget that moves Spotify's App Groups
@@ -343,6 +344,17 @@ change shows after Spotify restarts; the tab editor on the Navbar page is the ex
 out again, as are the Home gradient's colour, strength and height, but not the switch that turns it on, and Vibrations
 and Live Activity. The root page in `App/ModSettings.x` opens on the Now card (`App/NowCard.m`: the sound, the lyrics source, the lock screen and AutoMix, each line opening its page), then groups its pages as Listening, Screens (the look switch first, then Colour & type and the page of each part of Spotify, only the stored look's), Outside the app, Your music, Advanced (Labs holds Web Jam and Flashlight sync) and About (with the two switches that were the More page).
 
+Settings changes that wait for a restart are counted by one glass bar at the bottom of the pages
+(`Settings/SGRestartBar.m`, fed by `SGWatchPrefChanges` in `Core/SGPrefs.m`): a key is pending while its stored value
+differs from what it held before this launch first changed it; settings that apply at once are named with
+`SGLiveSetting`. No row says "needs a restart" any more. A switch that changes a look can carry a before and after
+(`SGModRow.preview`, `Settings/SGPreview.m`), drawn as two small screens under it. Every switch has a one-line
+description. Search (`App/SettingsSearch.m`) matches every word of the query against a row's title, line and section,
+with the other words people use. About > Send a report (`App/About/Report.x`, or a shake when Test builds is on) sends
+the log since launch, the setup (`App/About/ReportText.m`, nothing about accounts) and the screen tree, with the
+screen and a recording if chosen, through the test channel, or the share sheet without one. After an update
+`App/WhatsNew.m` shows the release's three main changes once.
+
 ## Make targets
 
     make build      # out/spoti.pw-<version>.ipa with FLEX in it
@@ -493,8 +505,9 @@ registers in `Core/SGFlagForce.h`. A change shows after Spotify restarts.
 The tab editor on the Navbar page is the exception and applies as soon as the bar lays out again. It lists the tabs in the order
 the bar shows them: drag to reorder, use each row's switch to hide or show it, swipe to remove it, and tap a row to edit its name and icon.
 That works for Spotify's own tabs as well as tabs of the mod's own; icons can be Encore glyphs or SF Symbols.
-Built-in tabs keep their own Spotify Encore glyphs unless given a custom icon. Apple Music tab icons,
-off by default, uses Apple-style SF Symbols for built-in tabs unless that tab has a custom icon.
+Built-in tabs keep their own Spotify Encore glyphs unless given a custom icon. Vesper's tab icons, on by default,
+draw built-in tabs with Vesper's own set of SF Symbols (`SGRVesperTabSymbol`), outlined and filled for the tab you're
+on; a custom icon is drawn the same way, its filled twin (or Encore's Active glyph) for the chosen tab.
 Add a tab puts a page of Spotify's or any `spotify:` link on the bar. Spotify's own tabs are kept by the
 name under their icon, so removing one hides it until Use Spotify's order restores it; switching the app's language
 starts the order over. A tab of the mod's own opens its link through Spotify's link dispatcher, so it

@@ -116,7 +116,7 @@ static SGModRow *strengthRow(NSString *key, void (^changed)(void)) {
 static NSArray<SGModSection *> *sections(SGVibrationsPreview *preview, void (^explain)(void)) {
     SGMigrateMusicHaptics();
     __weak SGVibrationsPreview *weakPreview = preview;
-    SGModRow *controls = SGSwitchRow(@"Controls", nil, SGKeyControlHaptics);
+    SGModRow *controls = SGSwitchRow(@"Controls", @"A tap you feel on play, skip and like", SGKeyControlHaptics);
     controls.changed = ^(BOOL on) { [weakPreview reload]; };
     SGModRow *controlStrength = strengthRow(SGKeyControlStrength, ^{
         // Felt as it is set, and seen: a tap at the new strength with each step, and its ripple.
@@ -129,7 +129,7 @@ static NSArray<SGModSection *> *sections(SGVibrationsPreview *preview, void (^ex
         [NSNotificationCenter.defaultCenter postNotificationName:SGMusicHapticsSwitchesChangedNotification object:nil];
         [weakPreview reload];
     };
-    SGModRow *music = SGOptionRow(@"Music Haptics", nil, SGKeyMusicHaptics);
+    SGModRow *music = SGOptionRow(@"Music Haptics", @"Feel the beat of the song", SGKeyMusicHaptics);
     music.info = kMusicInfo;
     music.changed = switched;
     SGModRow *musicStrength = strengthRow(SGKeyMusicStrength, ^{
@@ -149,7 +149,7 @@ static NSArray<SGModSection *> *sections(SGVibrationsPreview *preview, void (^ex
     musicStrength.visible = hears;
     follows.visible = hears;
 
-    SGModRow *background = SGOptionRow(@"In the Background", nil, SGKeyMusicHapticsBackground);
+    SGModRow *background = SGOptionRow(@"In the Background", @"Keeps the beat going with the screen off", SGKeyMusicHapticsBackground);
     background.info = kBackgroundInfo;
     background.changed = switched;
     background.visible = ^BOOL { return backgroundAvailable(); };

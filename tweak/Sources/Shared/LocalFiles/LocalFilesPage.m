@@ -269,7 +269,7 @@ UIViewController *SGYourFilesBrowserPage(void) {
                 [NSString stringWithFormat:@"%lu without an artist or album: looked up online, applied only when sure",
                  (unsigned long)untaggedCount], ^{
                 if (weakPage) tagUntagged(songs, weakPage);
-            }), @"wand.and.stars")];
+            }), @"tag")];
         }
         [page setSections:@[
             SGSection(@"Add", tools),

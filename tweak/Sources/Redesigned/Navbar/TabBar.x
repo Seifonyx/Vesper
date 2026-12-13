@@ -122,8 +122,26 @@ static id encoreIconOf(UIView *view) {
     return type && type[0] == '@' ? object_getIvar(view, ivar) : nil;
 }
 
-static UIImage *customGlyph(NSString *name, BOOL symbols) {
+// A symbol's two looks (Vesper's tab icons): the chosen tab's filled, the rest outlined. "house.fill" asked for outlined
+// is "house", "house" asked for filled is "house.fill"; a symbol with no such twin keeps its one look.
+static NSString *symbolLook(NSString *name, BOOL filled) {
+    BOOL isFill = [name hasSuffix:@".fill"];
+    NSString *twin = isFill ? [name substringToIndex:name.length - 5] : [name stringByAppendingString:@".fill"];
+    if (isFill == filled || ![UIImage systemImageNamed:twin]) return name;
+    return twin;
+}
+
+// An Encore glyph's chosen look, where Encore has one ("heart" and "heartActive"); else the glyph itself.
+static NSString *encoreLook(NSString *name, BOOL active) {
+    if (!active) return name;
+    NSString *activeName = [name stringByAppendingString:@"Active"];
+    Class icon = NSClassFromString(@"SPTEncoreIcon");
+    return icon && [icon respondsToSelector:NSSelectorFromString(activeName)] ? activeName : name;
+}
+
+static UIImage *customGlyph(NSString *name, BOOL symbols, BOOL active) {
     if (!name.length) return nil;
+    name = symbols ? symbolLook(name, active) : encoreLook(name, active);
     static NSCache<NSString *, UIImage *> *cache;
     if (!cache) cache = [NSCache new];
     NSString *key = [NSString stringWithFormat:@"%@:%@", symbols ? @"symbols" : @"encore", name];
@@ -163,18 +181,26 @@ static UIImage *stockGlyph(NSString *name, BOOL active) {
     return image;
 }
 
-static NSString *appleMusicSymbolForTab(NSString *title) {
+// Vesper's tab icons for Spotify's own tabs: SF Symbols of its own choosing (not Apple Music's set), each drawn
+// outlined and filled for the chosen tab by customGlyph. Search's glass has no filled twin and stays as it is.
+NSString *SGRVesperTabSymbol(NSString *title) {
     static NSDictionary<NSString *, NSString *> *symbols;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         symbols = @{
-            @"home": @"house.fill",
-            @"listen now": @"house.fill",
+            @"home": @"house",
             @"search": @"magnifyingglass",
-            @"your library": @"square.stack.fill",
-            @"library": @"square.stack.fill",
-            @"browse": @"square.grid.2x2.fill",
+            @"your library": @"books.vertical",
+            @"library": @"books.vertical",
+            @"browse": @"square.grid.2x2",
             @"radio": @"dot.radiowaves.left.and.right",
+            @"create": @"plus.square",
+            @"premium": @"seal",
+            @"liked songs": @"heart",
+            @"podcasts": @"mic",
+            @"audiobooks": @"book",
+            @"downloads": @"arrow.down.circle",
+            @"queue": @"list.bullet",
         };
     });
     return symbols[title.lowercaseString];
@@ -183,7 +209,7 @@ static NSString *appleMusicSymbolForTab(NSString *title) {
 static UIImage *glyphOf(UIView *item, BOOL active) {
     if ([NSStringFromClass(item.class) isEqualToString:@"SGRTabItemView"]) {
         NSArray<NSString *> *parts = [item.accessibilityIdentifier componentsSeparatedByString:@":"];
-        if (parts.count >= 2) return customGlyph(parts[1], [parts[0] isEqualToString:@"symbols"]);
+        if (parts.count >= 2) return customGlyph(parts[1], [parts[0] isEqualToString:@"symbols"], active);
     } else {
         NSString *title = labelIn(item).text;
         NSDictionary *stockEntry = nil;
@@ -192,14 +218,18 @@ static UIImage *glyphOf(UIView *item, BOOL active) {
                 stockEntry = entry;
                 NSString *name = entry[SGRNavbarIcon];
                 if (SGRNavbarEntryHasCustomIcon(entry) && [name isKindOfClass:NSString.class]) {
-                    return customGlyph(name, [entry[SGRNavbarIconSet] isEqual:SGTabIconSetSymbols]);
+                    return customGlyph(name, [entry[SGRNavbarIconSet] isEqual:SGTabIconSetSymbols], active);
                 }
                 break;
             }
         }
-        if (SGFlag(SGRKeyNavbarAppleIcons, NO)) {
-            NSString *symbol = appleMusicSymbolForTab(title);
-            if (symbol) return customGlyph(symbol, YES);
+        if (SGFlag(SGRKeyNavbarVesperIcons, YES)) {
+            NSString *symbol = SGRVesperTabSymbol(title);
+            if (symbol) {
+                static dispatch_once_t logged;
+                dispatch_once(&logged, ^{ SGLog(@"tab bar: Vesper's icons, %@ drawn as %@ / %@", title, symbolLook(symbol, NO), symbolLook(symbol, YES)); });
+                return customGlyph(symbol, YES, active);
+            }
         }
         UIImage *defaultIcon = stockGlyph(SGRNavbarDefaultIcon(stockEntry[SGRNavbarID] ?: title), active);
         if (defaultIcon) return defaultIcon;

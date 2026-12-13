@@ -1,5 +1,6 @@
 // A page of sections of rows, the shape of every feature's settings page.
 #import "SGPage.h"
+#import "SGPreview.h"
 
 @interface SGModRow : NSObject
 @property (nonatomic, copy) NSString *title;
@@ -36,6 +37,8 @@
 @property (nonatomic, copy) NSNotificationName refreshOn;
 // The key of a switch this row waits on: until it is on, the row is dimmed and cannot be used.
 @property (nonatomic, copy) NSString *waitsOn;
+// A switch that changes how something looks: its before and after, drawn under it (SGPreview.h, SGWithPreview).
+@property (nonatomic, copy) SGPreviewDraw preview;
 @end
 
 @interface SGModSection : NSObject

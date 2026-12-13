@@ -1,5 +1,6 @@
 #import "SGPage.h"
 #import "SGPageStyle.h"
+#import "SGRestartBar.h"
 #import "Core/SGCore.h"
 
 
@@ -14,6 +15,17 @@ static BOOL sg_pagesConform;
     self.tableView.backgroundColor = SGPageBackground();
     self.tableView.separatorColor = [UIColor colorWithWhite:1 alpha:0.07];
     self.tableView.sectionHeaderTopPadding = 0;
+}
+
+// The restart bar follows the pages: it shows over the one in front while changes wait for a restart.
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    SGRestartBarPageAppeared(self);
+}
+
+- (void)viewDidDisappear:(BOOL)animated {
+    [super viewDidDisappear:animated];
+    SGRestartBarPageDisappeared(self);
 }
 
 - (NSString *)spt_pageIdentifier {

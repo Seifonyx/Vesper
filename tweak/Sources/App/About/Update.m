@@ -278,9 +278,10 @@ static NSString *releaseDay(NSString *iso) {
 
 static NSString *sectionSymbol(NSString *title) {
     NSString *plain = title.lowercaseString;
-    if ([plain hasPrefix:@"new"]) return @"sparkles";
-    if ([plain hasPrefix:@"improve"] || [plain hasPrefix:@"better"]) return @"wand.and.stars";
-    if ([plain hasPrefix:@"fix"]) return @"checkmark.seal";
+    // Flat marks, no sparkles (the owner: no AI sparkles or glows).
+    if ([plain hasPrefix:@"new"]) return @"plus.circle";
+    if ([plain hasPrefix:@"improve"] || [plain hasPrefix:@"better"]) return @"arrow.up.circle";
+    if ([plain hasPrefix:@"fix"]) return @"checkmark.circle";
     return @"circle.fill";
 }
 

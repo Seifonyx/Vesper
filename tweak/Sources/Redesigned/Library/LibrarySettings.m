@@ -33,6 +33,6 @@ UIViewController *SGRLibrarySettingsPage(void) {
     };
     return [[SGModPage alloc] initWithTitle:@"Library"
                                       intro:nil
-                                   sections:@[SGSection(nil, @[items]), SGNotedSection(nil, @[chips], @"Changes apply after restarting Spotify.")]
+                                   sections:@[SGSection(nil, @[items]), SGSection(nil, @[chips])]
                                      footer:nil];
 }

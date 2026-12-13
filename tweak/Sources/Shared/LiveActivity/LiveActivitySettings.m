@@ -28,7 +28,7 @@ static NSArray<NSString *> *alignNames(void) {
 // The page's rows; `preview` is told when one it reads changes, so the mock under the title follows.
 static NSArray<SGModSection *> *sections(SGLiveActivityPreview *preview) {
     __weak SGLiveActivityPreview *weakPreview = preview;
-    SGModRow *on = SGOptionRow(@"Live Activity", nil, SGKeyLiveActivity);
+    SGModRow *on = SGOptionRow(@"Live Activity", @"The song on the Lock Screen and Dynamic Island", SGKeyLiveActivity);
     on.changed = ^(BOOL value) { SGSetLiveActivityEnabled(value); };
     SGModRow *view = SGChoiceRow(@"Shows", nil, SGKeyLiveActivityView, viewNames(), SGLiveActivityLyrics);
     view.chosen = ^(NSInteger index) { [weakPreview reload]; };

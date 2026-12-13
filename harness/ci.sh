@@ -12,7 +12,7 @@
 # Exits non-zero if the build or any check failed. The harnesses to run are named here.
 set -u
 TESTS=${1:-yes}
-CHECKS="identity nowcard optionsheet boost fixedlook rim vesperart playingsign:native playingsign:redesign vesperlook singcontroller borrowed lockpassage lyricssave testvideo header drawer relaunch lockstar localmatch coverplaceholder menutidy libraryhide playglyph lcprompt dumprequest playercover testrunner forkfeatures forkedits testchannel testchannel:needs teststrip:ready teststrip:hidden teststrip:running teststrip:ended teststrip:asking teststrip:tucked updatesheet spotifyrows listen tabbar settingsmerge"
+CHECKS="identity nowcard optionsheet boost fixedlook rim vesperart playingsign:native playingsign:redesign vesperlook singcontroller borrowed lockpassage lyricssave testvideo header drawer relaunch lockstar localmatch coverplaceholder menutidy libraryhide playglyph lcprompt dumprequest playercover testrunner forkfeatures forkedits testchannel testchannel:needs teststrip:ready teststrip:hidden teststrip:running teststrip:ended teststrip:asking teststrip:tucked updatesheet spotifyrows listen tabbar settingsmerge settingskit whatsnew"
 # Timed against a clock, so run once the build is done: lockdrift's player clock ran 3.3 s behind beside the build.
 TIMED="lockdrift lockwake perfbase perf"
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -29,6 +29,10 @@ fi
     > "$ROOT/build.log" 2>&1 &
 build=$!
 echo "build started in the background (pid $build)"
+# The Live Activity and home screen widget extension (Swift), built as an IPA would build it, so a mistake in it shows
+# here and not only when an IPA is made: scripts/build-extension.sh with a stand-in for Spotify's Info.plist.
+( cd "$ROOT" && bash scripts/build-extension.sh harness/extension/Host.plist harness/build/extension ) > "$ROOT/extension.log" 2>&1 &
+extension=$!
 
 if [ "$TESTS" = yes ]; then
     SIM=$(sh "$HERE/sim.sh") || exit 1
@@ -48,6 +52,18 @@ if [ $built -ne 0 ]; then
     grep -E "error:" "$ROOT/build.log" | head -20
     echo "::error::the build failed"
     status=1
+fi
+wait $extension
+extended=$?
+echo "::group::extension build log"
+cat "$ROOT/extension.log"
+echo "::endgroup::"
+if [ $extended -ne 0 ]; then
+    grep -E "error:" "$ROOT/extension.log" | head -20
+    echo "::error::the widget extension did not build"
+    status=1
+else
+    echo "extension: the Live Activity and home screen widget built -- PASS"
 fi
 
 if [ "$TESTS" = yes ]; then

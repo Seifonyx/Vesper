@@ -3,7 +3,17 @@
 #import "Album.h"
 
 UIViewController *SGRAlbumSettingsPage(void) {
-    SGModRow *fullCover = SGSwitchRow(@"Full screen cover", @"Spread the album cover edge to edge behind the title", SGRKeyAlbumFullCover);
+    SGModRow *fullCover = SGWithPreview(SGSwitchRow(@"Full screen cover", @"Spread the album cover edge to edge behind the title", SGRKeyAlbumFullCover),
+        ^(CGRect s, BOOL on) {
+        if (on) {
+            SGPreviewCover(SGPreviewRect(s, 0, 0, 1, 0.5), 0);
+            SGPreviewFillColor(SGPreviewRect(s, 0, 0.36, 1, 0.14), [UIColor colorWithWhite:0.07 alpha:0.6], 0);
+        } else {
+            SGPreviewCover(SGPreviewRect(s, 0.25, 0.08, 0.5, 0.28), 3);
+        }
+        SGPreviewFill(SGPreviewRect(s, 0.1, 0.42, 0.55, 0.035), 0.9, 1.5);
+        for (int i = 0; i < 4; i++) SGPreviewLines(SGPreviewRect(s, 0.1, 0.56 + i * 0.1, 0.7, 0.05), 2, 0.25);
+    });
     SGModRow *notesPlace = SGChoiceRow(@"Album notes", @"Where Apple Music's editorial notes appear", SGRKeyAlbumNotesPlace,
                                        @[@"Under the buttons", @"Below tracks", @"Off"], 0);
     NSArray<SGModSection *> *sections = @[
@@ -19,12 +29,12 @@ UIViewController *SGRAlbumSettingsPage(void) {
             SGHideRow(@"Hide explicit tags", @"Next to track artists", SGRKeyHideExplicitAlbumTags),
         ], nil),
         SGSection(@"Under the tracks", @[
-            SGHideRow(@"More by the artist", nil, SGRKeyAlbumHideMoreBy),
-            SGHideRow(@"Music videos", nil, SGRKeyAlbumHideVideos),
-            SGHideRow(@"On tour", nil, SGRKeyAlbumHideConcerts),
-            SGHideRow(@"Merch", nil, SGRKeyAlbumHideMerch),
-            SGHideRow(@"You might also like", nil, SGRKeyAlbumHideYouMightLike),
+            SGHideRow(@"More by the artist", @"The artist's other releases under the tracks", SGRKeyAlbumHideMoreBy),
+            SGHideRow(@"Music videos", @"Videos that go with the album", SGRKeyAlbumHideVideos),
+            SGHideRow(@"On tour", @"The artist's upcoming shows", SGRKeyAlbumHideConcerts),
+            SGHideRow(@"Merch", @"The artist's shop items", SGRKeyAlbumHideMerch),
+            SGHideRow(@"You might also like", @"Albums Spotify suggests at the bottom", SGRKeyAlbumHideYouMightLike),
         ]),
     ];
-    return [[SGModPage alloc] initWithTitle:@"Albums" intro:nil sections:sections footer:@"Changes apply after restarting Spotify."];
+    return [[SGModPage alloc] initWithTitle:@"Albums" intro:nil sections:sections footer:nil];
 }

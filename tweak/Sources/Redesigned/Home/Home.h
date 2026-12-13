@@ -58,6 +58,8 @@ NSArray<SGModRow *> *SGRHomeGradientRows(void);
 void SGRHomeGradientRefresh(void);
 UIViewController *SGRHomeSettingsPage(void);
 void SGRHomeProfilePhotoPreferenceChanged(void);
+// HomeHeader.x: Vesper's greeting over Home's title for that moment ("Late one tonight" between midnight and five).
+NSString *SGRHomeGreeting(NSDate *date);
 
 // Whether the view sits in the shelf HomeTopPicks.x draws large (a card of it, or its cell).
 BOOL SGRHomeShelfIsLarge(UIView *view);

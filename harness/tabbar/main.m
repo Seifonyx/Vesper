@@ -365,6 +365,29 @@ static void collectTabButtons(UIView *root, NSMutableArray<UIView *> *out) {
     for (UIView *sub in root.subviews) collectTabButtons(sub, out);
 }
 
+// How much of a tab's picture is drawn: its opaque pixels at 3x.
+static NSUInteger inkOf(UIImage *image) {
+    if (!image) return 0;
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 3;
+    CGSize size = image.size;
+    UIImage *drawn = [[[UIGraphicsImageRenderer alloc] initWithSize:size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [[image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] drawInRect:CGRectMake(0, 0, size.width, size.height)];
+    }];
+    CGImageRef ref = drawn.CGImage;
+    size_t w = CGImageGetWidth(ref), h = CGImageGetHeight(ref);
+    uint8_t *bytes = calloc(w * h * 4, 1);
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGContextRef context = CGBitmapContextCreate(bytes, w, h, 8, w * 4, space, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGContextDrawImage(context, CGRectMake(0, 0, w, h), ref);
+    NSUInteger ink = 0;
+    for (size_t i = 0; i < w * h; i++) if (bytes[i * 4 + 3] > 128) ink++;
+    CGContextRelease(context);
+    CGColorSpaceRelease(space);
+    free(bytes);
+    return ink;
+}
+
 static void checkNames(SGHarnessChrome *chrome) {
     UITabBar *system = systemBarIn(chrome.tabs.bar);
     NSMutableArray<UIView *> *buttons = [NSMutableArray array];
@@ -381,6 +404,17 @@ static void checkNames(SGHarnessChrome *chrome) {
         BOOL button = [seen containsObject:names[i]];
         NSLog(@"[harness] tab %@: item named %d, a button reads it %d", names[i], item, button);
         if (item && button) right++;
+    }
+    // Vesper's icon set (the owner, 13 December 2026): the tab you're on drawn filled, the others outlined. Search's
+    // magnifying glass has no filled twin, so it is left out; each other tab's chosen picture carries clearly more ink.
+    for (NSUInteger i = 0; i < system.items.count; i++) {
+        NSString *name = system.items[i].accessibilityLabel;
+        if ([name isEqualToString:@"Search"]) continue;
+        total++;
+        NSUInteger outline = inkOf(system.items[i].image), filled = inkOf(system.items[i].selectedImage);
+        BOOL right1 = outline > 20 && filled > outline * 13 / 10;
+        NSLog(@"[harness] tab %@: outlined %lu ink, chosen %lu ink -- %@", name, (unsigned long)outline, (unsigned long)filled, right1 ? @"ok" : @"WRONG");
+        if (right1) right++;
     }
     NSLog(@"[harness] tabbar checks: %lu of %lu right -- %@", (unsigned long)right, (unsigned long)total, right == total ? @"PASS" : @"FAIL");
 }

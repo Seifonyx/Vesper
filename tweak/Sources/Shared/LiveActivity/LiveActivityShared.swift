@@ -84,3 +84,40 @@ struct SGLiveActivityActionIntent: LiveActivityIntent {
         return .result()
     }
 }
+
+// Vesper's home screen widget (extension/LiveActivity/VesperWidget.swift): what is playing, written by the tweak
+// (WidgetBridge.swift) into an App Group suite and read by the widget. The group is not one the re-signed app has: the
+// App Group shim (extension/AppGroups) maps it, in Spotify and in this extension, onto one the signature does have.
+enum SGNowPlayingStore {
+    static let suite = "group.com.spotify.client.vesper"
+    static let kind = "VesperNowPlaying"
+    static let artworkFile = "vesper-now-playing.jpg"
+
+    struct Track {
+        var title: String
+        var artist: String
+        var paused: Bool
+        var updated: Date
+    }
+
+    static var defaults: UserDefaults? { UserDefaults(suiteName: suite) }
+
+    static var artworkURL: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: suite)?.appendingPathComponent(artworkFile)
+    }
+
+    static func read() -> Track? {
+        guard let store = defaults, let title = store.string(forKey: "title"), !title.isEmpty else { return nil }
+        return Track(title: title, artist: store.string(forKey: "artist") ?? "", paused: store.bool(forKey: "paused"),
+                     updated: store.object(forKey: "updated") as? Date ?? .distantPast)
+    }
+
+    static func write(_ track: Track, artwork: Data?) {
+        guard let store = defaults else { return }
+        store.set(track.title, forKey: "title")
+        store.set(track.artist, forKey: "artist")
+        store.set(track.paused, forKey: "paused")
+        store.set(track.updated, forKey: "updated")
+        if let artwork, let url = artworkURL { try? artwork.write(to: url, options: .atomic) }
+    }
+}

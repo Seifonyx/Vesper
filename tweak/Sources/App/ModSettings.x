@@ -6,6 +6,9 @@
 #import "Settings/SGModPage.h"
 #import "Settings/SGGlowSwitch.h"
 #import "Settings/SGVesperArt.h"
+#import "Settings/SGRestartBar.h"
+#import "App/SettingsSearch.h"
+#import "App/About/Relaunch.h"
 #import "App/SettingsMerge.h"
 #import "Native/Home/Home.h"
 #import "Shared/AdBlock/AdBlock.h"
@@ -207,7 +210,7 @@ static SGModRow *pageRow(NSString *title, NSString *symbol, UIViewController *(^
         _allSections = @[SGSection(nil, rows)];
         [self setSections:_allSections];
         [_versionCard removeFromSuperview];
-        [_searchField removeFromSuperview];
+        // Search stays (13 December 2026): this is the page most people see Vesper's settings on.
         self.tableView.scrollEnabled = NO;
         self.tableView.backgroundColor = UIColor.clearColor;
         self.tableView.scrollsToTop = NO;
@@ -282,12 +285,12 @@ static SGModRow *pageRow(NSString *title, NSString *symbol, UIViewController *(^
 }
 
 static void collectSectionsFromPage(NSString *prefix, SGModPage *page, NSMutableArray<SGModSection *> *into, int depth) {
-    if (![page isKindOfClass:SGModPage.class] || depth > 2) return;
+    if (![page isKindOfClass:SGModPage.class] || depth > 3) return;
     for (SGModSection *sec in page.sections) {
         NSString *secTitle = sec.title.length ? [NSString stringWithFormat:@"%@ › %@", prefix, sec.title] : prefix;
         [into addObject:SGSection(secTitle, sec.rows)];
         for (SGModRow *row in sec.rows) {
-            if (row.page && depth < 2) {
+            if (row.page && depth < 3) {
                 UIViewController *child = row.page();
                 if ([child isKindOfClass:SGModPage.class]) {
                     collectSectionsFromPage([NSString stringWithFormat:@"%@ › %@", prefix, row.title], (SGModPage *)child, into, depth + 1);
@@ -332,24 +335,26 @@ static void collectSectionsFromPage(NSString *prefix, SGModPage *page, NSMutable
     NSMutableArray<SGModRow *> *rootMatches = [NSMutableArray array];
     for (SGModSection *sec in _allSections) {
         for (SGModRow *row in sec.rows) {
-            if ([row.title localizedCaseInsensitiveContainsString:query]
-                || (row.subtitle && [row.subtitle localizedCaseInsensitiveContainsString:query])) {
-                [rootMatches addObject:row];
-            }
+            if (SGSettingsSearchMatches(query, row, sec.title)) [rootMatches addObject:row];
         }
     }
     if (rootMatches.count) [results addObject:SGSection(@"Pages", rootMatches)];
     for (SGModSection *sec in [self indexedChildSections]) {
         NSMutableArray<SGModRow *> *matchingRows = [NSMutableArray array];
         for (SGModRow *row in sec.rows) {
-            if ([row.title localizedCaseInsensitiveContainsString:query]
-                || (row.subtitle && [row.subtitle localizedCaseInsensitiveContainsString:query])
-                || (sec.title && [sec.title localizedCaseInsensitiveContainsString:query])) {
-                [matchingRows addObject:row];
-            }
+            if ([rootMatches containsObject:row]) continue;
+            if (SGSettingsSearchMatches(query, row, sec.title)) [matchingRows addObject:row];
         }
         if (matchingRows.count) [results addObject:SGSection(sec.title, matchingRows)];
     }
+    if (!results.count) {
+        SGModRow *none = SGStatRow([NSString stringWithFormat:@"Nothing called \u201c%@\u201d", query], nil);
+        none.subtitle = @"Try another word, like colour, lyrics or tab bar";
+        [results addObject:SGSection(nil, @[none])];
+    }
+    NSUInteger found = 0;
+    for (SGModSection *sec in results) found += sec.rows.count;
+    SGLog(@"settings: search \"%@\" found %lu rows in %lu places", query, (unsigned long)found, (unsigned long)results.count);
     [self setSections:results];
 }
 
@@ -378,10 +383,8 @@ static void collectSectionsFromPage(NSString *prefix, SGModPage *page, NSMutable
         _versionCard.frame = CGRectMake(side, y, width - 2 * side, 80);
         y += 80 + 16;
     }
-    if (!self.embedded) {
-        _searchField.frame = CGRectMake(side, y, width - 2 * side, 40);
-        y += 40 + 16;
-    }
+    _searchField.frame = CGRectMake(side, y, width - 2 * side, 40);
+    y += 40 + (self.embedded ? 12 : 16);
     if (!_searching && _nowCard) {
         CGFloat height = _nowCard.height;
         _nowCard.frame = CGRectMake(side, y, width - 2 * side, height);
@@ -837,6 +840,10 @@ static void updatePlanBadge(UIView *root) {
     }];
     SGRequireClasses(@[@"_TtC21Settings_PlatformImpl26SettingsListViewController", @"_TtC23SideDrawer_ListPageImpl18ListViewController"]);
     SGRegisterPages();
+    // The restart bar's Restart: Spotify opened again by LiveContainer where it can, so it comes back by itself.
+    SGSetRestartAction(^{
+        if (!SGCanRelaunch() || !SGRelaunch()) SGRestartSpotify();
+    });
     SGCheckSigningOnce();
     SGOfferTweakRepairOnce();
     SGOfferCloseLogOnce();

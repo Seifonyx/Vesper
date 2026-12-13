@@ -1,6 +1,7 @@
 #import "Core/SGCore.h"
 #import "Settings/SGPage.h"
 #import "Settings/SGPageStyle.h"
+#import "Settings/SGRestartBar.h"
 #import "Navbar.h"
 #import "Shared/Navigation/AddTabSheet.h"
 #import "Shared/Navigation/Links.h"
@@ -277,13 +278,13 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
     switch (path.section) {
         case SGRNavbarSectionSwitch: {
             BOOL labels = path.row == 1, appleIcons = path.row == 2;
-            NSString *title = appleIcons ? @"Apple Music tab icons" : labels ? @"Hide labels" : @"Custom navbar";
-            NSString *detail = appleIcons ? @"Use Apple's style for built-in tabs" : labels ? @"Icons only" : nil;
+            NSString *title = appleIcons ? @"Vesper's tab icons" : labels ? @"Hide labels" : @"Custom navbar";
+            NSString *detail = appleIcons ? @"Outlined, and filled for the tab you're on" : labels ? @"Shows the icons without their names" : nil;
             SGFillCell(cell, title, detail, nil, nil);
             UISwitch *toggle = [UISwitch new];
             toggle.onTintColor = SGGreen();
             toggle.tag = path.row;
-            toggle.on = appleIcons ? SGFlag(SGRKeyNavbarAppleIcons, NO)
+            toggle.on = appleIcons ? SGFlag(SGRKeyNavbarVesperIcons, YES)
                 : labels ? SGFlag(SGRKeyNavbarHideLabels, YES) : SGEnabled(SGRKeyNavbar);
             [toggle addTarget:self action:@selector(toggled:) forControlEvents:UIControlEventValueChanged];
             cell.accessoryView = toggle;
@@ -449,7 +450,7 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
 
 - (void)toggled:(UISwitch *)toggle {
     if (toggle.tag == 2) {
-        SGSetEnabled(SGRKeyNavbarAppleIcons, toggle.on);
+        SGSetEnabled(SGRKeyNavbarVesperIcons, toggle.on);
     } else {
         SGSetEnabled(toggle.tag == 1 ? SGRKeyNavbarHideLabels : SGRKeyNavbar, toggle.on);
     }
@@ -473,10 +474,18 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
 
 @end
 
+// The bar is laid out again as these change (SGRRefreshTabBar): nothing for the restart bar to count.
+static void markLive(void) {
+    SGLiveSetting(SGRKeyNavbarHideLabels);
+    SGLiveSetting(SGRKeyNavbarVesperIcons);
+}
+
 UIViewController *SGRNavbarSettingsPage(void) {
+    markLive();
     return [SGRNavbarPage new];
 }
 
 UIViewController *SGRNavbarEditorPage(void) {
+    markLive();
     return [SGRNavbarPage new];
 }

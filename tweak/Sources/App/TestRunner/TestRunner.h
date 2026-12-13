@@ -17,6 +17,12 @@ NSString *SGTestChannelToken(void);
 // build is that one or later). A run for a later build stays on GitHub, unseen, until the phone has updated.
 NSString *SGTestRunNeeds(NSDictionary *run, NSString *build);
 BOOL SGTestChannelSetToken(NSString *token);
+// Where a run's results and a report's files are written before they are sent (made if missing).
+NSString *SGTestResultsFolder(void);
+// Sends a report (App/About/Report.m) written at `path` in SGTestResultsFolder, with the files beside it named
+// <its name>-shot-<n>.jpg and <its name>-recording-<n>.mp4, to the private repository as results/report-<time>.txt.
+// `done` on main: NO with why when there is no token or GitHub did not take it.
+void SGTestChannelSendReport(NSString *path, void (^done)(BOOL sent, NSString *why));
 // Asks the phone's owner before a run: a card at the top with Start, which can be shrunk to a pill and brought back, so
 // the run waits there until started; `start` on Start. When a run is asked about already, or there is no screen,
 // `later` is called at once. Main thread.

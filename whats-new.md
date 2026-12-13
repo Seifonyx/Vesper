@@ -6,6 +6,23 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.16
+### New
+- Vesper's home screen widget: what's playing with its cover, play, previous and next in starlight, in small, medium and on the Lock Screen (needs a new IPA).
+- Send a report from Settings > About, or shake the phone: your log, setup and the screen you were on go to Vesper in one tap, a screen recording too if you like.
+- What's New: after an update a sheet shows the three main changes once, with the pixel player.
+- Home greets you with a line for the hour, like "Late one tonight" after midnight.
+- Pulling Home down to refresh draws Vesper's mark stroke by stroke.
+- Vesper's own tab icons: the tab you're on is filled, the others outlined.
+- Search in Settings, also inside Spotify's Settings, finds a switch by any of its words, colour or color, dark for AMOLED.
+- Switches that change a look show a small before and after under them.
+### Improved
+- One restart bar at the bottom of Settings counts the changes that wait for a restart, with Restart, instead of a note under each switch.
+- Every switch has a plain line saying what it does.
+- Times and counts keep still as their numbers change.
+- The queue is drawn on glass with Vesper's serif title and headings, its rows clear and its drag handles quiet.
+- The last sparkle icons are gone.
+
 ## 0.62.0.15
 ### New
 - Vesper opens with its mark drawing itself on black for a moment, then Spotify fades in.

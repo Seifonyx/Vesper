@@ -1,4 +1,5 @@
 #import "SGPageStyle.h"
+#import "SGRestartBar.h"
 #import "Core/SGCore.h"
 
 static UIFont *sg_titleFont, *sg_subtitleFont;
@@ -57,8 +58,12 @@ static CGFloat barsHeight(UIView *view) {
     return window.bounds.size.height - top;
 }
 
+CGFloat SGBarsHeight(UIView *view) {
+    return view.window ? barsHeight(view) : 0;
+}
+
 void SGInsetForBars(UITableView *table) {
-    CGFloat bottom = MAX(0, barsHeight(table) - table.safeAreaInsets.bottom);
+    CGFloat bottom = MAX(0, barsHeight(table) - table.safeAreaInsets.bottom) + SGRestartBarRoom();
     if (table.contentInset.bottom == bottom) return;
     UIEdgeInsets inset = table.contentInset;
     inset.bottom = bottom;

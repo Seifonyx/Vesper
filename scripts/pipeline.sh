@@ -146,21 +146,24 @@ rm -f "$ROOT/out/.info.plist"
 cyan -i "$IN" -o "$OUT" -f "${FILES[@]}" -l "$ROOT/out/.injection.plist" ${BUNDLE_ID:+-b "$BUNDLE_ID"} ${NAME:+-n "$NAME"} ${ICON:+-k "$ICON"} -w -s --overwrite
 rm -f "$ROOT/out/.injection.plist"
 
-echo "==> loading the App Group shim in the home screen widget"
-WIDGET_BIN="${APP_DIR}PlugIns/WidgetExtension.appex/WidgetExtension"
-if unzip -l "$OUT" "$WIDGET_BIN" >/dev/null 2>&1; then
-  PATCH="$(mktemp -d)"
-  unzip -q "$OUT" "$WIDGET_BIN" -d "$PATCH"
-  python3 "$ROOT/scripts/insert-dylib.py" "$PATCH/$WIDGET_BIN" @rpath/SpotifyGlassAppGroups.dylib
-  # Fakesigned again with its own entitlements, the way cyan -s left it, for TrollStore.
-  ldid -e "$PATCH/$WIDGET_BIN" > "$PATCH/ents.plist"
-  ldid -S"$PATCH/ents.plist" "$PATCH/$WIDGET_BIN"
-  OUT_ABS="$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")"
-  (cd "$PATCH" && zip -q "$OUT_ABS" "$WIDGET_BIN")
-  rm -rf "$PATCH"
-else
-  echo "    no WidgetExtension.appex in this IPA"
-fi
+echo "==> loading the App Group shim in the widgets"
+# Spotify's own widget, and Vesper's (in the Live Activity's extension), both read suites the app writes.
+for WIDGET_BIN in "${APP_DIR}PlugIns/WidgetExtension.appex/WidgetExtension" \
+                  "${APP_DIR}PlugIns/SpotifyGlassLiveActivity.appex/SpotifyGlassLiveActivity"; do
+  if unzip -l "$OUT" "$WIDGET_BIN" >/dev/null 2>&1; then
+    PATCH="$(mktemp -d)"
+    unzip -q "$OUT" "$WIDGET_BIN" -d "$PATCH"
+    python3 "$ROOT/scripts/insert-dylib.py" "$PATCH/$WIDGET_BIN" @rpath/SpotifyGlassAppGroups.dylib
+    # Fakesigned again with its own entitlements, the way cyan -s left it, for TrollStore.
+    ldid -e "$PATCH/$WIDGET_BIN" > "$PATCH/ents.plist"
+    ldid -S"$PATCH/ents.plist" "$PATCH/$WIDGET_BIN"
+    OUT_ABS="$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")"
+    (cd "$PATCH" && zip -q "$OUT_ABS" "$WIDGET_BIN")
+    rm -rf "$PATCH"
+  else
+    echo "    no $(basename "$WIDGET_BIN") in this IPA"
+  fi
+done
 
 echo "==> adding the alternate app icons"
 # A failure leaves the IPA as it was, without them; Mod > App icon then does not show.

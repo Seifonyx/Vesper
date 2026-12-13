@@ -9,6 +9,7 @@
 #import "Core/SGCore.h"
 #import "Settings/SGVesperArt.h"
 #import "SGRWords.h"
+#import "SGRTabular.h"
 
 static char kArtKey, kSaidKey;
 
@@ -136,13 +137,14 @@ static NSString *sayAs(UILabel *label, NSString *text) {
 
 %hook UILabel
 - (void)setText:(NSString *)text {
+    SGRTabularLabel(self, text);
     %orig(text.length >= 6 && text.length <= 90 ? sayAs(self, text) : text);
 }
 
 - (void)setAttributedText:(NSAttributedString *)text {
     NSString *plain = text.string;
     if (plain.length < 6 || plain.length > 90) {
-        %orig;
+        %orig(text.length ? SGRTabularText(text) : text);
         return;
     }
     NSString *words = sayAs(self, plain);

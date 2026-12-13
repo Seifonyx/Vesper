@@ -13,6 +13,7 @@ Vesper's identity across the app (0.62.0.15), with the real code, read back from
 - the share sign (`Settings/SGVesperArt.m` `SGVesperSigned`): the mark and "Vesper" in the lower right corner only;
 - the two-beat vibrations (`Shared/Haptics/SGFeedback.m`): save soft then firm, skip two light ticks;
 - one icon set (`Redesigned/Kit/SGRControlSymbols.m`): Spotify's buttons by word or identifier to system symbols;
-- the empty lists' pixel player (`SGVesperShowEmptyArt`).
+- the empty lists' pixel player (`SGVesperShowEmptyArt`);
+- figures that keep still (`Redesigned/Kit/SGRTabular.m`): a time or count keeps its width as its digits change.
 
-The screen is kept. Logs `identity checks: n of 8 right -- PASS`.
+The screen is kept. Logs `identity checks: n of 9 right -- PASS`.

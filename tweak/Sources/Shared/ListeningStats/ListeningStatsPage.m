@@ -162,7 +162,7 @@ UIViewController *SGListeningStatsPage(void) {
     SGModRow *allRecaps = SGWithSymbol(SGPageRow(@"All recaps", ^UIViewController *{ return SGAllRecapsPage(); }), @"sparkles.rectangle.stack");
     SGModRow *announceRecaps = SGSwitchRow(@"Announce recaps", @"Show when a new weekly, monthly or yearly recap is ready", SGKeyRecapAnnounce);
     SGModPage *page = [[SGModPage alloc] initWithTitle:@"Listening stats" intro:nil sections:@[
-        SGNotedSection(nil, @[SGSwitchRow(@"Record plays", nil, SGKeyListeningStats)],
+        SGNotedSection(nil, @[SGSwitchRow(@"Record plays", @"Counts what you play, on this iPhone only", SGKeyListeningStats)],
                        @"A play counts once it has run 30 seconds, or half of a shorter track. Everything stays on this phone."),
         SGSection(nil, periods),
         SGNotedSection(@"Recaps", @[playAsRecap, allRecaps, announceRecaps],

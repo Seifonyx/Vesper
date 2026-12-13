@@ -19,12 +19,15 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Navbar/Navbar.h"
 #import "Home.h"
+#import "Settings/SGVesperArt.h"
 
 // Tries at finding the tab's name before settling for the English one: a miss walks the window.
 static const NSUInteger kTitleTries = 8;
 
 static char kTitleKey, kTabKey, kStackWatchedKey, kVanishedKey, kLayoutKey;
 static __weak UILabel *sg_title;
+static __weak UILabel *sg_greeting;
+static char kGreetingKey, kPullKey;
 static __weak UIView *sg_face;
 static UIVisualEffectView *sg_bar;
 static CAGradientLayer *sg_barMask, *sg_barTint;
@@ -154,6 +157,7 @@ static void applyScroll(UIScrollView *list) {
     sg_scrollProgress = p;
     if (sg_bar && sg_bar.alpha != p) sg_bar.alpha = p;
     if (sg_title && sg_title.alpha != 1 - p) sg_title.alpha = 1 - p;
+    if (sg_greeting && sg_greeting.alpha != 1 - p) sg_greeting.alpha = 1 - p;
     if (sg_face) {
         BOOL visible = SGFlag(SGRKeyNavbarProfilePhoto, YES);
         CGFloat alpha = visible ? 1 - p : 0;
@@ -169,6 +173,22 @@ void SGRHomeProfilePhotoPreferenceChanged(void) {
     sg_face.alpha = visible ? 1 - sg_scrollProgress : 0;
     sg_face.userInteractionEnabled = visible && sg_scrollProgress < 0.5;
     sg_face.accessibilityElementsHidden = !visible;
+}
+
+#pragma mark - Vesper's greeting
+
+static UILabel *greetingIn(UIView *header) {
+    UILabel *greeting = objc_getAssociatedObject(header, &kGreetingKey);
+    if (!greeting) {
+        greeting = [UILabel new];
+        greeting.textColor = SGRSecondary();
+        greeting.userInteractionEnabled = NO;
+        greeting.adjustsFontSizeToFitWidth = YES;
+        greeting.minimumScaleFactor = 0.8;
+        objc_setAssociatedObject(header, &kGreetingKey, greeting, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (greeting.superview != header) [header addSubview:greeting];
+    return greeting;
 }
 
 static void layoutHeader(UIViewController *page) {
@@ -230,6 +250,24 @@ static void layoutHeader(UIViewController *page) {
     CGRect frame = CGRectMake(leading, round(CGRectGetMidY(stack.frame) - height / 2), MAX(0, trailing - leading), height);
     if (!CGRectEqualToRect(title.frame, frame)) title.frame = frame;
 
+    // The greeting over the title, its left edge with the title's; the header lets it stand above its own top.
+    UILabel *greeting = greetingIn(header);
+    NSString *line = SGRHomeGreeting(NSDate.date);
+    if (![greeting.text isEqualToString:line]) {
+        greeting.text = line;
+        SGLog(@"home: Vesper's greeting \"%@\" over the title", line);
+    }
+    UIFont *small = SGRFont(UIFontTextStyleSubheadline, UIFontWeightSemibold, UIContentSizeCategoryLarge);
+    if (![greeting.font isEqual:small]) greeting.font = small;
+    CGFloat greetingHeight = ceil(small.lineHeight);
+    CGRect greetingFrame = CGRectMake(leading, CGRectGetMinY(frame) - greetingHeight + 2, frame.size.width, greetingHeight);
+    if (!CGRectEqualToRect(greeting.frame, greetingFrame)) greeting.frame = greetingFrame;
+    header.clipsToBounds = NO;
+    header.superview.clipsToBounds = NO;
+    title.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", line, text];
+    greeting.isAccessibilityElement = NO;
+    sg_greeting = greeting;
+
     sg_title = title;
     sg_face = face;
     SGRHomeProfilePhotoPreferenceChanged();
@@ -262,16 +300,70 @@ static void layoutHeader(UIViewController *page) {
     objc_setAssociatedObject(page, &kLayoutKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+#pragma mark - pulling Home down
+
+// Pulled past its top, Home draws Vesper's mark stroke by stroke as it comes down (whole at kPullWhole points), and
+// while Spotify's own refresh runs the mark keeps drawing in place of its spinner, which is kept out of sight.
+static const CGFloat kPullWhole = 72, kPullMarkHeight = 26;
+
+static void pull(UIScrollView *list) {
+    SGVesperMarkView *mark = objc_getAssociatedObject(list, &kPullKey);
+    CGFloat over = -(list.contentOffset.y + list.adjustedContentInset.top);
+    UIRefreshControl *refresh = list.refreshControl;
+    BOOL refreshing = refresh.isRefreshing;
+    if (over <= 1 && !refreshing) {
+        if (mark && mark.alpha != 0) {
+            mark.alpha = 0;
+            [mark stopAnimating];
+        }
+        return;
+    }
+    if (!mark) {
+        mark = SGVesperSpinner(kPullMarkHeight, SGRPrimary());
+        mark.hidesWhenStopped = NO;
+        [mark stopAnimating];
+        mark.userInteractionEnabled = NO;
+        mark.accessibilityLabel = @"Refreshing";
+        objc_setAssociatedObject(list, &kPullKey, mark, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            SGLog(@"home: pull to refresh, Spotify's refresh control %@", refresh ? NSStringFromClass(refresh.class) : @"none (the mark draws as it is pulled)");
+        });
+    }
+    UIView *host = list.superview;
+    if (!host) return;
+    if (mark.superview != host) [host insertSubview:mark aboveSubview:list];
+    // Spotify's spinner gives way to the mark.
+    for (UIView *part in refresh.subviews) if (part.alpha != 0) part.alpha = 0;
+    CGSize size = mark.intrinsicContentSize;
+    if (size.width < 1) size = CGSizeMake(kPullMarkHeight * 1.6, kPullMarkHeight);
+    CGFloat top = CGRectGetMinY(list.frame) + list.adjustedContentInset.top;
+    CGFloat room = MAX(over, refreshing ? kPullWhole * 0.75 : 0);
+    mark.bounds = (CGRect){CGPointZero, size};
+    mark.center = CGPointMake(CGRectGetMidX(list.frame), top + room / 2);
+    mark.alpha = MIN(1, room / (kPullWhole * 0.5));
+    if (refreshing) {
+        if (!mark.isDrawing) {
+            [mark startAnimating];
+            SGLog(@"home: refreshing, Vesper's mark drawing in place of Spotify's spinner");
+        }
+    } else {
+        if (mark.isDrawing) [mark stopAnimating];
+        mark.progress = MIN(1, over / kPullWhole);
+    }
+}
+
 // The page's own list is the one collection view with no other inside which it sits: the shelves are nested in it.
 %hook _TtC16Home_CarouselKit29TouchCancellingCollectionView
 - (void)layoutSubviews {
     %orig;
     UIScrollView *list = (UIScrollView *)self;
-    if (list.bounds.size.height < 300 || !sg_bar) return;
+    if (list.bounds.size.height < 300) return;
     for (UIView *v = list.superview; v; v = v.superview) {
         if ([v isKindOfClass:UICollectionView.class]) return;
     }
-    applyScroll(list);
+    pull(list);
+    if (sg_bar) applyScroll(list);
 }
 %end
 

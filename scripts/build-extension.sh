@@ -18,6 +18,7 @@ SHARED="$ROOT/tweak/Sources/Shared/LiveActivity/LiveActivityShared.swift"
 SHORTCUTS="$ROOT/tweak/Sources/Shared/LiveActivity/AppShortcuts.swift"
 WIDGET="$ROOT/extension/LiveActivity/LiveActivityWidget.swift"
 MARK="$ROOT/extension/LiveActivity/VesperMark.swift"
+HOME_WIDGET="$ROOT/extension/LiveActivity/VesperWidget.swift"
 
 SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
 TOOLCHAIN="$(dirname "$(dirname "$(dirname "$(xcrun --find swiftc)")")")"
@@ -48,8 +49,9 @@ metadata() {
 
 echo "==> building $NAME.appex"
 xcrun --sdk iphoneos swiftc -O -wmo -parse-as-library -target arm64-apple-ios17.0 -module-name "$NAME" \
-  -Xlinker -e -Xlinker _NSExtensionMain -o "$APPEX/$NAME" "$SHARED" "$WIDGET" "$MARK"
-metadata "$NAME" 17.0 "$APPEX" "$SHARED" "$WIDGET" "$MARK"
+  -Xlinker -e -Xlinker _NSExtensionMain -Xlinker -rpath -Xlinker @executable_path/../../Frameworks \
+  -o "$APPEX/$NAME" "$SHARED" "$WIDGET" "$MARK" "$HOME_WIDGET"
+metadata "$NAME" 17.0 "$APPEX" "$SHARED" "$WIDGET" "$MARK" "$HOME_WIDGET"
 
 sed -e "s/HOST_BUNDLE_ID/$(plutil -extract CFBundleIdentifier raw -o - "$HOST_PLIST")/" \
     -e "s/HOST_SHORT_VERSION/$(plutil -extract CFBundleShortVersionString raw -o - "$HOST_PLIST")/" \

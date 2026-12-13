@@ -1862,7 +1862,7 @@ static BOOL lyricsAreForeign(NSArray<SGKaraokeLine *> *lines, NSString *language
             });
         }
         if (gemini) {
-            offer(@"Translate with Gemini", @"sparkles", @"Sends the lyrics to Google",
+            offer(@"Translate with Gemini", @"character.bubble", @"Sends the lyrics to Google",
                   ^(NSArray<SGKaraokeLine *> *lines, NSString *track, NSString *to, SGRTranslated progress, SGRTranslated done) {
                 SGLyricsTranslateWithGemini(track, lines, to, done);
             });

@@ -3,7 +3,8 @@
 #define SGRKeyNavbar @"spotifyglass.redesign.navbar"
 // Icons only on the glass bar. Off unless set; applies as soon as the bar lays out again.
 #define SGRKeyNavbarHideLabels @"spotifyglass.redesign.navbar.hideLabels"
-#define SGRKeyNavbarAppleIcons @"spotifyglass.redesign.navbar.appleIcons"
+// Vesper's own icons for Spotify's tabs, outlined and filled for the chosen one. On unless set.
+#define SGRKeyNavbarVesperIcons @"spotifyglass.redesign.navbar.vesperIcons"
 #define SGRKeyNavbarProfilePhoto @"spotifyglass.redesign.navbar.profilePhoto"
 #define SGRKeyNavbarBottomGradient @"spotifyglass.redesign.navbar.bottomGradient"
 // Whether a page's scroll minimizes the glass bar: its first and last tab stay as two round buttons and the now
@@ -38,6 +39,9 @@ void SGRNavbarPlaceProfilePhoto(UIView *face, UIView *header, CGFloat inset);
 void SGRNavbarRefreshProfilePhotos(void);
 NSString *SGRNavbarDefaultIcon(NSString *stockID);
 BOOL SGRNavbarEntryHasCustomIcon(NSDictionary *entry);
+// TabBar.x: the symbol Vesper's icons draw for one of Spotify's tabs (by its label, any case), its outlined look; nil
+// for a tab it has none for.
+NSString *SGRVesperTabSymbol(NSString *title);
 
 UIViewController *SGRNavbarSettingsPage(void);   // the tab editor, in Mod Settings
 UIViewController *SGRNavbarEditorPage(void);     // the tab editor alone, for the welcome tour

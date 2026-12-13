@@ -3,6 +3,7 @@
 #import "Settings/SGModPage.h"
 #import "Settings/SGVesperArt.h"
 #import "About.h"
+#import "Report.h"
 #import "App/TestRunner/TestRunner.h"
 #import "Relaunch.h"
 #import "App/Onboarding/Onboarding.h"
@@ -129,6 +130,10 @@ UIViewController *SGAboutPage(void) {
         SGStatRow(@"Version", ^NSString *{ return @(SG_VERSION); }),
         SGStatRow(@"Spotify", ^NSString *{ return spotify; }),
     ])];
+    // Send a report: the log and the setup, straight to the developer (Report.x), in place of a phone test.
+    [sections addObject:SGSection(nil, @[withSymbol(SGActionRow(@"Send a report", @"Your log and settings, so something odd can be fixed", ^{
+        SGShowReport(nil, nil);
+    }), @"paperplane")])];
     SGModRow *appIcon = SGAppIconRow();
     if (appIcon) [sections addObject:SGSection(nil, @[withSymbol(appIcon, @"app")])];
     [sections addObjectsFromArray:@[

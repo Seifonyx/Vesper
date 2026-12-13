@@ -374,6 +374,14 @@ static SGModRow *opacitySlider(NSString *title, NSString *key, BOOL (^visible)(v
     return row;
 }
 
+
+static void playerScreen(CGRect s) {
+    SGPreviewCover(SGPreviewRect(s, 0.14, 0.12, 0.72, 0.4), 4);
+    SGPreviewFill(SGPreviewRect(s, 0.1, 0.57, 0.5, 0.035), 0.9, 1.5);
+    SGPreviewFill(SGPreviewRect(s, 0.1, 0.62, 0.35, 0.025), 0.4, 1);
+    SGPreviewFill(SGPreviewRect(s, 0.1, 0.69, 0.8, 0.012), 0.3, 0.5);
+}
+
 UIViewController *SGRPlayerSettingsPage(NSArray *more) {
     SGRPlayerVolumeOn();
     SGRPlayerShowcase *showcase = [[SGRPlayerShowcase alloc] initWithFrame:CGRectMake(0, 0, 320, kCardMinHeight)];
@@ -557,33 +565,64 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
                        SGOptionRow(@"Lyrics line under the cover", @"One line of the song as it plays", SGRKeyPlayerLyricLine),
                        SGOptionRow(@"Music app top bar", @"Grabber at the top, ⋯ beside the title", SGRKeyPlayerMusicTop),
                        SGOptionRow(@"Music app icons", @"Shuffle, repeat, devices and queue", SGRKeyPlayerMusicIcons),
-                       SGSwitchRow(@"Glass behind the top bar", @"On the close, context and ⋯ buttons", SGRKeyPlayerHeaderGlass),
+                       SGWithPreview(SGSwitchRow(@"Glass behind the top bar", @"On the close, context and ⋯ buttons", SGRKeyPlayerHeaderGlass), ^(CGRect s, BOOL on) {
+                           playerScreen(s);
+                           SGPreviewControls(s, 0.8, YES, nil);
+                           CGFloat y = s.origin.y + 0.05 * s.size.height;
+                           if (on) {
+                               SGPreviewCircle(CGPointMake(s.origin.x + 8, y), 5, 0.22);
+                               SGPreviewCircle(CGPointMake(CGRectGetMaxX(s) - 8, y), 5, 0.22);
+                           }
+                           SGPreviewFill(CGRectMake(s.origin.x + 6, y - 1, 4, 2), 0.9, 1);
+                           SGPreviewFill(CGRectMake(CGRectGetMaxX(s) - 10, y - 1, 4, 2), 0.9, 1);
+                       }),
                        SGOptionRow(@"Glass queue and device panels", @"Keep the Liquid Glass background when pulled up", SGRKeyGlassSheets),
                        SGOptionRow(@"Show Sing button", @"Karaoke control in the player lyrics", SGRKeyPlayerKaraokeButton),
                        SGOptionRow(@"Show Translate button", @"Pronunciation and translation in the player lyrics", SGRKeyPlayerTranslateButton),
-                       SGOptionRow(@"Show volume slider", @"Off by default", SGRKeyPlayerVolume),
+                       SGWithPreview(SGOptionRow(@"Show volume slider", @"A slider for the volume under the controls", SGRKeyPlayerVolume), ^(CGRect s, BOOL on) {
+                           playerScreen(s);
+                           SGPreviewControls(s, 0.78, YES, nil);
+                           if (on) {
+                               SGPreviewFill(SGPreviewRect(s, 0.16, 0.9, 0.68, 0.014), 0.25, 0.5);
+                               SGPreviewFill(SGPreviewRect(s, 0.16, 0.9, 0.42, 0.014), 0.9, 0.5);
+                           }
+                       }),
                        SGOptionRow(@"Match time slider", @"Align its width and track with song progress", SGRKeyPlayerVolumeMatchSlider),
-                       SGOptionRow(@"Follow the cover", nil, SGRKeyPlayerFollowsCover)],
-                       @"The volume slider controls this iPhone, or the speaker while Spotify plays on another device. "
-                       @"Follow the cover paints the like, shuffle and repeat in the color of the song playing."),
+                       SGWithPreview(SGOptionRow(@"Follow the cover", @"Paints like, shuffle and repeat in the song's colour", SGRKeyPlayerFollowsCover), ^(CGRect s, BOOL on) {
+                           playerScreen(s);
+                           UIColor *tint = on ? [UIColor colorWithRed:0.78 green:0.55 blue:0.66 alpha:1] : nil;
+                           SGPreviewControls(s, 0.8, YES, tint);
+                           SGPreviewFillColor(SGPreviewRect(s, 0.8, 0.57, 0.1, 0.05), tint ?: [UIColor colorWithWhite:1 alpha:0.9], 1.5);
+                       })],
+                       @"The volume slider controls this iPhone, or the speaker while Spotify plays on another device."),
         SGNotedSection(@"Hide", @[
-                       SGHideRow(@"Shuffle button", nil, SGRKeyPlayerHideShuffle),
-                       SGHideRow(@"Repeat button", nil, SGRKeyPlayerHideRepeat),
-                       SGHideRow(@"Switch to video chip", @"Over the title on tracks with a music video", SGRKeyPlayerHideVideoSwitch)],
-                       @"Applies after you restart Spotify."),
+                       SGWithPreview(SGHideRow(@"Shuffle button", @"Takes shuffle off the left of the controls", SGRKeyPlayerHideShuffle), ^(CGRect s, BOOL on) {
+                           playerScreen(s);
+                           SGPreviewControls(s, 0.8, NO, nil);
+                           CGFloat cy = s.origin.y + 0.8 * s.size.height;
+                           if (!on) SGPreviewFill(CGRectMake(s.origin.x + 5, cy - 2, 6, 4), 0.9, 1);
+                           SGPreviewFill(CGRectMake(CGRectGetMaxX(s) - 11, cy - 2, 6, 4), 0.35, 1);
+                       }),
+                       SGWithPreview(SGHideRow(@"Repeat button", @"Takes repeat off the right of the controls", SGRKeyPlayerHideRepeat), ^(CGRect s, BOOL on) {
+                           playerScreen(s);
+                           SGPreviewControls(s, 0.8, NO, nil);
+                           CGFloat cy = s.origin.y + 0.8 * s.size.height;
+                           SGPreviewFill(CGRectMake(s.origin.x + 5, cy - 2, 6, 4), 0.35, 1);
+                           if (!on) SGPreviewFill(CGRectMake(CGRectGetMaxX(s) - 11, cy - 2, 6, 4), 0.9, 1);
+                       }),
+                       SGHideRow(@"Switch to video chip", @"Over the title on tracks with a music video", SGRKeyPlayerHideVideoSwitch)], nil),
         SGNotedSection(@"Mini player", SGRNowPlayingBarRows(),
-                       @"Apple Music style moves the now playing bar in between two tabs as you scroll down. "
-                       @"The device button and moving background settings apply after you restart Spotify."), nil];
+                       @"Apple Music style moves the now playing bar in between two tabs as you scroll down."), nil];
     if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
         SGModRow *lyricsBeside = SGOptionRow(@"Lyrics beside the cover", @"Side by side when the player is wide enough", SGRKeyPlayerLyricsBeside);
         lyricsBeside.waitsOn = SGRKeyPlayerFullScreen;
         [sections addObject:SGNotedSection(@"iPad", @[
             SGOptionRow(@"Open player full screen", @"Cover the iPad screen instead of a side panel", SGRKeyPlayerFullScreen),
             lyricsBeside,
-        ], @"Applies after you restart Spotify.")];
+        ], nil)];
     }
     [sections addObjectsFromArray:more];
-    NSString *footer = @"From the player's ⋯ menu, any background takes effect immediately. The background and opacity settings apply live; volume controls apply after you restart Spotify.";
+    NSString *footer = @"From the player's ⋯ menu, any background takes effect immediately. The background and opacity settings apply live.";
     SGRPlayerPage *page = [[SGRPlayerPage alloc] initWithTitle:@"Player" intro:nil sections:sections footer:footer];
     weakPage = page;
     page.showcase = showcase;

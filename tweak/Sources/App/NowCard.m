@@ -22,7 +22,7 @@
     _title.textColor = UIColor.whiteColor;
     _title.text = row.title;
     _value = [UILabel new];
-    _value.font = [UIFont systemFontOfSize:15];
+    _value.font = [UIFont monospacedDigitSystemFontOfSize:15 weight:UIFontWeightRegular];
     _value.textColor = SGGrey();
     _value.textAlignment = NSTextAlignmentRight;
     UIImageSymbolConfiguration *small = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightSemibold];

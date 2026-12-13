@@ -7,5 +7,5 @@ UIViewController *SGRSearchSettingsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Search"
                                       intro:nil
                                    sections:@[SGSection(nil, @[videos])]
-                                     footer:@"Changes apply after restarting Spotify."];
+                                     footer:nil];
 }

@@ -375,7 +375,7 @@ UIViewController *SGAllRecapsPage(void) {
         }), @"calendar.badge.clock"),
         SGWithSymbol(SGActionRow(@"Yearly Recap", @"Your past 365 days as an interactive story", ^{
             SGPolarPresentRecapForRange(@"Yearly Recap", @"Past 365 days", now - 365 * kDay, 0);
-        }), @"sparkles"),
+        }), @"calendar"),
         SGWithSymbol(SGActionRow(@"All-Time Recap", @"Every play in your listening history", ^{
             SGPolarPresentRecapForRange(@"All-Time Recap", @"All recorded history", 0, 0);
         }), @"infinity"),

@@ -176,7 +176,7 @@ static SGModSection *karaokeSection(void) {
 @end
 
 UIViewController *SGSpatialVoiceSettingsPage(void) {
-    SGModRow *spatial = SGOptionRow(@"Spatial voice", nil, SGKeySingSpatial);
+    SGModRow *spatial = SGOptionRow(@"Spatial voice", @"Your voice placed around you in AirPods", SGKeySingSpatial);
     __block __weak SGSpatialVoicePage *page;
     spatial.changed = ^(BOOL on) {
         SGSetSingSpatial(on);

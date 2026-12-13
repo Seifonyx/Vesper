@@ -236,6 +236,24 @@ static void runAction(NSString *action) {
     SGLog(@"live activity: %@ -> %@", action, result);
 }
 
+// The intents' taps (the Live Activity's and the home screen widget's, VesperWidget.swift), acted on whether or not the
+// Live Activity is on: the widget's buttons are the same intents.
+static void observeIntents(void) API_AVAILABLE(ios(17.0)) {
+    static dispatch_once_t observing;
+    dispatch_once(&observing, ^{
+        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+        [center addObserverForName:@"SGLiveActivityPlay" object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            if ([note.object isKindOfClass:NSString.class]) playQueued(note.object);
+        }];
+        // The new state goes out at once rather than on the next tick, the card being slow enough to redraw.
+        [center addObserverForName:@"SGLiveActivityAction" object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            if (![note.object isKindOfClass:NSString.class]) return;
+            runAction(note.object);
+            if (sg_timer) tick();
+        }];
+    });
+}
+
 void SGSetLiveActivityEnabled(BOOL on) {
     if (@available(iOS 17.0, *)) {
         [sg_timer invalidate];
@@ -248,19 +266,7 @@ void SGSetLiveActivityEnabled(BOOL on) {
             SGLog(@"live activity: off");
             return;
         }
-        static dispatch_once_t observing;
-        dispatch_once(&observing, ^{
-            NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
-            [center addObserverForName:@"SGLiveActivityPlay" object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-                if ([note.object isKindOfClass:NSString.class]) playQueued(note.object);
-            }];
-            // The new state goes out at once rather than on the next tick, the card being slow enough to redraw.
-            [center addObserverForName:@"SGLiveActivityAction" object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-                if (![note.object isKindOfClass:NSString.class]) return;
-                runAction(note.object);
-                if (sg_timer) tick();
-            }];
-        });
+        observeIntents();
         startTimer(kTick);
         SGLog(@"live activity: on");
     }
@@ -274,6 +280,7 @@ void SGSetLiveActivityEnabled(BOOL on) {
         BOOL on = SGFlag(SGKeyLiveActivity, NO);
         // Off, one left from a launch before the switch went off is ended.
         dispatch_async(dispatch_get_main_queue(), ^{
+            observeIntents();
             if (on) SGSetLiveActivityEnabled(YES);
             else [SGLiveActivityBridge end];
         });

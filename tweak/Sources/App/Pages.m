@@ -92,7 +92,7 @@ static SGModRow *unavailableRow(void) {
 // rows where they act: this switch on the page, Home's own on Home, colour and type on their page).
 SGModRow *SGLookRow(void) {
     if (!SGRedesignAvailable()) return unavailableRow();
-    SGModRow *redesign = SGOptionRow(@"Redesigned UI", nil, SGKeyRedesign);
+    SGModRow *redesign = SGOptionRow(@"Redesigned UI", @"Vesper's own Liquid Glass look, on iOS 26", SGKeyRedesign);
     redesign.glows = YES;
     redesign.info = SGRedesignedUIInfo;
     redesign.changed = ^(BOOL on) {
@@ -109,7 +109,7 @@ UIViewController *SGAppearanceSettingsPage(void) {
     else [rows addObjectsFromArray:SGNativeAppearanceRows()];
     [rows addObjectsFromArray:SGAppFontRows()];
     [rows addObject:sidebarBadgeTextRow()];
-    SGModSection *section = SGNotedSection(nil, rows, @"Some changes apply after you restart Spotify.");
+    SGModSection *section = SGSection(nil, rows);
     return [[SGModPage alloc] initWithTitle:@"Colour & type" intro:nil sections:@[section] footer:nil];
 }
 
@@ -183,12 +183,12 @@ UIViewController *SGPlayerSettingsPage(void) {
     if (!native) {
         [browsing addObject:SGWithSymbol(SGSwitchRow(@"Upcoming concerts", @"Show an artist's tour dates under their name", SGKeyConcerts), @"ticket")];
     }
-    [sections addObject:SGNotedSection(@"Browsing", browsing, @"Applies after you restart Spotify.")];
+    [sections addObject:SGSection(@"Browsing", browsing)];
     [sections addObject:SGNotedSection(@"Last.fm", SGLastFMRows(),
         @"Uses your own Last.fm API account; the key, the secret and the sign-in stay in this iPhone's Keychain.")];
     [sections addObject:SGNotedSection(@"Lossless", @[
         SGOptionRow(@"Lossless files", @"Play matching FLAC or ALAC files instead of Spotify's stream", SGKeyLossless),
-    ], @"Put matching files in Files › Spotify › Lossless. Applies after you restart Spotify.")];
+    ], @"Put matching files in Files › Spotify › Lossless.")];
     if (!native) return SGRPlayerSettingsPage(sections);
     if (native) [sections addObjectsFromArray:SGNativePlayerScreenSections()];
     return [[SGModPage alloc] initWithTitle:@"Player" intro:SGRestartNote sections:sections footer:nil];

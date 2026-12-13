@@ -3,11 +3,38 @@
 #import "SGPageStyle.h"
 #import "SGGlowSwitch.h"
 #import "Core/SGCore.h"
+#import <objc/runtime.h>
 
-NSString *const SGRestartNote = @"Changes apply after you restart Spotify.";
+// The restart bar (SGRestartBar.h) says when a change waits for a restart, so a page no longer does.
+NSString *const SGRestartNote = nil;
 
 @implementation SGModRow
 @end
+
+// The row under a switch with a preview, in the same card: one per switch, kept on it so the page's lists compare
+// equal from one look to the next.
+@interface SGModPreviewRow : SGModRow
+@property (nonatomic, weak) SGModRow *owner;
+@end
+
+@implementation SGModPreviewRow
+@end
+
+static char kPreviewRowKey;
+
+static SGModPreviewRow *previewRowOf(SGModRow *row) {
+    SGModPreviewRow *preview = objc_getAssociatedObject(row, &kPreviewRowKey);
+    if (!preview) {
+        preview = [SGModPreviewRow new];
+        preview.owner = row;
+        objc_setAssociatedObject(row, &kPreviewRowKey, preview, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return preview;
+}
+
+static BOOL previewShowsOn(SGModRow *row) {
+    return row.flag ? (SGFlagOverride(row.key) && [SGFlagOverride(row.key) boolValue] != row.forceOff) : SGFlag(row.key, row.defaultOn);
+}
 
 @implementation SGModSection
 @end
@@ -245,6 +272,8 @@ SGModRow *SGWithSymbol(SGModRow *row, NSString *symbol) {
     return row;
 }
 
+static UIFont *tabular(UIFont *font);
+
 // A row's chevron; Spotify's is larger and in its grey.
 static UIImageView *chevronView(BOOL spotify) {
     UIImageView *chevron = spotify ? SGSymbolView(@"chevron.right", 15, UIImageSymbolWeightSemibold, 20)
@@ -255,7 +284,8 @@ static UIImageView *chevronView(BOOL spotify) {
 
 static UIView *valueAndChevron(NSString *text, BOOL spotify) {
     UILabel *label = [UILabel new];
-    label.font = spotify ? SGSpotifySubtitleFont() : SGTitleFont();
+    // Values change in place (a count, a time): figures that keep still.
+    label.font = tabular(spotify ? SGSpotifySubtitleFont() : SGTitleFont());
     label.textColor = spotify ? SGSpotifyGrey() : SGGrey();
     label.text = text;
     [label sizeToFit];
@@ -419,6 +449,7 @@ static const CGFloat kSliderTop = 12, kSliderLine = 18, kSliderSubtitle = 14, kS
 #pragma mark - the progress bar
 
 static const NSInteger kProgressTag = 0x5347;
+static const NSInteger kPreviewTag = 0x5350;
 
 static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
     UIProgressView *bar = (UIProgressView *)[cell viewWithTag:kProgressTag];
@@ -505,7 +536,11 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
     NSMutableArray<NSArray<SGModRow *> *> *shown = [NSMutableArray arrayWithCapacity:_sections.count];
     for (SGModSection *s in _sections) {
         NSMutableArray<SGModRow *> *rows = [NSMutableArray arrayWithCapacity:s.rows.count];
-        for (SGModRow *row in s.rows) if (!SGModRowFixed(row) && (!row.visible || row.visible())) [rows addObject:row];
+        for (SGModRow *row in s.rows) {
+            if (SGModRowFixed(row) || (row.visible && !row.visible())) continue;
+            [rows addObject:row];
+            if (row.preview && row.key) [rows addObject:previewRowOf(row)];
+        }
         [shown addObject:rows];
     }
     return shown;
@@ -635,6 +670,7 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
 // A slider row is laid out by hand; every other row sizes itself.
 - (CGFloat)tableView:(UITableView *)table heightForRowAtIndexPath:(NSIndexPath *)path {
     SGModRow *row = [self rowAt:path];
+    if ([row isKindOfClass:SGModPreviewRow.class]) return SGPreviewPair.height;
     return row.number ? [SGModSliderCell heightFor:row] : UITableViewAutomaticDimension;
 }
 
@@ -662,6 +698,7 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
     SGModRow *row = [self rowAt:path];
+    if ([row isKindOfClass:SGModPreviewRow.class]) return [self previewCellFor:(SGModPreviewRow *)row in:table];
     // A row waiting on a switch that is off is dimmed and cannot be used until it is on.
     BOOL waiting = row.waitsOn && !SGFlag(row.waitsOn, NO);
     if (row.number) {
@@ -692,7 +729,8 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
     cell.contentConfiguration = content;
     if (self.spotifyStyle) SGSpotifyStyleCell(cell);
     BOOL leading = row.symbol || row.image;
-    cell.separatorInset = UIEdgeInsetsMake(0, leading ? 54 : 16, 0, 0);
+    // A switch with its preview under it: no line between the two, they are one setting.
+    cell.separatorInset = UIEdgeInsetsMake(0, row.preview && row.key ? table.bounds.size.width : leading ? 54 : 16, 0, 0);
     showProgress(cell, row, NO);
 
     if (row.key) {
@@ -727,7 +765,7 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
         cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     } else if (row.value) {
         UILabel *label = [UILabel new];
-        label.font = self.spotifyStyle ? SGSpotifySubtitleFont() : SGTitleFont();
+        label.font = tabular(self.spotifyStyle ? SGSpotifySubtitleFont() : SGTitleFont());
         label.textColor = self.spotifyStyle ? SGSpotifyGrey() : SGGrey();
         label.text = row.value();
         [label sizeToFit];
@@ -744,8 +782,49 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
     return cell;
 }
 
+- (UITableViewCell *)previewCellFor:(SGModPreviewRow *)preview in:(UITableView *)table {
+    UITableViewCell *cell = [table dequeueReusableCellWithIdentifier:@"preview"];
+    if (!cell) {
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"preview"];
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        SGPreviewPair *pair = [[SGPreviewPair alloc] initWithFrame:cell.contentView.bounds];
+        pair.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        pair.tag = kPreviewTag;
+        [cell.contentView addSubview:pair];
+    }
+    cell.backgroundColor = self.spotifyStyle ? UIColor.clearColor : SGCardBackground();
+    SGPreviewPair *pair = (SGPreviewPair *)[cell.contentView viewWithTag:kPreviewTag];
+    SGModRow *owner = preview.owner;
+    if (pair.draw != owner.preview) pair.draw = owner.preview;
+    pair.on = owner ? previewShowsOn(owner) : NO;
+    pair.accessibilityLabel = [NSString stringWithFormat:@"%@: before and after", owner.title ?: @""];
+    BOOL waiting = owner.waitsOn && !SGFlag(owner.waitsOn, NO);
+    cell.alpha = waiting ? 0.4 : 1.0;
+    return cell;
+}
+
+// The preview under a switch follows it as it is flipped.
+- (void)showPreviewOf:(SGModRow *)row {
+    if (!row.preview) return;
+    for (UITableViewCell *cell in self.tableView.visibleCells) {
+        NSIndexPath *path = [self.tableView indexPathForCell:cell];
+        if (!path || [self rowAt:path] != previewRowOf(row)) continue;
+        SGPreviewPair *pair = (SGPreviewPair *)[cell.contentView viewWithTag:kPreviewTag];
+        [UIView animateWithDuration:0.25 animations:^{
+            pair.on = previewShowsOn(row);
+            [pair layoutIfNeeded];
+        }];
+        SGLog(@"settings: %@'s preview shows %@", row.title, pair.on ? @"On" : @"Off");
+    }
+}
+
+- (BOOL)tableView:(UITableView *)table shouldHighlightRowAtIndexPath:(NSIndexPath *)path {
+    return ![[self rowAt:path] isKindOfClass:SGModPreviewRow.class];
+}
+
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
     SGModRow *row = [self rowAt:path];
+    if ([row isKindOfClass:SGModPreviewRow.class]) return;
     if (flagRowLocked(row)) {
         [table deselectRowAtIndexPath:path animated:YES];
         [self explainLock];
@@ -794,6 +873,7 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
     if (row.flag) SGSetFlagOverride(row.key, on ? @(!row.forceOff) : nil);
     else SGSetEnabled(row.key, on);
     if (row.changed) row.changed(on);
+    [self showPreviewOf:row];
     NSTimeInterval wait = [toggle isKindOfClass:SGGlowSwitch.class] ? 0.45 : 0;
     void (^reload)(void) = ^{
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self.tableView reloadData]; });

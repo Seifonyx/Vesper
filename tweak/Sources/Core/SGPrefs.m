@@ -76,9 +76,22 @@ BOOL SGHidden(NSString *key) {
     return SGFlag(key, NO);
 }
 
+static void (^sg_prefWatcher)(NSString *key, id before);
+
+void SGWatchPrefChanges(void (^watcher)(NSString *key, id before)) {
+    sg_prefWatcher = [watcher copy];
+}
+
+static void tellWatcher(NSString *key, id before) {
+    void (^watcher)(NSString *, id) = sg_prefWatcher;
+    if (watcher && key) watcher(key, before);
+}
+
 void SGSetEnabled(NSString *key, BOOL on) {
     if (SGLookFixed(key)) return;
+    id before = [NSUserDefaults.standardUserDefaults objectForKey:key];
     [NSUserDefaults.standardUserDefaults setBool:on forKey:key];
+    tellWatcher(key, before);
 }
 
 NSInteger SGInt(NSString *key, NSInteger fallback) {
@@ -89,7 +102,9 @@ NSInteger SGInt(NSString *key, NSInteger fallback) {
 
 void SGSetInt(NSString *key, NSInteger value) {
     if (SGLookFixed(key)) return;
+    id before = [NSUserDefaults.standardUserDefaults objectForKey:key];
     [NSUserDefaults.standardUserDefaults setInteger:value forKey:key];
+    tellWatcher(key, before);
 }
 
 NSString *const SGFlagOverridePrefix = @"spotifyglass.flag.";
@@ -100,8 +115,10 @@ id SGFlagOverride(NSString *key) {
 
 void SGSetFlagOverride(NSString *key, id value) {
     key = [SGFlagOverridePrefix stringByAppendingString:key];
+    id before = [NSUserDefaults.standardUserDefaults objectForKey:key];
     if (value) [NSUserDefaults.standardUserDefaults setObject:value forKey:key];
     else [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
+    tellWatcher(key, before);
 }
 
 void SGMigrateKey(NSString *from, NSString *to) {

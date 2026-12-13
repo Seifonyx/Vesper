@@ -14,7 +14,9 @@
 //   6 vibrations: a save is soft then firm 70 ms later, a skip two light ticks 45 ms apart; other taps are single
 //   7 one icon set: Spotify's buttons by word or identifier get system symbols that exist; Follow keeps Spotify's
 //   8 empty lists: the pixel player above an empty list, gone when it fills, a page's own header left alone
-// The screen is kept ("keep the screenshot"). Logs "identity checks: n of 8 right -- PASS".
+//   9 figures that keep still: a label given a time (1:11, then 0:00) or a count keeps its width as the digits change,
+//     an attributed time too; a label of words keeps its font
+// The screen is kept ("keep the screenshot"). Logs "identity checks: n of 9 right -- PASS".
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import "Settings/SGVesperArt.h"
@@ -22,6 +24,7 @@
 #import "Redesigned/Kit/SGRLoadingMark.h"
 #import "Redesigned/Kit/SGRSaveCheck.h"
 #import "Redesigned/Kit/SGRWords.h"
+#import "Redesigned/Kit/SGRTabular.h"
 #import "Redesigned/Kit/SGRControlSymbols.h"
 #import "Shared/Haptics/Haptics.h"
 
@@ -368,17 +371,47 @@ static const uint8_t *pixel(Bitmap map, NSInteger x, NSInteger y) {
                 check(shown && centred && ownKept && goneWhenFilled && table.tableHeaderView,
                       [NSString stringWithFormat:@"empty list: pixel player shown %d centred %d, gone once filled %d, a page's own header kept %d",
                                                  shown, centred, goneWhenFilled, ownKept]);
-                [self finish];
+                [self checkFigures];
             });
         });
     });
+}
+
+#pragma mark - 9 figures
+
+static CGFloat widthOf(UILabel *label, NSString *text) {
+    label.text = text;
+    [label sizeToFit];
+    return label.bounds.size.width;
+}
+
+- (void)checkFigures {
+    UILabel *time = [UILabel new];
+    time.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+    CGFloat ones = widthOf(time, @"1:11"), zeros = widthOf(time, @"0:00");
+    UILabel *plain = [UILabel new];
+    UIFont *plainFont = [UIFont systemFontOfSize:15];
+    plain.font = plainFont;
+    plain.text = @"Good morning 2";
+    UILabel *rich = [UILabel new];
+    rich.attributedText = [[NSAttributedString alloc] initWithString:@"-1:11" attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:13]}];
+    [rich sizeToFit];
+    CGFloat richOnes = rich.bounds.size.width;
+    rich.attributedText = [[NSAttributedString alloc] initWithString:@"-0:00" attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:13]}];
+    [rich sizeToFit];
+    CGFloat richZeros = rich.bounds.size.width;
+    BOOL kinds = SGRIsFigure(@"2:47") && SGRIsFigure(@"12%") && SGRIsFigure(@"1,204") && !SGRIsFigure(@"3 songs") && !SGRIsFigure(@"Queue");
+    check(fabs(ones - zeros) < 0.5 && fabs(richOnes - richZeros) < 0.5 && plain.font == plainFont && kinds,
+          [NSString stringWithFormat:@"figures: 1:11 %.1f pt and 0:00 %.1f pt wide, attributed %.1f and %.1f, words keep their font %d, "
+                                     "figures told from words %d", ones, zeros, richOnes, richZeros, plain.font == plainFont, kinds]);
+    [self finish];
 }
 
 - (void)finish {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         NSLog(@"[harness] keep the screenshot");
         NSLog(@"[harness] identity checks: %lu of %lu right -- %@", (unsigned long)(checks - failures), (unsigned long)checks,
-              failures || checks != 8 ? @"FAIL" : @"PASS");
+              failures || checks != 9 ? @"FAIL" : @"PASS");
     });
 }
 @end

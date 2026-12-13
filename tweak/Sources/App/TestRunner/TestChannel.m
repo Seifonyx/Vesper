@@ -297,8 +297,13 @@ static void sendVideos(NSArray<NSDictionary *> *videos, NSUInteger index, NSNumb
     }] resume];
 }
 
-// Sent: the run is no longer remembered. Not sent: it stays, to be sent again.
+// Sent: the run is no longer remembered. Not sent: it stays, to be sent again. `done` (any queue) says which.
+static void uploadResultsThen(NSString *token, NSString *name, NSString *path, void (^done)(BOOL sent));
 static void uploadResults(NSString *token, NSString *name, NSString *path) {
+    uploadResultsThen(token, name, path, nil);
+}
+
+static void uploadResultsThen(NSString *token, NSString *name, NSString *path, void (^done)(BOOL sent)) {
     NSDateFormatter *format = [NSDateFormatter new];
     format.dateFormat = @"yyyyMMdd-HHmmss";
     format.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
@@ -335,6 +340,7 @@ static void uploadResults(NSString *token, NSString *name, NSString *path) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (sent && [pendingRun()[@"file"] isEqualToString:path.lastPathComponent]) setPending(nil);
                 sg_busy = NO;
+                if (done) done(sent);
             });
         });
     }); });
@@ -529,5 +535,41 @@ __attribute__((constructor)) static void watchTheChannel(void) {
     }
     dispatch_async(dispatch_get_main_queue(), ^{
         [NSTimer scheduledTimerWithTimeInterval:kLookEvery repeats:YES block:^(NSTimer *timer) { look(); }];
+    });
+}
+
+#pragma mark - a report (App/About/Report.m)
+
+NSString *SGTestResultsFolder(void) {
+    NSString *folder = resultsFolder();
+    [NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:nil];
+    return folder;
+}
+
+// A report goes the way a run's results do: its text as results/report-<time>.txt, its screen and recording beside it.
+// While a run's results are on their way it waits its turn, a few seconds at a time.
+static void sendReportWhenFree(NSString *token, NSString *path, NSUInteger waits, void (^done)(BOOL sent, NSString *why)) {
+    if (sg_busy) {
+        if (waits >= 20) {
+            done(NO, @"the channel stayed busy");
+            return;
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            sendReportWhenFree(token, path, waits + 1, done);
+        });
+        return;
+    }
+    sg_busy = YES;
+    SGLog(@"report: sending %@ through the test channel", path.lastPathComponent);
+    uploadResultsThen(token, @"report", path, ^(BOOL sent) {
+        done(sent, sent ? nil : @"GitHub did not take it");
+    });
+}
+
+void SGTestChannelSendReport(NSString *path, void (^done)(BOOL sent, NSString *why)) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSString *token = SGTestChannelToken();
+        if (!token.length) done(NO, @"no test channel token");
+        else sendReportWhenFree(token, path, 0, done);
     });
 }
