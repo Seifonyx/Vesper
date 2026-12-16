@@ -1,10 +1,20 @@
 #!/usr/bin/env python3
 """Puts Vesper's newest parts into a Spotify IPA that scripts/pipeline.sh built before, without a Mac: the Live
 Activity and home screen widget extension the keeper built (harness/ci.sh keeps it on the harness-shots branch), a
-release's spotifyglass.dylib, and Vesper's app icon and name.
+release's spotifyglass.dylib or its placeholder, and Vesper's app icon and name.
 
     python scripts/assemble-ipa.py --ipa <your built IPA> --appex <SpotifyGlassLiveActivity.appex.zip>
-                                   [--dylib <spotifyglass.dylib>] [--name Vesper] -o <out.ipa>
+                                   (--tweaks-folder <spotifyglass-placeholder.dylib> | --inside <spotifyglass.dylib>)
+                                   [--name Vesper] -o <out.ipa>
+
+Vesper must be loaded once. Say where it runs from:
+  --tweaks-folder  LiveContainer loads Vesper (TaurusX.dylib) from its Tweaks folder, so the app carries only the
+                   release's spotifyglass-placeholder.dylib, which keeps the app's reference to spotifyglass.dylib
+                   satisfied and does nothing. Two real copies, one in the app and one in Tweaks, hook every screen
+                   twice and freeze Spotify at launch (0.62.0.17's IPA did this on the owner's phone, 16 Dec 2026).
+  --inside         Spotify is signed and installed by itself (Feather, SideStore, AltStore), with no Tweaks folder:
+                   the release's spotifyglass.dylib goes in the app.
+The IPA's own spotifyglass.dylib is never kept as it is: an IPA pipeline.sh built may carry a real, older copy.
 
 The IPA is yours to supply, as for pipeline.sh: nothing of Spotify's is in the repo or on GitHub. It must be one
 pipeline.sh made (Frameworks/SpotifyGlassAppGroups.dylib in it), since the widget reads what the app writes through
@@ -43,7 +53,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--ipa', required=True)
     ap.add_argument('--appex', required=True, help='SpotifyGlassLiveActivity.appex.zip from harness-shots parts/<commit>/')
-    ap.add_argument('--dylib', help="a release's spotifyglass.dylib, for Frameworks/")
+    where = ap.add_mutually_exclusive_group(required=True)
+    where.add_argument('--tweaks-folder', metavar='PLACEHOLDER',
+                       help="a release's spotifyglass-placeholder.dylib: Vesper runs from LiveContainer's Tweaks folder")
+    where.add_argument('--inside', metavar='DYLIB', help="a release's spotifyglass.dylib: Vesper runs from the app")
     ap.add_argument('--name', default='Vesper', help='the name under the icon (default Vesper)')
     ap.add_argument('-o', '--out', required=True)
     args = ap.parse_args()
@@ -81,8 +94,16 @@ def main():
     if f'{app}PlugIns/{EXT}/SpotifyGlassLiveActivity' not in replaced:
         sys.exit(f'{args.appex} has no {EXT}/SpotifyGlassLiveActivity')
 
-    if args.dylib:
-        replaced[f'{app}Frameworks/spotifyglass.dylib'] = (open(args.dylib, 'rb').read(), 0o755)
+    # Vesper, once: the real library in the app, or the placeholder when the Tweaks folder carries it. A placeholder is
+    # a few kilobytes and Vesper megabytes, so a file passed in the wrong place is caught here, not at launch.
+    dylib = open(args.tweaks_folder or args.inside, 'rb').read()
+    placeholder = len(dylib) < 512 * 1024
+    if args.tweaks_folder and not placeholder:
+        sys.exit(f'{args.tweaks_folder} is {len(dylib) // 1024} KB, Vesper itself: --tweaks-folder takes the release\'s '
+                 'spotifyglass-placeholder.dylib, or the app and the Tweaks folder both load Vesper')
+    if args.inside and placeholder:
+        sys.exit(f'{args.inside} is {len(dylib) // 1024} KB, the placeholder: --inside takes the release\'s spotifyglass.dylib')
+    replaced[f'{app}Frameworks/spotifyglass.dylib'] = (dylib, 0o755)
 
     # The icon, as files: the iPhone's and the iPad's sizes.
     with tempfile.TemporaryDirectory() as work:
@@ -112,7 +133,8 @@ def main():
 
     print(f'wrote {args.out}: Spotify {host["CFBundleShortVersionString"]} as "{args.name}", widget extension '
           f'{len([n for n in replaced if "/PlugIns/" in n])} files, '
-          f'{"spotifyglass.dylib replaced" if args.dylib else "spotifyglass.dylib as it was"}, Vesper icon')
+          f'{"the placeholder in the app, Vesper from the Tweaks folder" if args.tweaks_folder else "Vesper in the app"}, '
+          'Vesper icon')
 
 
 if __name__ == '__main__':
