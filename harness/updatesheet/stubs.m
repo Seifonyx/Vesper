@@ -15,9 +15,18 @@ UIViewController *SGTopController(void) {
     while (top.presentedViewController) top = top.presentedViewController;
     return top;
 }
-BOOL SGCanRelaunch(void) { return NO; }
-BOOL SGRelaunch(void) { return NO; }
+// LiveContainer, as main.m sets it: whether it can open the app again, whether its signer succeeds, and what was
+// signed and reopened.
+BOOL gHarnessInLiveContainer, gHarnessSignWorks;
+NSArray<NSString *> *gHarnessSigned;
+NSUInteger gHarnessRelaunches;
+BOOL SGCanRelaunch(void) { return gHarnessInLiveContainer; }
+BOOL SGRelaunch(void) { gHarnessRelaunches++; return gHarnessInLiveContainer; }
 BOOL SGRelaunchToList(void) { return NO; }
-NSURL *SGRelaunchURL(void) { return nil; }
-void SGSignForLiveContainer(NSArray<NSString *> *paths, void (^done)(BOOL ok, NSString *why)) { if (done) done(NO, @"harness"); }
+NSURL *SGRelaunchURL(void) { return [NSURL URLWithString:@"livecontainer://livecontainer-launch?bundle-name=harness"]; }
+void SGSignForLiveContainer(NSArray<NSString *> *paths, void (^done)(BOOL ok, NSString *why)) {
+    gHarnessSigned = [paths copy];
+    BOOL works = gHarnessSignWorks;
+    dispatch_async(dispatch_get_main_queue(), ^{ if (done) done(works, works ? nil : @"no LiveContainer certificate"); });
+}
 NSArray<NSString *> *SGTweakLibraries(BOOL unloadedOnly) { return @[]; }

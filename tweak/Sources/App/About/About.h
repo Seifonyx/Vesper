@@ -36,6 +36,8 @@ void SGCheckForUpdate(void);
 // TaurusX: a sheet with the newest release and its notes; its Install downloads the release's files and puts them in
 // place of the loaded ones (the old kept as .bak). Takes effect the next time Spotify opens.
 void SGUpdateInstall(void);
+// For the harness: the sheet as an install of paths finishes, from inside the app or from the Tweaks folder.
+void SGUpdateSheetInstalledForHarness(UIViewController *sheet, NSArray<NSString *> *paths, BOOL insideTheApp);
 // LiveContainer: the Tweaks folder's libraries signed here with its certificate, then Spotify opened again (Update.m).
 void SGSignTweaksAndRestart(NSArray<NSString *> *paths);
 void SGOfferTweakRepairOnce(void);   // at launch: offers it for a library of the folder that did not load

@@ -14,6 +14,8 @@
 const NSTimeInterval SGLaunchMarkHold = 0.7, SGLaunchMarkFade = 0.32;
 // The mark draws itself in this long, quicker than its waiting sign's second, then stands whole for the rest of the hold.
 static const CFTimeInterval kDraw = 0.45;
+// One drawn step a frame at 120 Hz.
+static const NSUInteger kDrawSteps = 54;
 
 @interface SGLaunchCover : UIView
 @property (nonatomic, weak) SGVesperMarkView *mark;
@@ -26,16 +28,15 @@ static const CFTimeInterval kDraw = 0.45;
 }
 
 // Spotify adds its first screen above anything already in the window, so the cover comes back to the top each frame
-// until it goes; and the mark is drawn a little further each frame, eased, until it is whole.
+// until it goes. The drawing and the fade are Core Animation's, run by the render server: Spotify's launch keeps the
+// main thread busy for most of a second, and drawn from here, frame by frame, the mark stood still and then jumped
+// whole, and stayed up past its time (the owner's recording, 16 Dec 2026, 0.62.0.19: "not really smooth").
 - (void)tick:(CADisplayLink *)link {
     if (!self.superview) {
         [link invalidate];
         return;
     }
     if (self.superview.subviews.lastObject != self) [self.superview bringSubviewToFront:self];
-    double t = MIN(1, (CACurrentMediaTime() - self.start) / kDraw);
-    double eased = 1 - pow(1 - t, 3);
-    if (self.mark.progress < 1) self.mark.progress = eased;
 }
 @end
 
@@ -65,19 +66,59 @@ UIView *SGShowLaunchMark(UIWindow *window) {
     BOOL still = UIAccessibilityIsReduceMotionEnabled();
     cover.mark = mark;
     cover.start = CACurrentMediaTime();
-    mark.progress = still ? 1 : 0;
+    mark.progress = 1;
     SGLog(@"identity: launch mark over %@ (%.0fx%.0f), %@", NSStringFromClass(window.class), window.bounds.size.width,
           window.bounds.size.height, still ? @"whole (Reduce Motion)" : @"drawing itself");
+    CFTimeInterval now = CACurrentMediaTime();
+    if (!still) {
+        // Stamp by stamp, eased: one step a frame, each the mark as far as it has got by the step's end. Discrete
+        // steps take one more time than values: step i shows from times[i] to times[i + 1].
+        NSMutableArray *paths = [NSMutableArray arrayWithCapacity:kDrawSteps];
+        NSMutableArray<NSNumber *> *times = [NSMutableArray arrayWithCapacity:kDrawSteps + 1];
+        for (NSUInteger i = 0; i < kDrawSteps; i++) {
+            double t = (double)(i + 1) / kDrawSteps;
+            CGPathRef path = SGVesperMarkCreatePath(mark.bounds, 1 - pow(1 - t, 3));
+            [paths addObject:(__bridge id)path];
+            CGPathRelease(path);
+            [times addObject:@((double)i / kDrawSteps)];
+        }
+        [times addObject:@1];
+        CAKeyframeAnimation *draw = [CAKeyframeAnimation animationWithKeyPath:@"path"];
+        draw.values = paths;
+        draw.keyTimes = times;
+        draw.calculationMode = kCAAnimationDiscrete;
+        draw.duration = kDraw;
+        draw.beginTime = now;
+        draw.fillMode = kCAFillModeBackwards;
+        [mark.layer addAnimation:draw forKey:@"vesper.launch.draw"];
+    }
+    // The fade, set now for its time: it starts on the render server however busy Spotify's launch keeps this thread.
+    CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    fade.fromValue = @1;
+    fade.toValue = @0;
+    fade.beginTime = now + SGLaunchMarkHold;
+    fade.duration = SGLaunchMarkFade;
+    fade.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+    fade.fillMode = kCAFillModeForwards;
+    fade.removedOnCompletion = NO;
+    [cover.layer addAnimation:fade forKey:@"vesper.launch.fade"];
+    if (!still) {
+        CABasicAnimation *grow = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+        grow.fromValue = @1;
+        grow.toValue = @1.06;
+        grow.beginTime = now + SGLaunchMarkHold;
+        grow.duration = SGLaunchMarkFade;
+        grow.timingFunction = fade.timingFunction;
+        grow.fillMode = kCAFillModeForwards;
+        grow.removedOnCompletion = NO;
+        [mark.layer addAnimation:grow forKey:@"vesper.launch.grow"];
+    }
     CADisplayLink *keep = [CADisplayLink displayLinkWithTarget:cover selector:@selector(tick:)];
     [keep addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(SGLaunchMarkHold * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [UIView animateWithDuration:SGLaunchMarkFade delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
-            cover.alpha = 0;
-            if (!still) mark.transform = CGAffineTransformMakeScale(1.06, 1.06);
-        } completion:^(BOOL finished) {
-            [keep invalidate];
-            [cover removeFromSuperview];
-        }];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((SGLaunchMarkHold + SGLaunchMarkFade) * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        [keep invalidate];
+        [cover removeFromSuperview];
     });
     return cover;
 }

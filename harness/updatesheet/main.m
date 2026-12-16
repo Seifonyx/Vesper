@@ -2,7 +2,10 @@
 // update check stores one, with an earlier one between, and the sheet opened. Its screenshot is kept ("keep the
 // screenshot"). Checks: the notes parsed into sections, an unstructured note given the plain line, the sheet's name,
 // Test build badge, size and "You have", What's New with both versions and their sections, Update and Not Now, and
-// Vesper's pixel player beside the name.
+// Vesper's pixel player beside the name. Then the end of an install in LiveContainer: from inside the app
+// (Frameworks/spotifyglass.dylib) its libraries are signed here and the app opened again, with no Force Sign, as from
+// the Tweaks folder; where the signer fails inside the app, it asks for LiveContainer's Force Sign with Open
+// LiveContainer, not a bare close.
 // Logs "updatesheet checks: n of m right -- PASS".
 #import <UIKit/UIKit.h>
 #import "About.h"
@@ -12,6 +15,9 @@
 @end
 
 static NSUInteger checks, failures;
+extern BOOL gHarnessInLiveContainer, gHarnessSignWorks;
+extern NSArray<NSString *> *gHarnessSigned;
+extern NSUInteger gHarnessRelaunches;
 
 static void check(BOOL right, NSString *what) {
     checks++;
@@ -119,8 +125,52 @@ static NSString *const kEarlier = @"### New\n- Tests wait in a card at the top."
     check([offer isEqualToString:@"Install 0.60.6.62"] && [current isEqualToString:@"0.60.6.60 · up to date"] &&
           [checking isEqualToString:@"Checking…"],
           [NSString stringWithFormat:@"the Update row: newer \"%@\", none newer \"%@\", checking \"%@\"", offer, current, checking]);
-    NSLog(@"[harness] updatesheet checks: %lu of %lu right -- %@", (unsigned long)(checks - failures), (unsigned long)checks,
-          failures ? @"FAIL" : @"PASS");
+    [self installInside:sheet];
+}
+
+static NSString *sheetText(UIViewController *sheet, BOOL buttons) {
+    NSMutableArray<NSString *> *found = [NSMutableArray array];
+    eachView(sheet.view, ^(UIView *view) {
+        if (!buttons && [view isKindOfClass:UILabel.class] && !view.hidden && ((UILabel *)view).text.length) [found addObject:((UILabel *)view).text];
+        if (buttons && [view isKindOfClass:UIButton.class]) [found addObject:[(UIButton *)view titleForState:UIControlStateNormal] ?: @""];
+    });
+    return [found componentsJoinedByString:@" | "];
+}
+
+// Installed from inside the app, in LiveContainer with its certificate: signed here and opened again.
+- (void)installInside:(UIViewController *)sheet {
+    NSString *inside = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/spotifyglass.dylib"];
+    NSString *fixes = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/TaurusFixes.dylib"];
+    gHarnessInLiveContainer = YES;
+    gHarnessSignWorks = YES;
+    gHarnessSigned = nil;
+    gHarnessRelaunches = 0;
+    SGUpdateSheetInstalledForHarness(sheet, @[inside, fixes], YES);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        NSString *labels = sheetText(sheet, NO), *buttons = sheetText(sheet, YES);
+        check([gHarnessSigned isEqualToArray:@[inside, fixes]] && gHarnessRelaunches == 1 && ![labels containsString:@"Force Sign"] &&
+              [labels containsString:@"Restarting"],
+              [NSString stringWithFormat:@"inside the app: signed %@, opened again %lu time(s), sheet \"%@\", buttons %@",
+               oneLine([gHarnessSigned valueForKey:@"lastPathComponent"]), (unsigned long)gHarnessRelaunches, labels, buttons]);
+        [self signFailsInside:sheet];
+    });
+}
+
+// The same, the signer failing: LiveContainer's Force Sign asked for, with a way to LiveContainer, and no restart.
+- (void)signFailsInside:(UIViewController *)sheet {
+    NSString *inside = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/spotifyglass.dylib"];
+    gHarnessSignWorks = NO;
+    gHarnessRelaunches = 0;
+    SGUpdateSheetInstalledForHarness(sheet, @[inside], YES);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        NSString *labels = sheetText(sheet, NO), *buttons = sheetText(sheet, YES);
+        check(gHarnessRelaunches == 0 && [labels containsString:@"Force Sign"] && [labels containsString:@"no LiveContainer certificate"] &&
+              [buttons containsString:@"Open LiveContainer"],
+              [NSString stringWithFormat:@"inside the app, the signer failing: opened again %lu time(s), sheet \"%@\", buttons %@",
+               (unsigned long)gHarnessRelaunches, labels, buttons]);
+        NSLog(@"[harness] updatesheet checks: %lu of %lu right -- %@", (unsigned long)(checks - failures), (unsigned long)checks,
+              failures ? @"FAIL" : @"PASS");
+    });
 }
 @end
 
