@@ -6,6 +6,10 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.19
+### Fixed
+- Vesper's mark now draws itself when Vesper opens in LiveContainer; 0.62.0.18 still showed Spotify's green logo.
+
 ## 0.62.0.18
 ### Fixed
 - Vesper's mark draws itself again when Vesper opens in LiveContainer, in place of Spotify's green logo.

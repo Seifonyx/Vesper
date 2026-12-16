@@ -1,8 +1,8 @@
 // Vesper's identity across the app (0.62.0.15), with the real code, read back from what is drawn. Checks:
 //   1 launch: as in LiveContainer, a window not the app's (UIKit's own window and controller) is key first and gets
-//     nothing; the app's window, key 0.15 s later, gets a black cover with the mark in its middle; it stays on top of a
-//     view added after it, takes no touch, the mark draws itself (part way at 0.2 s, whole by 0.6 s), and the cover is
-//     gone by 1.3 s
+//     nothing; the app's window, key 0.15 s later while the app still reads as in the background (until 0.45 s), gets
+//     nothing until the app is in front, then a black cover with the mark in its middle; it stays on top of a view
+//     added after it, takes no touch, the mark draws itself (part way 0.2 s in, whole by 0.6 s), and is gone by 1.3 s
 //   2 loading pictures: Encore's placeholder turns graphite, its glyph goes (alpha 0), Vesper's faint mark sits in its
 //     middle at 42% of its side; a placeholder under 28 pt gets none; once the picture has an image, the placeholder
 //     is as Spotify had it again (its colour, its glyph) and the mark gone
@@ -92,8 +92,16 @@ static const uint8_t *pixel(Bitmap map, NSInteger x, NSInteger y) {
 @implementation HarnessRootController
 @end
 
+// LiveContainer hands Spotify its window while the app still reads as in the background; the simulator cannot, so
+// the background is reported until 0.45 s after launch.
+static CFTimeInterval sg_launchedAt;
+static BOOL backgroundAtFirst(UIWindow *window) {
+    return CACurrentMediaTime() - sg_launchedAt < 0.45;
+}
+
 @implementation HarnessDelegate {
     UIWindow *_host;
+    BOOL _coverWhileBackground;
     UIView *_root, *_cover, *_late, *_coverWindow;
     BOOL _hostCovered;
     SGVesperMarkView *_launchMark;
@@ -102,6 +110,8 @@ static const uint8_t *pixel(Bitmap map, NSInteger x, NSInteger y) {
 }
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    sg_launchedAt = CACurrentMediaTime();
+    SGLaunchMarkInBackground = backgroundAtFirst;
     // LiveContainer's window is key while it hands over to the app: UIKit's own classes, nothing of the app's.
     _host = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     _host.rootViewController = [UIViewController new];
@@ -114,7 +124,11 @@ static const uint8_t *pixel(Bitmap map, NSInteger x, NSInteger y) {
         self->_root = self.window.rootViewController.view;
         self->_root.backgroundColor = UIColor.blackColor;
         [self.window makeKeyAndVisible];
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self launchEarly]; });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            self->_coverWhileBackground = SGLaunchMarkCover() != nil;
+        });
+        // In front at 0.45 s: the mark comes within a frame or three, and is part way drawn 0.2 s on.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self launchEarly]; });
     });
     return YES;
 }
@@ -145,12 +159,12 @@ static const uint8_t *pixel(Bitmap map, NSInteger x, NSInteger y) {
     CGPoint markMiddle = CGPointMake(CGRectGetMidX(_launchMark.frame), CGRectGetMidY(_launchMark.frame));
     BOOL centred = _cover && fabs(markMiddle.x - CGRectGetMidX(_cover.bounds)) < 1 && fabs(markMiddle.y - CGRectGetMidY(_cover.bounds)) < 1;
     BOOL gone = !_cover.superview;
-    check(!_hostCovered && _coverWindow == self.window && _cover && black && centred && _coverOnTop && _coverTakesNoTouch && _progressEarly > 0.05 && _progressEarly < 1 &&
+    check(!_hostCovered && !_coverWhileBackground && _coverWindow == self.window && _cover && black && centred && _coverOnTop && _coverTakesNoTouch && _progressEarly > 0.05 && _progressEarly < 1 &&
           _progressLate >= 0.999 && gone,
-          [NSString stringWithFormat:@"launch: the window key first (not the app's) covered %d, cover over the app's window %d, "
+          [NSString stringWithFormat:@"launch: the window key first (not the app's) covered %d, covered while in the background %d, cover over the app's window %d, "
                                      "cover %@, black %d, mark %.0fx%.0f centred %d, on top after a later view %d, "
                                      "takes no touch %d, drawn %.2f at 0.2 s and %.2f at 0.6 s, gone by 1.4 s %d",
-                                     _hostCovered, _coverWindow == self.window, _cover ? @"shown" : @"MISSING", black, _launchMark.frame.size.width, _launchMark.frame.size.height,
+                                     _hostCovered, _coverWhileBackground, _coverWindow == self.window, _cover ? @"shown" : @"MISSING", black, _launchMark.frame.size.width, _launchMark.frame.size.height,
                                      centred, _coverOnTop, _coverTakesNoTouch, _progressEarly, _progressLate, gone]);
     [_late removeFromSuperview];
     [self checkLoading];

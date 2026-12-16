@@ -89,13 +89,17 @@ UIView *SGShowLaunchMark(UIWindow *window) {
 // not the Tweaks folder) Vesper starts early enough to see it. Taking the first key window then put the cover nowhere
 // it could be seen, and the mark never showed (16 Dec 2026, 0.62.0.17: Spotify's green logo instead). So a window is
 // taken only when it, or its root controller, comes from inside the app's bundle; and the key window is also looked
-// for every few frames, in case Spotify's became key before this started listening.
+// for every few frames, in case Spotify's became key before this started listening. LiveContainer also makes
+// Spotify's window key while the app still reads as in the background (0.62.0.18 skipped it then, the same 16 Dec): a
+// window found in the background waits, and gets the mark once the app is in front, still within the first seconds.
+// Spotify woken in the background by the system and opened later is past them, and gets none.
 static const NSTimeInterval kLookFor = 6;     // after this long from launch, the mark would land on a screen in use
 static const NSTimeInterval kLookEvery = 0.05;
 
 static id sg_launchObserver;
 static CFTimeInterval sg_loadedAt;
 static BOOL sg_settled;
+static BOOL sg_waitedInBackground;   // the app's window was found while the app was still in the background
 
 static NSString *appPath(void) {
     static NSString *path;
@@ -128,6 +132,15 @@ static BOOL appsWindow(UIWindow *window) {
     return fromTheApp(window.class) || (window.rootViewController && fromTheApp(window.rootViewController.class));
 }
 
+static BOOL inBackground(UIWindow *window) {
+    UIApplicationState app = UIApplication.sharedApplication.applicationState;
+    UISceneActivationState scene = window.windowScene ? window.windowScene.activationState : UISceneActivationStateUnattached;
+    return app == UIApplicationStateBackground &&
+        (scene == UISceneActivationStateBackground || scene == UISceneActivationStateUnattached);
+}
+
+BOOL (*SGLaunchMarkInBackground)(UIWindow *window) = inBackground;
+
 static void settle(void) {
     sg_settled = YES;
     if (sg_launchObserver) [NSNotificationCenter.defaultCenter removeObserver:sg_launchObserver];
@@ -147,11 +160,16 @@ static void consider(UIWindow *window, NSString *how) {
         }
         return;
     }
-    settle();
-    if (UIApplication.sharedApplication.applicationState == UIApplicationStateBackground) {
-        SGLog(@"identity: launch mark skipped, %@ became key in the background", NSStringFromClass(window.class));
+    if (SGLaunchMarkInBackground(window)) {
+        if (!sg_waitedInBackground) {
+            sg_waitedInBackground = YES;
+            SGLog(@"identity: launch mark waits, %@ is key while the app is in the background (app state %ld, scene %ld)",
+                  NSStringFromClass(window.class), (long)UIApplication.sharedApplication.applicationState,
+                  (long)(window.windowScene ? window.windowScene.activationState : UISceneActivationStateUnattached));
+        }
         return;
     }
+    settle();
     SGLog(@"identity: launch mark finds %@ (%@, %.2f s after load)", NSStringFromClass(window.class), how,
           CACurrentMediaTime() - sg_loadedAt);
     SGShowLaunchMark(window);
@@ -161,7 +179,8 @@ static void look(void) {
     if (sg_settled) return;
     if (CACurrentMediaTime() - sg_loadedAt > kLookFor) {
         settle();
-        SGLog(@"identity: no window of the app's became key within %.0f s of launch, no launch mark", kLookFor);
+        SGLog(sg_waitedInBackground ? @"identity: the app stayed in the background for %.0f s after launch, no launch mark"
+                                    : @"identity: no window of the app's became key within %.0f s of launch, no launch mark", kLookFor);
         return;
     }
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
