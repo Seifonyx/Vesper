@@ -1,6 +1,7 @@
 #import "Core/SGCore.h"
 #import "AudioEffects.h"
 #import "AudioEffectsApply.h"
+#import "SGSongSound.h"
 
 const double SGDSPEqualizerFrequencies[15] = {25, 40, 63, 100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000, 16000};
 const double SGDSPEqualizerGainLimit = 12;
@@ -64,6 +65,24 @@ SGDSPRange SGDSPRangeFor(NSString *key) {
     return (SGDSPRange){0, 1, 0, 0};
 }
 
+// Every key a song's sound is made of (SGSongSound.m): the master switch, each effect's switch, numbers, curves and
+// files, without the headphones' Graphic EQ, which AutoEq fills per headphone for every song.
+NSArray<NSString *> *SGSongSoundKeys(void) {
+    static NSArray<NSString *> *keys;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableOrderedSet<NSString *> *all = [NSMutableOrderedSet orderedSetWithObject:SGKeyDSP];
+        [all addObjectsFromArray:effectSwitches()];
+        for (size_t i = 0; i < sizeof kNumbers / sizeof *kNumbers; i++) [all addObject:kNumbers[i].key];
+        [all addObjectsFromArray:[stringDefaults().allKeys sortedArrayUsingSelector:@selector(compare:)]];
+        [all addObjectsFromArray:@[SGKeyDSP8DSpeed, SGKeyDSP8DDepth, SGKeyDSP8DPattern]];
+        [all removeObject:SGKeyDSPGraphicEq];
+        [all removeObject:SGKeyDSPGraphicEqNodes];
+        keys = all.array;
+    });
+    return keys;
+}
+
 #pragma mark - reading and writing
 
 static NSUserDefaults *store(void) {
@@ -82,6 +101,7 @@ void SGDSPSetSwitch(NSString *key, BOOL on) {
     if (![key isEqualToString:SGKeyDSP8D]) {
         SGDSPApply(SGDSPEffectOf(key));
     }
+    SGSongSoundEdited();
 }
 
 double SGDSPNumber(NSString *key) {
@@ -95,6 +115,7 @@ void SGDSPSetNumber(NSString *key, double value) {
     SGDSPRange range = SGDSPRangeFor(key);
     [store() setDouble:MAX(range.min, MIN(range.max, value)) forKey:key];
     SGDSPApply(SGDSPEffectOf(key));
+    SGSongSoundEdited();
 }
 
 void SGDSPSetReverbAmount(double amount) {
@@ -105,6 +126,7 @@ void SGDSPSetReverbAmount(double amount) {
     if (amount > 0) SGSetEnabled(SGKeyDSP, YES);
     if (amount > 0) SGDSPApply(SGKeyDSP);
     SGDSPApply(SGKeyDSPReverb);
+    SGSongSoundEdited();
 }
 
 NSString *SGDSPString(NSString *key) {
@@ -115,6 +137,7 @@ NSString *SGDSPString(NSString *key) {
 void SGDSPSetString(NSString *key, NSString *value) {
     [store() setObject:value ?: @"" forKey:key];
     SGDSPApply(SGDSPEffectOf(key));
+    SGSongSoundEdited();
 }
 
 static NSUInteger gainCount(NSString *key) {
@@ -156,6 +179,7 @@ void SGDSPResetAll(void) {
     for (NSString *effect in effectSwitches()) {
         if (![effect isEqualToString:SGKeyDSP8D]) SGDSPApply(effect);
     }
+    SGSongSoundEdited();
 }
 
 #pragma mark - lists

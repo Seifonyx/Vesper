@@ -10,6 +10,13 @@ void SGDSPApply(NSString *effect) {
     NSLog(@"[harness] apply %@", effect);
 }
 
+// Each song's own sound (SGSongSound.m), stood in for: no song plays in the harness.
+NSString *const SGSongSoundDidLoadNotification = @"SGSongSoundDidLoadNotification";
+void SGSongSoundEdited(void) {}
+NSString *SGSongSoundCurrentURI(void) { return nil; }
+void SGSongSoundResetCurrent(void) {}
+id SGShownTrackNow(void) { return nil; }
+
 NSString *SGDSPStatus(void) {
     if (!SGDSPSwitch(SGKeyDSP)) return @"Off";
     // Alternates, so the page's once a second refresh can be seen working.

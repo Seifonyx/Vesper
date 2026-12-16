@@ -33,6 +33,13 @@ double SGBoostGainDB(void) { return HarnessBoost; }
 void SGBoostSetGainDB(double decibels) { HarnessBoost = decibels; }
 BOOL SGBoostReachable(void) { return YES; }
 
+// Each song's own sound (Shared/AudioEffects/SGSongSound.m) and Audio Lab, stood in for: the panel's row to it.
+NSString *const SGSongSoundDidLoadNotification = @"SGSongSoundDidLoadNotification";
+NSString *const SGSongSoundDidSaveNotification = @"SGSongSoundDidSaveNotification";
+NSString *SGSongSoundCurrentURI(void) { return @"spotify:track:harness"; }
+NSString *SGDSPSummary(void) { return @"Off"; }
+UIViewController *SGDSPSongPage(void) { return [UIViewController new]; }
+
 void SGPrepareFeedback(NSInteger feedback) {}
 double SGPlayerSpeed(void) { return sg_speed; }
 BOOL SGPlayerSpeedAllowed(void) { return YES; }

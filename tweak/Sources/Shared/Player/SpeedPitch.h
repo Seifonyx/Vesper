@@ -28,6 +28,8 @@ void SGSetPlayerPitchFollowsSpeed(BOOL follows);
 BOOL SGPlayerFadeOnPause(void);
 void SGSetPlayerFadeOnPause(BOOL on);
 
+// Kept for older callers: every change is the playing song's own now (Shared/AudioEffects/SGSongSound.h). Whether the
+// song has a sound of its own; keeping stores it, not keeping resets it; saving stores it.
 BOOL SGPlayerKeepForCurrentSong(void);
 void SGSetPlayerKeepForCurrentSong(BOOL keep);
 void SGPlayerSaveSongSpeedPitchIfKept(void);

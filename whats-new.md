@@ -6,6 +6,15 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.17
+### New
+- Every song keeps its own sound: Boost, Reverb, speed, pitch and every Audio Lab effect you set while a song plays stay with that song and come back each time it plays. Other songs play as they are.
+- Audio Lab opens from a song's ⋯ > Sound > Equalizer and effects, named for the song, with Reset this song's sound.
+### Improved
+- Your headphones' correction (Graphic EQ and AutoEq) and Fade on pause stay on for every song.
+- The sound you had set for every song is saved as the preset "My sound", one tap away in Audio Lab's presets.
+- Audio Lab is no longer in Settings, and the Sound panel's Keep for This Song switch is gone: every song is kept now.
+
 ## 0.62.0.16
 ### New
 - Vesper's home screen widget: what's playing with its cover, play, previous and next in starlight, in small, medium and on the Lock Screen (needs a new IPA).

@@ -8,6 +8,7 @@
 #import "Headers/SPTPlayer.h"
 #import "Headers/SPTNowPlayingPlaybackController.h"
 #import "SpeedPitch.h"
+#import "Shared/AudioEffects/SGSongSound.h"
 #import "SGTimePitch.h"
 
 // The unit stays in this long after speed and pitch both came back to normal.
@@ -385,6 +386,7 @@ void SGSetPlayerSpeed(double speed) {
     sg_speed = (float)speed;
     storeFloat(&sg_speedBits, sg_speed);
     apply();
+    SGSongSoundEdited();
 }
 
 void SGPlayerSetGain(float gain) {
@@ -399,6 +401,7 @@ void SGSetPlayerPitch(float semitones) {
     if ((!SGAudioPipelineAvailable() && !tapped()) || following()) return;
     sg_semitones = semitones;
     apply();
+    SGSongSoundEdited();
 }
 
 BOOL SGPlayerPitchAvailable(void) {
@@ -416,7 +419,7 @@ void SGSetPlayerPitchFollowsSpeed(BOOL follows) {
     // The pitch slider goes while pitch follows, so what it had set goes with it.
     if (follows) sg_semitones = 0;
     apply();
-    SGPlayerSaveSongSpeedPitchIfKept();
+    SGSongSoundEdited();
 }
 
 BOOL SGPlayerFadeOnPause(void) {
@@ -465,56 +468,25 @@ static BOOL schedulePauseWithFade(void (^performPause)(void)) {
     return YES;
 }
 
-static NSString *currentSongURI(void) {
-    return SGURIString(SGPlayerState().track.URI);
-}
-
-static NSDictionary<NSString *, NSDictionary *> *savedSongsDict(void) {
-    NSDictionary *dict = [NSUserDefaults.standardUserDefaults dictionaryForKey:SGKeySpeedPitchSongs];
-    return [dict isKindOfClass:NSDictionary.class] ? dict : @{};
-}
-
+// Speed, pitch and whether pitch follows speed are each song's own, with the rest of its sound
+// (Shared/AudioEffects/SGSongSound.m): kept the moment they change, back when the song plays again.
 BOOL SGPlayerKeepForCurrentSong(void) {
-    NSString *uri = currentSongURI();
-    return uri.length && [savedSongsDict()[uri] isKindOfClass:NSDictionary.class];
+    return SGSongSoundHasOwn();
 }
 
 void SGPlayerSaveSongSpeedPitchIfKept(void) {
-    NSString *uri = currentSongURI();
-    if (!uri.length || !SGPlayerKeepForCurrentSong()) return;
-    NSMutableDictionary *all = [savedSongsDict() mutableCopy];
-    all[uri] = @{
-        @"speed": @(sg_speed),
-        @"pitch": @(sg_semitones),
-        @"follows": @(sg_follows),
-        @"reverb": @(SGDSPNumber(SGKeyDSPReverbAmount)),
-    };
-    [NSUserDefaults.standardUserDefaults setObject:all forKey:SGKeySpeedPitchSongs];
+    SGSongSoundEdited();
 }
 
 void SGSetPlayerKeepForCurrentSong(BOOL keep) {
-    NSString *uri = currentSongURI();
-    if (!uri.length) return;
-    NSMutableDictionary *all = [savedSongsDict() mutableCopy];
-    if (keep) {
-        all[uri] = @{
-            @"speed": @(sg_speed),
-            @"pitch": @(sg_semitones),
-            @"follows": @(sg_follows),
-            @"reverb": @(SGDSPNumber(SGKeyDSPReverbAmount)),
-        };
-    } else {
-        [all removeObjectForKey:uri];
-    }
-    [NSUserDefaults.standardUserDefaults setObject:all forKey:SGKeySpeedPitchSongs];
+    if (keep) SGSongSoundEdited();
+    else SGSongSoundResetCurrent();
 }
 
 @interface SGSpeedPitchSongWatcher : NSObject <SGPlayerStateObserver>
 @end
 
 @implementation SGSpeedPitchSongWatcher {
-    NSString *_lastURI;
-    BOOL _lastWasKept;
     BOOL _lastPaused;
 }
 - (void)playerStateDidChange:(SPTPlayerState *)state {
@@ -529,25 +501,6 @@ void SGSetPlayerKeepForCurrentSong(BOOL keep) {
             }
             sg_wasPaused = NO;
         }
-    }
-    NSString *uri = SGURIString(state.track.URI);
-    if (!uri.length || [uri isEqualToString:_lastURI]) return;
-    _lastURI = [uri copy];
-    NSDictionary *entry = savedSongsDict()[uri];
-    if ([entry isKindOfClass:NSDictionary.class]) {
-        _lastWasKept = YES;
-        BOOL fol = [entry[@"follows"] boolValue];
-        SGSetPlayerPitchFollowsSpeed(fol);
-        SGSetPlayerSpeed(entry[@"speed"] ? [entry[@"speed"] doubleValue] : 1.0);
-        if (!fol) SGSetPlayerPitch([entry[@"pitch"] floatValue]);
-        if (entry[@"reverb"]) SGDSPSetReverbAmount([entry[@"reverb"] doubleValue]);
-        [NSNotificationCenter.defaultCenter postNotificationName:SGSpeedPitchChangedNotification object:nil];
-    } else if (_lastWasKept) {
-        _lastWasKept = NO;
-        SGSetPlayerSpeed(1.0);
-        SGSetPlayerPitch(0.0f);
-        SGDSPSetReverbAmount(0.0);
-        [NSNotificationCenter.defaultCenter postNotificationName:SGSpeedPitchChangedNotification object:nil];
     }
 }
 @end

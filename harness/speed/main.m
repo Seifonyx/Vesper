@@ -18,6 +18,10 @@ void SGSetPlayerSpeed(double speed);
 void SGSetPlayerPitch(float semitones);
 BOOL SGPlayerSpeedAllowed(void);
 void SGSetPlayerPitchFollowsSpeed(BOOL follows);
+// Each song's own sound (Shared/AudioEffects/SGSongSound.m), stood in for: SpeedPitch.x tells it of each change.
+void SGSongSoundEdited(void) {}
+BOOL SGSongSoundHasOwn(void) { return NO; }
+void SGSongSoundResetCurrent(void) {}
 
 static const double kRate = 44100;
 static atomic_uint_fast64_t sg_decoded;

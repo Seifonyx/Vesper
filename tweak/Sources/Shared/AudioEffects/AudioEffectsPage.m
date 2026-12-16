@@ -5,6 +5,8 @@
 #import "AudioEffectsPage.h"
 #import "AudioEffectsPresets.h"
 #import "SGDSPCurveView.h"
+#import "SGSongSound.h"
+#import "Shared/Player/SGLastTrack.h"
 
 typedef NS_ENUM(NSInteger, SGDSPRowKind) {
     SGDSPRowSlider,  // a number, stored as the slider moves
@@ -130,7 +132,7 @@ static NSArray<SGDSPEffect *> *effects(void) {
         effect(SGKeyDSPEqualizer, @"Equalizer", @"15 bands, with presets", @"slider.vertical.3", @[
             row(SGDSPRowCurve, nil, SGKeyDSPEqualizerGains),
         ]),
-        effect(SGKeyDSPGraphicEq, @"Graphic EQ", @"Any curve, like AutoEq's corrections", @"chart.xyaxis.line", @[
+        effect(SGKeyDSPGraphicEq, @"Graphic EQ", @"Your headphones' curve, for every song", @"chart.xyaxis.line", @[
             pageRow(@"Response", ^NSString *{ return graphicEqSummary(); }, ^UIViewController *{ return SGDSPGraphicEqPage(); }),
         ]),
         effect(SGKeyDSPConvolver, @"Convolver", @"Recorded rooms and speakers", @"waveform.path", @[
@@ -403,10 +405,20 @@ static UIView *valueAndChevron(NSString *text) {
     return self;
 }
 
+// Audio Lab is the playing song's (SGSongSound.h, 16 December 2026): its name over the cards, and what that means.
+static NSString *introText(void) {
+    SGShownTrack *track = SGShownTrackNow();
+    NSString *song = track.current && track.title.length
+        ? (track.artist.length ? [NSString stringWithFormat:@"%@ by %@", track.title, track.artist] : track.title) : nil;
+    if (!song) return @"Play a song to set its sound. Each song keeps its own, and plays with it every time.";
+    return [NSString stringWithFormat:@"The sound of %@. Changes apply straight away and stay with this song, every time it plays; other songs keep their own. Headphones and Graphic EQ are for every song.", song];
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
-    _intro = SGNote(@"Changes apply straight away.");
+    _intro = SGNote(introText());
     self.tableView.tableHeaderView = _intro;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(songSoundLoaded) name:SGSongSoundDidLoadNotification object:nil];
     [self buildCredits];
     self.tableView.tableFooterView = _credits;
 }
@@ -438,6 +450,25 @@ static UIView *valueAndChevron(NSString *text) {
     [_credits addSubview:_creditsText];
 }
 
+- (void)done {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)dealloc {
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+// The next song began, or this one was reset: the cards show its sound.
+- (void)songSoundLoaded {
+    if (!self.isViewLoaded) return;
+    UILabel *note = [_intro isKindOfClass:UILabel.class] ? (UILabel *)_intro : nil;
+    if (!note) for (UIView *sub in _intro.subviews) if ([sub isKindOfClass:UILabel.class]) note = (UILabel *)sub;
+    note.text = introText();
+    [self.view setNeedsLayout];
+    [self readState];
+    [self.tableView reloadData];
+}
+
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
     SGFitNote(self.tableView, _intro, 24, 0);
@@ -459,6 +490,11 @@ static UIView *valueAndChevron(NSString *text) {
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
+    // Opened over the player from the song's Sound panel, it closes with Done.
+    UINavigationController *nav = self.navigationController;
+    if (!self.navigationItem.rightBarButtonItem && nav.viewControllers.firstObject == self && nav.presentingViewController)
+        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+                                                                                               target:self action:@selector(done)];
     // A choice, a file or the GraphicEQ text may have changed on the page this one opened.
     [self readState];
     [self.tableView reloadData];
@@ -557,7 +593,7 @@ static UIView *valueAndChevron(NSString *text) {
     SGDSPEffect *e = [self effectIn:path.section];
     if (!e) {
         UITableViewCell *cell = SGDequeueCell(table, @"reset");
-        SGFillCell(cell, @"Reset all effects", nil, SGRed(), @"arrow.counterclockwise");
+        SGFillCell(cell, @"Reset this song's sound", nil, SGRed(), @"arrow.counterclockwise");
         UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
         content.secondaryTextProperties.color = SGRed();
         cell.contentConfiguration = content;
@@ -658,6 +694,13 @@ static UIView *valueAndChevron(NSString *text) {
     SGDSPEffect *e = [self effectIn:section];
     if (!e.key) return;
     SGDSPSetSwitch(e.key, toggle.on);
+    // A song starts with the engine off (SGSongSound.m): an effect turned on is meant to be heard, so the engine comes on.
+    if (toggle.on && !SGDSPSwitch(SGKeyDSP)) {
+        SGDSPSetSwitch(SGKeyDSP, YES);
+        UISwitch *master = (UISwitch *)[self.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]].accessoryView;
+        if ([master isKindOfClass:UISwitch.class]) [master setOn:YES animated:YES];
+        SGLog(@"song sound: %@ turned on, the engine with it", e.key);
+    }
     UITableView *table = self.tableView;
     NSInteger before = [self rowCountOf:e];
     [table performBatchUpdates:^{
@@ -707,9 +750,10 @@ static UIView *valueAndChevron(NSString *text) {
 }
 
 - (void)confirmReset {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Reset all effects?" message:@"Every effect goes off, and every value, curve and file choice back to its default. The Effects switch and your imported files stay." preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Reset this song's sound?" message:@"This song goes back to Spotify's own sound: every effect off, speed, pitch, boost and reverb back to normal. Other songs, your headphones' curve and your imported files stay." preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"Reset" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
-        SGDSPResetAll();
+        if (SGSongSoundCurrentURI()) SGSongSoundResetCurrent();
+        else SGDSPResetAll();
         [self readState];
         [UIView transitionWithView:self.tableView duration:0.25 options:UIViewAnimationOptionTransitionCrossDissolve animations:^{
             [self.tableView reloadData];
@@ -720,6 +764,10 @@ static UIView *valueAndChevron(NSString *text) {
 }
 
 @end
+
+UIViewController *SGDSPSongPage(void) {
+    return SGDSPSettingsPage();
+}
 
 UIViewController *SGDSPSettingsPage(void) {
     return [SGDSPPage new];

@@ -12,7 +12,7 @@
 # Exits non-zero if the build or any check failed. The harnesses to run are named here.
 set -u
 TESTS=${1:-yes}
-CHECKS="identity nowcard optionsheet boost fixedlook rim vesperart playingsign:native playingsign:redesign vesperlook singcontroller borrowed lockpassage lyricssave testvideo header drawer relaunch lockstar localmatch coverplaceholder menutidy libraryhide playglyph lcprompt dumprequest playercover testrunner forkfeatures forkedits testchannel testchannel:needs teststrip:ready teststrip:hidden teststrip:running teststrip:ended teststrip:asking teststrip:tucked updatesheet spotifyrows listen tabbar settingsmerge settingskit whatsnew"
+CHECKS="identity nowcard optionsheet boost fixedlook rim vesperart playingsign:native playingsign:redesign vesperlook singcontroller borrowed lockpassage lyricssave testvideo header drawer relaunch lockstar localmatch coverplaceholder menutidy libraryhide playglyph lcprompt dumprequest playercover testrunner forkfeatures forkedits testchannel testchannel:needs teststrip:ready teststrip:hidden teststrip:running teststrip:ended teststrip:asking teststrip:tucked updatesheet spotifyrows listen tabbar settingsmerge settingskit whatsnew songsound"
 # Timed against a clock, so run once the build is done: lockdrift's player clock ran 3.3 s behind beside the build.
 TIMED="lockdrift lockwake perfbase perf"
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -64,6 +64,20 @@ if [ $extended -ne 0 ]; then
     status=1
 else
     echo "extension: the Live Activity and home screen widget built -- PASS"
+    # Kept on the harness-shots branch beside the screenshots (Vesper's own code, nothing of Spotify's), so an IPA can be
+    # put together without a Mac: scripts/assemble-ipa.py puts it into a Spotify IPA of your own.
+    if [ -n "${GH_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+        commit=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)
+        part="$HERE/build/extension/SpotifyGlassLiveActivity.appex.zip"
+        if ( cd "$HERE/build/extension" && rm -f "$part" && ditto -c -k --keepParent SpotifyGlassLiveActivity.appex "$part" ) &&
+            base64 -i "$part" | tr -d '\n' > "$part.b64" &&
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/parts/$commit/SpotifyGlassLiveActivity.appex.zip" -f branch=harness-shots \
+                -f message="widget extension at $commit" -F "content=@$part.b64" >/dev/null 2>&1; then
+            echo "extension kept: harness-shots parts/$commit/SpotifyGlassLiveActivity.appex.zip"
+        else
+            echo "extension not kept"
+        fi
+    fi
 fi
 
 if [ "$TESTS" = yes ]; then

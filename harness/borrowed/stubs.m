@@ -44,6 +44,14 @@ BOOL SGPlayerFadeOnPause(void) { return NO; }
 void SGSetPlayerFadeOnPause(BOOL on) {}
 void SGPlayerSaveSongSpeedPitchIfKept(void) {}
 
+// Each song's own sound (Shared/AudioEffects/SGSongSound.m) and Audio Lab, stood in for: the panel's row to it.
+NSString *const SGSongSoundDidLoadNotification = @"SGSongSoundDidLoadNotification";
+NSString *const SGSongSoundDidSaveNotification = @"SGSongSoundDidSaveNotification";
+NSString *SGSongSoundCurrentURI(void) { return @"spotify:track:harness"; }
+NSString *SGDSPSummary(void) { return @"Off"; }
+UIViewController *SGDSPSongPage(void) { return [UIViewController new]; }
+UIViewController *SGTopController(void) { return nil; }
+
 BOOL SGDSPSwitch(NSString *key) { return HarnessReverbOn; }
 double SGDSPNumber(NSString *key) { return HarnessReverb; }
 // Boost (Shared/AudioBoost/AudioBoost.x), stood in for: the amount kept here.

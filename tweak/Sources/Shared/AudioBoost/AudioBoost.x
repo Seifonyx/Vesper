@@ -5,6 +5,7 @@
 #import "Core/SGCore.h"
 #import "Shared/Audio/SGAudioPipeline.h"
 #import "AudioBoost.h"
+#import "Shared/AudioEffects/SGSongSound.h"
 #import "SGBoostDSP.h"
 
 enum { kScratchFrames = 4096 };
@@ -32,6 +33,7 @@ void SGBoostSetGainDB(double decibels) {
     SGBoostSetGain(atomic_load(&sg_boost), value);
     if ((before > 0) != (value > 0)) SGLog(@"boost: %@", value > 0 ? [NSString stringWithFormat:@"on, +%.1f dB", value] : @"off");
     if (value > 0) startReports();
+    SGSongSoundEdited();
 }
 
 #pragma mark - the render thread

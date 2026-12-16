@@ -3,6 +3,8 @@
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
 #import "Shared/AudioEffects/AudioEffects.h"
+#import "Shared/AudioEffects/AudioEffectsPage.h"
+#import "Shared/AudioEffects/SGSongSound.h"
 #import "Shared/Haptics/Haptics.h"
 #import "SpeedPitch.h"
 #import "SpeedPitchPresets.h"
@@ -81,11 +83,14 @@ NSNotificationName const SGSpeedPitchChangedNotification = @"SGSpeedPitchChanged
     UIImageView *_icon, *_chevron;
     UILabel *_title, *_summary;
     UIView *_panel;
-    UILabel *_speedName, *_pitchName, *_followName, *_keepSongName, *_fadePauseName, *_reverbName, *_boostName;
+    UILabel *_speedName, *_pitchName, *_followName, *_fadePauseName, *_reverbName, *_boostName;
+    UIControl *_effectsRow;   // Equalizer and effects: Audio Lab for this song
+    UILabel *_effectsName, *_effectsValue;
+    UIImageView *_effectsChevron;
     NSArray<UILabel *> *_captions;   // Loudness, Speed and pitch, This song
     UIButton *_speedValue, *_pitchValue, *_reverbValue, *_boostValue;
     UISlider *_speed, *_pitch, *_reverb, *_boost;
-    UISwitch *_follow, *_keepSong, *_fadePause;
+    UISwitch *_follow, *_fadePause;
     UIView *_accessoryView;
     // Normal, Slowed + reverb, Nightcore (SpeedPitchPresets.h), above the sliders.
     NSArray<UIButton *> *_presets;
@@ -185,6 +190,7 @@ static UIImage *endImage(NSString *name, CGFloat size) {
 }
 
 - (void)dealloc {
+    [NSNotificationCenter.defaultCenter removeObserver:self];
     [self letSwipesGo];
 }
 
@@ -252,7 +258,7 @@ static void placeTick(UISlider *slider) {
     _boost.accessibilityLabel = @"Boost";
     _boost.accessibilityHint = @"Louder, without crackling";
     NSMutableArray<UILabel *> *captions = [NSMutableArray array];
-    for (NSString *name in @[@"Loudness", @"Speed and pitch", @"This song"]) {
+    for (NSString *name in @[@"Loudness", @"Speed and pitch", @"More"]) {
         UILabel *caption = makeLabel(font(UIFontTextStyleFootnote, UIFontWeightSemibold, UIContentSizeCategoryExtraLarge), secondary());
         caption.text = name;
         caption.accessibilityTraits = UIAccessibilityTraitHeader;
@@ -269,15 +275,31 @@ static void placeTick(UISlider *slider) {
     _follow.accessibilityLabel = @"Pitch follows speed";
     _follow.accessibilityHint = @"Faster plays higher, as a record does";
     [_follow addTarget:self action:@selector(followChanged) forControlEvents:UIControlEventValueChanged];
-    _keepSongName = makeLabel(nameFont, secondary());
-    _keepSongName.text = @"Keep for This Song";
-    _keepSongName.adjustsFontSizeToFitWidth = YES;
-    _keepSongName.minimumScaleFactor = 0.8;
-    _keepSongName.isAccessibilityElement = NO;
-    _keepSong = [UISwitch new];
-    _keepSong.onTintColor = SGGreen();
-    _keepSong.accessibilityLabel = @"Keep for This Song";
-    [_keepSong addTarget:self action:@selector(keepSongChanged) forControlEvents:UIControlEventValueChanged];
+    // Every change here is this song's own (SGSongSound.h), so there is no Keep switch: the rest of its sound, Audio
+    // Lab's equalizer and effects, opens from here for this song.
+    _effectsRow = [UIControl new];
+    _effectsRow.isAccessibilityElement = YES;
+    _effectsRow.accessibilityTraits = UIAccessibilityTraitButton;
+    _effectsRow.accessibilityLabel = @"Equalizer and effects";
+    _effectsRow.accessibilityHint = @"Audio Lab, for this song";
+    [_effectsRow addTarget:self action:@selector(openEffects) forControlEvents:UIControlEventTouchUpInside];
+    [_effectsRow addTarget:self action:@selector(effectsHighlight) forControlEvents:UIControlEventTouchDown | UIControlEventTouchDragEnter];
+    [_effectsRow addTarget:self action:@selector(effectsUnhighlight) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
+    _effectsName = makeLabel(nameFont, secondary());
+    _effectsName.text = @"Equalizer and effects";
+    _effectsName.adjustsFontSizeToFitWidth = YES;
+    _effectsName.minimumScaleFactor = 0.8;
+    _effectsValue = makeLabel(monospacedDigits(nameFont), secondary());
+    _effectsValue.textAlignment = NSTextAlignmentRight;
+    _effectsChevron = [[UIImageView alloc] initWithImage:paintedSymbol(@"chevron.right", 13, UIImageSymbolWeightSemibold, secondary())];
+    _effectsChevron.contentMode = UIViewContentModeCenter;
+    for (UIView *view in @[_effectsName, _effectsValue, _effectsChevron]) {
+        view.userInteractionEnabled = NO;
+        view.isAccessibilityElement = NO;
+        [_effectsRow addSubview:view];
+    }
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(songSoundLoaded) name:SGSongSoundDidLoadNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(songSoundSaved) name:SGSongSoundDidSaveNotification object:nil];
     _fadePauseName = makeLabel(nameFont, secondary());
     _fadePauseName.text = @"Fade on pause";
     _fadePauseName.adjustsFontSizeToFitWidth = YES;
@@ -304,7 +326,7 @@ static void placeTick(UISlider *slider) {
         [_panel addSubview:button];
     }
     _presets = presets;
-    for (UIView *view in @[_speedName, _speedValue, _speed, _followName, _follow, _keepSongName, _keepSong, _fadePauseName, _fadePause,
+    for (UIView *view in @[_speedName, _speedValue, _speed, _followName, _follow, _effectsRow, _fadePauseName, _fadePause,
                            _pitchName, _pitchValue, _pitch, _reverbName, _reverbValue, _reverb, _boostName, _boostValue, _boost])
         [_panel addSubview:view];
     for (UILabel *caption in _captions) [_panel addSubview:caption];
@@ -385,7 +407,17 @@ static CGFloat panelHeight(void) {
     BOOL follows = SGPlayerPitchFollowsSpeed();
     for (NSArray<UIView *> *line in @[@[_captions[0]], @[_boostName, _boostValue, _boost], @[_reverbName, _reverbValue, _reverb],
                                       @[_captions[1]], @[_speedName, _speedValue, _speed], @[_followName, _follow], @[_pitchName, _pitchValue, _pitch],
-                                      @[_captions[2]], @[_keepSongName, _keepSong], @[_fadePauseName, _fadePause]]) {
+                                      @[_captions[2]], @[_effectsRow, _effectsRow], @[_fadePauseName, _fadePause]]) {
+        if (line[0] == _effectsRow) {
+            _effectsRow.frame = CGRectMake(0, y, width, kFollowHeight);
+            _effectsChevron.frame = CGRectMake(width - side - 20, (kFollowHeight - 20) / 2, 20, 20);
+            CGFloat nameWidth = MIN(ceil([_effectsName sizeThatFits:CGSizeMake(CGFLOAT_MAX, kFollowHeight)].width), width * 0.6);
+            _effectsName.frame = CGRectMake(side, 0, nameWidth, kFollowHeight);
+            CGFloat valueX = CGRectGetMaxX(_effectsName.frame) + kGrid;
+            _effectsValue.frame = CGRectMake(valueX, 0, MAX(0, CGRectGetMinX(_effectsChevron.frame) - kGrid - valueX), kFollowHeight);
+            y += kFollowHeight;
+            continue;
+        }
         if (line.count == 1) {
             line[0].frame = CGRectMake(side, y + 8, width - 2 * side, kCaptionHeight - 8);
             y += kCaptionHeight;
@@ -478,7 +510,8 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
     _follow.on = SGPlayerPitchFollowsSpeed();
     _follow.enabled = speedAllowed;
     _followName.alpha = speedAllowed ? 1 : 0.4;
-    _keepSong.on = SGPlayerKeepForCurrentSong();
+    _effectsValue.text = SGDSPSummary();
+    _effectsRow.accessibilityValue = _effectsValue.text;
     _fadePause.on = SGPlayerFadeOnPause();
     [self showValues];
 }
@@ -592,8 +625,37 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
     [self resize];
 }
 
-- (void)keepSongChanged {
-    SGSetPlayerKeepForCurrentSong(_keepSong.on);
+// Audio Lab for the song playing, over the sheet: what is changed there is kept with the song (SGSongSound.h).
+- (void)openEffects {
+    UIViewController *top = SGTopController();
+    if (!top) return;
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:SGDSPSongPage()];
+    nav.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    nav.sheetPresentationController.prefersGrabberVisible = YES;
+    [top presentViewController:nav animated:YES completion:nil];
+    SGLog(@"song sound: Audio Lab opened for %@ from the Sound panel (%@)", SGSongSoundCurrentURI() ?: @"no song", SGDSPSummary());
+}
+
+- (void)effectsHighlight {
+    _effectsRow.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
+}
+
+- (void)effectsUnhighlight {
+    [UIView animateWithDuration:0.2 animations:^{ self->_effectsRow.backgroundColor = UIColor.clearColor; }];
+}
+
+// An edit settled, here or in Audio Lab over the panel: the row says what the song's effects are now.
+- (void)songSoundSaved {
+    _effectsValue.text = SGDSPSummary();
+    _effectsRow.accessibilityValue = _effectsValue.text;
+}
+
+// Another song's sound took the controls (or this one's was reset): the sliders show it.
+- (void)songSoundLoaded {
+    _speedPending = NO;
+    [self refresh];
+    [self setNeedsLayout];
 }
 
 - (void)fadePauseChanged {

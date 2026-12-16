@@ -464,10 +464,10 @@ static UIViewController *modSettingsPage(void) {
         signing.visible = ^BOOL { return !SGFlag(SGKeyHideSigningWarning, NO); };
         [sections addObject:SGSection(nil, @[signing])];
     }
-    SGModRow *audioEffects = pageRow(@"Audio Lab", @"slider.horizontal.3", ^UIViewController *{ return SGDSPSettingsPage(); });
-    // Where Spotify's sound cannot be reached (LiveContainer, some injectors), what needs it is left out.
+    // Audio Lab is not here: every sound edit is the playing song's own, so it opens from the song's Sound panel
+    // (SGSongSound.h, 16 December 2026). Where Spotify's sound cannot be reached (LiveContainer, some injectors), what
+    // needs it is left out.
     BOOL hears = SGAudioPipelineReachable();
-    audioEffects.value = ^NSString *{ return SGDSPSummary(); };
     SGModRow *downloads = pageRow(@"Downloads", @"arrow.down.circle", ^UIViewController *{ return SGDownloadsSettingsPage(); });
     downloads.value = ^NSString *{ return SGDownloadsRowSummary(); };
     downloads.refreshOn = SGDownloadsDidChangeNotification;
@@ -489,7 +489,6 @@ static UIViewController *modSettingsPage(void) {
     SGModRow *lyrics = pageRow(@"Lyrics", @"text.quote", ^UIViewController *{ return SGLyricsSettingsPage(); });
     lyrics.value = ^NSString *{ return lyricsSummary(); };
     NSMutableArray<SGModRow *> *listening = [NSMutableArray array];
-    if (hears) [listening addObject:audioEffects];
     [listening addObject:autoMix];
     // Sing's microphone is the redesigned player's, so Karaoke is the redesign's; its row follows a download.
     if (SGRedesignedUIStored() && hears) {
@@ -564,10 +563,8 @@ static UIViewController *modSettingsPage(void) {
         SGSection(@"Advanced", advanced),
         SGSection(@"About", @[mod, discord]),
     ]];
-    // The Now card's lines: the sound, the lyrics source, the lock screen and AutoMix, as they are set.
-    NSMutableArray<SGModRow *> *quick = [NSMutableArray array];
-    if (hears) [quick addObject:audioEffects];
-    [quick addObjectsFromArray:@[lyrics, lockScreen, autoMix]];
+    // The Now card's lines: the lyrics source, the lock screen and AutoMix, as they are set.
+    NSMutableArray<SGModRow *> *quick = [NSMutableArray arrayWithArray:@[lyrics, lockScreen, autoMix]];
     return [[SGTaurusSettingsPage alloc] initWithSections:sections quick:quick];
 }
 

@@ -195,7 +195,12 @@ Shared:
                   Apple's Reverb2 unit, libbs2b and EEL2 (vendor/audio). Settings apply as they change, on a queue of
                   its own; the file effects read their files from Documents/spoti.pw/Audio effects
                   (AudioEffectsFiles.m). Tested on the Mac against harness/audio-effects/, the hook in the simulator
-                  against its sim/
+                  against its sim/. Each song has its own sound (SGSongSound.m, 0.62.0.17): every setter of Audio
+                  Lab, speed, pitch and Boost calls SGSongSoundEdited, which writes the playing song's values under its
+                  URI in spotifyglass.songSounds (0.4 s after the last edit, nothing kept for a song that sounds as
+                  Spotify made it); a new song loads its own, or plain. The headphones' Graphic EQ (AutoEq) and Fade on
+                  pause are every song's. Audio Lab opens from the song's Sound panel (SGDSPSongPage), not from
+                  Settings. harness/songsound
     Haptics/      Vibrations (Haptics.h lists its files): a tap of UIKit's feedback generators for the player's and the now
                   playing bar's controls, the scrubber's tenths and ends, cover swipes, gestures and the lyrics page's tap to
                   seek, at the strength set for them (ControlHaptics.x, SGFeedback.m); and Music Haptics, Core Haptics
@@ -476,10 +481,11 @@ Strength (20 to 200%, 100% being how it first shipped) and Follows, Everything (
 snare and a rumble under the bass), Beat (the taps without the rumble) or Bass (the kicks' taps and the
 rumble), all applying straight away. Live Activity, on iOS 17 and up under either look: its switch and which view it
 shows, Lyrics, Queue or Control menu, both
-applying straight away, the row reading out the view or Off. Audio effects, in either look (Shared/AudioEffects/AudioEffectsPage.m):
-the effects' switch with what the engine is doing under it, then a card per effect, each opening out into its
-sliders, choices, curve or file library while its switch is on, everything applying as it changes; the row reads
-out Off, On or how many effects are on. Home & Library, in the native look only:
+applying straight away, the row reading out the view or Off. Audio Lab, in either look (Shared/AudioEffects/AudioEffectsPage.m),
+is not in Settings: it opens from the playing song's ⋯ > Sound > Equalizer and effects, named for the song, every change
+kept with that song: the effects' switch with what the engine is doing under it, then a card per effect, each opening out
+into its sliders, choices, curve or file library while its switch is on, everything applying as it changes, and Reset
+this song's sound. Home & Library, in the native look only:
 the Gradient page (the wash behind the top of Home in one of eight colours, at three strengths and
 four heights) and the Home flags, the parts of Home to hide including the DJ button and badge, the
 playlist header, buttons and pills to hide, and the Library flags. Then Premium, ads & privacy
