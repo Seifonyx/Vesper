@@ -356,6 +356,7 @@ NSAttributedString *SGUpdateNotesText(NSArray<NSDictionary *> *history, UIColor 
 // the app's mark, its name and the new version with a Test build badge, its size and the version in use; then What's
 // New, every version since that one; Update and Not Now held at the bottom while the notes scroll.
 @interface SGUpdateSheet : UIViewController
+- (void)installedPaths:(NSArray<NSString *> *)paths insideTheApp:(BOOL)inside;
 @end
 
 @implementation SGUpdateSheet {
@@ -646,6 +647,13 @@ static UILabel *sheetLabel(UIFont *font, UIColor *color) {
     [_install setTitle:@"Close" forState:UIControlStateNormal];
 }
 
+// For the harness: as an install of paths finishes.
+- (void)installedPaths:(NSArray<NSString *> *)paths insideTheApp:(BOOL)inside {
+    _signPaths = paths;
+    _signNote = inside;
+    [self installed];
+}
+
 // The app's name as LiveContainer lists it: Vesper when installed from Vesper's IPA, else Spotify.
 static NSString *appName(void) {
     NSString *name = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleDisplayName"];
@@ -673,10 +681,7 @@ static NSString *appName(void) {
 
 void SGUpdateSheetInstalledForHarness(UIViewController *sheet, NSArray<NSString *> *paths, BOOL insideTheApp) {
     if (![sheet isKindOfClass:SGUpdateSheet.class]) return;
-    SGUpdateSheet *update = (SGUpdateSheet *)sheet;
-    update->_signPaths = paths;
-    update->_signNote = insideTheApp;
-    [update installed];
+    [(SGUpdateSheet *)sheet installedPaths:paths insideTheApp:insideTheApp];
 }
 
 void SGUpdateInstall(void) {
