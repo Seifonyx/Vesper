@@ -3,8 +3,8 @@
 //     nothing; the app's window, key 0.15 s later while the app still reads as in the background (for 0.2 s), gets
 //     nothing until the app is in front, then a black cover with the mark in its middle; it stays on top of a view
 //     added after it, takes no touch, the mark draws itself (part way 0.08 s in, whole by 0.5 s) and fades on the
-//     render server: the main thread held for 0.4 s (as Spotify's launch holds it) does not stop the drawing, nor
-//     held again just as the fade starts the fade, read from what is on screen (the presentation layers); gone by 1.4 s
+//     render server: both are Core Animation's from the start (the drawing in discrete steps, the fade timed 0.7 s on),
+//     and the main thread held for 0.4 s (as Spotify's launch holds it) finds the mark whole after; gone by 1.4 s
 //   2 loading pictures: Encore's placeholder turns graphite, its glyph goes (alpha 0), Vesper's faint mark sits in its
 //     middle at 42% of its side; a placeholder under 28 pt gets none; once the picture has an image, the placeholder
 //     is as Spotify had it again (its colour, its glyph) and the mark gone
@@ -119,7 +119,9 @@ static double drawnShown(SGVesperMarkView *mark) {
 
 @implementation HarnessDelegate {
     UIWindow *_host;
-    double _progressHeld, _opacityHeld;
+    double _progressHeld;
+    BOOL _scheduled;
+    NSString *_scheduledWhat;
     BOOL _coverWhileBackground;
     UIView *_root, *_cover, *_late, *_coverWindow;
     BOOL _hostCovered;
@@ -170,9 +172,20 @@ static double drawnShown(SGVesperMarkView *mark) {
     _coverWindow = _cover.superview;
     for (UIView *view in _cover.subviews) if ([view isKindOfClass:SGVesperMarkView.class]) _launchMark = (SGVesperMarkView *)view;
     _progressEarly = drawnShown(_launchMark);
-    // Spotify's launch holds the main thread: the drawing goes on regardless.
+    // Both handed to the render server as the mark comes: the drawing, step by step, and the fade, already timed for
+    // after the hold. Nothing of them waits on this thread.
+    CAKeyframeAnimation *draw = (CAKeyframeAnimation *)[_launchMark.layer animationForKey:@"vesper.launch.draw"];
+    CABasicAnimation *fade = (CABasicAnimation *)[_cover.layer animationForKey:@"vesper.launch.fade"];
+    _scheduled = [draw isKindOfClass:CAKeyframeAnimation.class] && [draw.calculationMode isEqualToString:kCAAnimationDiscrete] &&
+        draw.values.count >= 30 && fabs(draw.duration - 0.45) < 0.01 && [fade isKindOfClass:CABasicAnimation.class] &&
+        [fade.keyPath isEqualToString:@"opacity"] && fabs(fade.beginTime - draw.beginTime - SGLaunchMarkHold) < 0.01 &&
+        fabs(fade.duration - SGLaunchMarkFade) < 0.01;
+    _scheduledWhat = [NSString stringWithFormat:@"drawing %@ in %lu steps over %.2f s, fade %.2f s after it for %.2f s",
+                      draw ? @"handed over" : @"MISSING", (unsigned long)draw.values.count, draw.duration,
+                      fade ? fade.beginTime - draw.beginTime : -1, fade.duration];
+    // Spotify's launch holds the main thread: the drawing has gone on regardless, read on the next turn.
     usleep(400000);
-    _progressHeld = drawnShown(_launchMark);
+    dispatch_async(dispatch_get_main_queue(), ^{ self->_progressHeld = drawnShown(self->_launchMark); });
     // Spotify's first screen arrives after the cover.
     _late = [[UIView alloc] initWithFrame:self.window.bounds];
     _late.backgroundColor = UIColor.darkGrayColor;
@@ -184,12 +197,6 @@ static double drawnShown(SGVesperMarkView *mark) {
         UIView *hit = [self.window hitTest:middle withEvent:nil];
         self->_coverTakesNoTouch = hit && hit != self->_cover && ![hit isDescendantOfView:self->_cover];
     });
-    // Held again from about 0.6 s after the mark came, across the moment the fade is due (0.7 s): it fades anyway.
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        usleep(300000);
-        CALayer *shown = self->_cover.layer.presentationLayer ?: self->_cover.layer;
-        self->_opacityHeld = shown.opacity;
-    });
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self launchDone]; });
 }
 
@@ -199,14 +206,14 @@ static double drawnShown(SGVesperMarkView *mark) {
     BOOL centred = _cover && fabs(markMiddle.x - CGRectGetMidX(_cover.bounds)) < 1 && fabs(markMiddle.y - CGRectGetMidY(_cover.bounds)) < 1;
     BOOL gone = !_cover.superview;
     check(!_hostCovered && !_coverWhileBackground && _coverWindow == self.window && _cover && black && centred && _coverOnTop && _coverTakesNoTouch && _progressEarly > 0.02 && _progressEarly < 0.95 &&
-          _progressHeld >= 0.999 && _opacityHeld < 0.6 && _progressLate >= 0.999 && gone,
+          _progressHeld >= 0.999 && _scheduled && _progressLate >= 0.999 && gone,
           [NSString stringWithFormat:@"launch: the window key first (not the app's) covered %d, covered while in the background %d, cover over the app's window %d, "
                                      "cover %@, black %d, mark %.0fx%.0f centred %d, on top after a later view %d, "
                                      "takes no touch %d, drawn %.2f 0.08 s in, %.2f after the main thread was held 0.4 s, %.2f at 0.8 s, "
-                                     "opacity %.2f after it was held as the fade began, gone by 1.4 s %d",
+                                     "%@, gone by 1.4 s %d",
                                      _hostCovered, _coverWhileBackground, _coverWindow == self.window, _cover ? @"shown" : @"MISSING", black, _launchMark.frame.size.width, _launchMark.frame.size.height,
                                      centred, _coverOnTop, _coverTakesNoTouch, _progressEarly, _progressHeld, _progressLate,
-                                     _opacityHeld, gone]);
+                                     _scheduledWhat, gone]);
     [_late removeFromSuperview];
     [self checkLoading];
 }
