@@ -1,9 +1,12 @@
 // Vesper's launch moment (13 December 2026: the owner asked for the mark fading in on black as the app opens). The
-// first window that becomes key gets a black cover with Vesper's mark in its middle, drawing itself; the cover is
+// app's first key window (see below) gets a black cover with Vesper's mark in its middle, drawing itself; the cover is
 // kept on top while Spotify puts its first screen together under it, then fades away, under a second in all. It never
 // takes a touch (Spotify's first screen is usable the moment the cover starts to go) and is skipped when the app comes
 // back from the background, only at launch. With Reduce Motion the mark stands whole and the cover simply fades.
 // Either look: it is Vesper's, not a screen's.
+#import <objc/runtime.h>
+#import <limits.h>
+#import <stdlib.h>
 #import "Core/SGCore.h"
 #import "Settings/SGVesperArt.h"
 #import "LaunchMark.h"
@@ -79,16 +82,102 @@ UIView *SGShowLaunchMark(UIWindow *window) {
     return cover;
 }
 
+#pragma mark - which window, and when
+
+// The mark goes over Spotify's own first window. In LiveContainer that is not the first window to become key:
+// LiveContainer's own window is key while it hands over, and run from inside the app (Frameworks/spotifyglass.dylib,
+// not the Tweaks folder) Vesper starts early enough to see it. Taking the first key window then put the cover nowhere
+// it could be seen, and the mark never showed (16 Dec 2026, 0.62.0.17: Spotify's green logo instead). So a window is
+// taken only when it, or its root controller, comes from inside the app's bundle; and the key window is also looked
+// for every few frames, in case Spotify's became key before this started listening.
+static const NSTimeInterval kLookFor = 6;     // after this long from launch, the mark would land on a screen in use
+static const NSTimeInterval kLookEvery = 0.05;
+
 static id sg_launchObserver;
+static CFTimeInterval sg_loadedAt;
+static BOOL sg_settled;
+
+static NSString *appPath(void) {
+    static NSString *path;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString *bundle = NSBundle.mainBundle.bundlePath;
+        char resolved[PATH_MAX];
+        if (bundle && realpath(bundle.fileSystemRepresentation, resolved)) bundle = @(resolved);
+        path = bundle ? [bundle stringByAppendingString:@"/"] : nil;
+    });
+    return path;
+}
+
+// Whether the class, or one it inherits from, was loaded from inside the app (Spotify.app and its frameworks), and not
+// from UIKit or from LiveContainer.
+static BOOL fromTheApp(Class cls) {
+    NSString *app = appPath();
+    if (!app) return NO;
+    for (Class each = cls; each; each = class_getSuperclass(each)) {
+        const char *image = class_getImageName(each);
+        if (!image) continue;
+        char resolved[PATH_MAX];
+        NSString *path = realpath(image, resolved) ? @(resolved) : @(image);
+        if ([path hasPrefix:app]) return YES;
+    }
+    return NO;
+}
+
+static BOOL appsWindow(UIWindow *window) {
+    return fromTheApp(window.class) || (window.rootViewController && fromTheApp(window.rootViewController.class));
+}
+
+static void settle(void) {
+    sg_settled = YES;
+    if (sg_launchObserver) [NSNotificationCenter.defaultCenter removeObserver:sg_launchObserver];
+    sg_launchObserver = nil;
+}
+
+static void consider(UIWindow *window, NSString *how) {
+    if (sg_settled || ![window isKindOfClass:UIWindow.class]) return;
+    if (!appsWindow(window)) {
+        static NSMutableSet<NSString *> *passed;
+        if (!passed) passed = [NSMutableSet set];
+        NSString *name = [NSString stringWithFormat:@"%@/%@", NSStringFromClass(window.class),
+                          window.rootViewController ? NSStringFromClass(window.rootViewController.class) : @"none"];
+        if (![passed containsObject:name]) {
+            [passed addObject:name];
+            SGLog(@"identity: launch mark waits, the key window %@ is not the app's", name);
+        }
+        return;
+    }
+    settle();
+    if (UIApplication.sharedApplication.applicationState == UIApplicationStateBackground) {
+        SGLog(@"identity: launch mark skipped, %@ became key in the background", NSStringFromClass(window.class));
+        return;
+    }
+    SGLog(@"identity: launch mark finds %@ (%@, %.2f s after load)", NSStringFromClass(window.class), how,
+          CACurrentMediaTime() - sg_loadedAt);
+    SGShowLaunchMark(window);
+}
+
+static void look(void) {
+    if (sg_settled) return;
+    if (CACurrentMediaTime() - sg_loadedAt > kLookFor) {
+        settle();
+        SGLog(@"identity: no window of the app's became key within %.0f s of launch, no launch mark", kLookFor);
+        return;
+    }
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class]) continue;
+        for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+            if (window.isKeyWindow) consider(window, @"key when looked for");
+        }
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kLookEvery * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ look(); });
+}
 
 __attribute__((constructor)) static void launchMark(void) {
+    sg_loadedAt = CACurrentMediaTime();
     sg_launchObserver = [NSNotificationCenter.defaultCenter addObserverForName:UIWindowDidBecomeKeyNotification object:nil
                                                                          queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-        if (!sg_launchObserver) return;
-        [NSNotificationCenter.defaultCenter removeObserver:sg_launchObserver];
-        sg_launchObserver = nil;
-        UIWindow *window = note.object;
-        if (![window isKindOfClass:UIWindow.class] || UIApplication.sharedApplication.applicationState == UIApplicationStateBackground) return;
-        SGShowLaunchMark(window);
+        consider(note.object, @"became key");
     }];
+    dispatch_async(dispatch_get_main_queue(), ^{ look(); });
 }

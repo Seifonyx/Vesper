@@ -6,6 +6,10 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.18
+### Fixed
+- Vesper's mark draws itself again when Vesper opens in LiveContainer, in place of Spotify's green logo.
+
 ## 0.62.0.17
 ### New
 - Every song keeps its own sound: Boost, Reverb, speed, pitch and every Audio Lab effect you set while a song plays stay with that song and come back each time it plays. Other songs play as they are.
