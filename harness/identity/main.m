@@ -1,9 +1,9 @@
 // Vesper's identity across the app (0.62.0.15), with the real code, read back from what is drawn. Checks:
 //   1 launch: as in LiveContainer, a window not the app's (UIKit's own window and controller) is key first and gets
-//     nothing; the app's window, key 0.15 s later while the app still reads as in the background (until 0.45 s), gets
+//     nothing; the app's window, key 0.15 s later while the app still reads as in the background (for 0.2 s), gets
 //     nothing until the app is in front, then a black cover with the mark in its middle; it stays on top of a view
-//     added after it, takes no touch, the mark draws itself (part way 0.2 s in, whole by 0.6 s) and fades on the
-//     render server: the main thread held for 0.35 s (as Spotify's launch holds it) does not stop the drawing, nor
+//     added after it, takes no touch, the mark draws itself (part way 0.08 s in, whole by 0.5 s) and fades on the
+//     render server: the main thread held for 0.4 s (as Spotify's launch holds it) does not stop the drawing, nor
 //     held again just as the fade starts the fade, read from what is on screen (the presentation layers); gone by 1.4 s
 //   2 loading pictures: Encore's placeholder turns graphite, its glyph goes (alpha 0), Vesper's faint mark sits in its
 //     middle at 42% of its side; a placeholder under 28 pt gets none; once the picture has an image, the placeholder
@@ -95,10 +95,11 @@ static const uint8_t *pixel(Bitmap map, NSInteger x, NSInteger y) {
 @end
 
 // LiveContainer hands Spotify its window while the app still reads as in the background; the simulator cannot, so
-// the background is reported until 0.45 s after launch.
-static CFTimeInterval sg_launchedAt;
+// the background is reported until the harness brings the app to the front, step by step rather than by the clock (a
+// Mac busy building ran the steps late, and a clock let the app be in front before its window came).
+static BOOL sg_inFront;
 static BOOL backgroundAtFirst(UIWindow *window) {
-    return CACurrentMediaTime() - sg_launchedAt < 0.45;
+    return !sg_inFront;
 }
 
 // How much of the mark is on screen: its stamps in the presentation layer's path against the whole mark's.
@@ -128,7 +129,6 @@ static double drawnShown(SGVesperMarkView *mark) {
 }
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
-    sg_launchedAt = CACurrentMediaTime();
     SGLaunchMarkInBackground = backgroundAtFirst;
     // LiveContainer's window is key while it hands over to the app: UIKit's own classes, nothing of the app's.
     _host = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -142,16 +142,28 @@ static double drawnShown(SGVesperMarkView *mark) {
         self->_root = self.window.rootViewController.view;
         self->_root.backgroundColor = UIColor.blackColor;
         [self.window makeKeyAndVisible];
+        // 0.2 s with the app's window key and the app in the background: no mark. Then in front: the mark comes.
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             self->_coverWhileBackground = SGLaunchMarkCover() != nil;
+            sg_inFront = YES;
+            [self waitForCover:0];
         });
-        // In front at 0.45 s: the mark comes within a frame or three, and is part way drawn 0.2 s on.
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self launchEarly]; });
     });
     return YES;
 }
 
 #pragma mark - 1 launch
+
+// The mark, once it comes (looked for every 10 ms, for up to 2 s), read 0.08 s on: part way drawn.
+- (void)waitForCover:(NSUInteger)tries {
+    if (SGLaunchMarkCover() || tries >= 200) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.08 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self launchEarly]; });
+        return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.01 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [self waitForCover:tries + 1];
+    });
+}
 
 - (void)launchEarly {
     _cover = SGLaunchMarkCover();
@@ -159,7 +171,7 @@ static double drawnShown(SGVesperMarkView *mark) {
     for (UIView *view in _cover.subviews) if ([view isKindOfClass:SGVesperMarkView.class]) _launchMark = (SGVesperMarkView *)view;
     _progressEarly = drawnShown(_launchMark);
     // Spotify's launch holds the main thread: the drawing goes on regardless.
-    usleep(350000);
+    usleep(400000);
     _progressHeld = drawnShown(_launchMark);
     // Spotify's first screen arrives after the cover.
     _late = [[UIView alloc] initWithFrame:self.window.bounds];
@@ -186,11 +198,11 @@ static double drawnShown(SGVesperMarkView *mark) {
     CGPoint markMiddle = CGPointMake(CGRectGetMidX(_launchMark.frame), CGRectGetMidY(_launchMark.frame));
     BOOL centred = _cover && fabs(markMiddle.x - CGRectGetMidX(_cover.bounds)) < 1 && fabs(markMiddle.y - CGRectGetMidY(_cover.bounds)) < 1;
     BOOL gone = !_cover.superview;
-    check(!_hostCovered && !_coverWhileBackground && _coverWindow == self.window && _cover && black && centred && _coverOnTop && _coverTakesNoTouch && _progressEarly > 0.05 && _progressEarly < 1 &&
+    check(!_hostCovered && !_coverWhileBackground && _coverWindow == self.window && _cover && black && centred && _coverOnTop && _coverTakesNoTouch && _progressEarly > 0.02 && _progressEarly < 0.95 &&
           _progressHeld >= 0.999 && _opacityHeld < 0.6 && _progressLate >= 0.999 && gone,
           [NSString stringWithFormat:@"launch: the window key first (not the app's) covered %d, covered while in the background %d, cover over the app's window %d, "
                                      "cover %@, black %d, mark %.0fx%.0f centred %d, on top after a later view %d, "
-                                     "takes no touch %d, drawn %.2f at 0.2 s, %.2f after the main thread was held 0.35 s, %.2f at 0.6 s, "
+                                     "takes no touch %d, drawn %.2f 0.08 s in, %.2f after the main thread was held 0.4 s, %.2f at 0.8 s, "
                                      "opacity %.2f after it was held as the fade began, gone by 1.4 s %d",
                                      _hostCovered, _coverWhileBackground, _coverWindow == self.window, _cover ? @"shown" : @"MISSING", black, _launchMark.frame.size.width, _launchMark.frame.size.height,
                                      centred, _coverOnTop, _coverTakesNoTouch, _progressEarly, _progressHeld, _progressLate,
