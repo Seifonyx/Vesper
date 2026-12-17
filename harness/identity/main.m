@@ -227,7 +227,7 @@ static double drawnShown(SGVesperMarkView *mark) {
     CAAnimation *fade = [_cover.layer animationForKey:@"vesper.launch.fade"];
     _scheduled = [draw isKindOfClass:CAKeyframeAnimation.class] && [draw.calculationMode isEqualToString:kCAAnimationDiscrete] &&
         draw.values.count >= 30 && fabs(draw.duration - 0.45) < 0.01 && !fade;
-    _scheduledWhat = [NSString stringWithFormat:@"drawing %@ in %lu steps over %.2f s, fade set already %d",
+    _scheduledWhat = [NSString stringWithFormat:@"drawing %@ (%lu steps, %.2f s), fade set already %d",
                       draw ? @"handed over" : @"MISSING", (unsigned long)draw.values.count, draw.duration, fade != nil];
     // Spotify's launch holds the main thread: the drawing has gone on regardless, read on the next turn.
     usleep(400000);
@@ -280,16 +280,15 @@ static double drawnShown(SGVesperMarkView *mark) {
           _coverWindow == self.window && _cover && black && centred && _coverOnTop && _coverTakesNoTouch &&
           _progressEarly > 0.02 && _progressEarly < 0.95 && _progressHeld >= 0.999 && _scheduled && _progressLate >= 0.999 &&
           _upForLaunchScreen && _goneAfterLaunchScreen && _upAt2 && _goneAtLongest,
-          [NSString stringWithFormat:@"launch: the window key first (not the app's) covered %d, the app's covered while in the background %d "
-                                     "(drawn %.2f, drawing %d), cover over the app's window %d, cover %@, black %d, mark %.0fx%.0f centred %d, "
-                                     "on top after a later view %d, takes no touch %d, drawn %.2f 0.08 s in, %.2f after the main thread was "
-                                     "held 0.4 s, %.2f at 0.8 s, %@, up and whole past its hold with Spotify's launch screen up %d (opacity %.2f), "
-                                     "gone 0.6 s after it went %d; a launch screen that stays: up at 2 s %d, gone by %.1f s %d",
-                                     _hostCovered, _coverWhileBackground, _drawnWhileBackground, _drawingWhileBackground,
-                                     _coverWindow == self.window, _cover ? @"shown" : @"MISSING", black, _launchMark.frame.size.width,
-                                     _launchMark.frame.size.height, centred, _coverOnTop, _coverTakesNoTouch, _progressEarly, _progressHeld,
-                                     _progressLate, _scheduledWhat, _upForLaunchScreen, _opacityForLaunchScreen, _goneAfterLaunchScreen,
-                                     _upAt2, SGLaunchMarkLongest + SGLaunchMarkFade + 0.5, _goneAtLongest]);
+          [NSString stringWithFormat:@"launch: with Spotify's launch screen up past the hold %d (opacity %.2f), gone 0.6 s after it went %d; "
+                                     "one that stays: up at 2 s %d, gone by %.1f s %d; drawn %.2f 0.08 s in, %.2f after 0.4 s held, %.2f at 0.8 s, "
+                                     "%@; in the background covered %d (drawn %.2f, drawing %d); first key window covered %d; over the app's "
+                                     "window %d, cover %@, black %d, mark %.0fx%.0f centred %d, on top %d, no touch %d",
+                                     _upForLaunchScreen, _opacityForLaunchScreen, _goneAfterLaunchScreen, _upAt2,
+                                     SGLaunchMarkLongest + SGLaunchMarkFade + 0.5, _goneAtLongest, _progressEarly, _progressHeld,
+                                     _progressLate, _scheduledWhat, _coverWhileBackground, _drawnWhileBackground, _drawingWhileBackground,
+                                     _hostCovered, _coverWindow == self.window, _cover ? @"shown" : @"MISSING", black,
+                                     _launchMark.frame.size.width, _launchMark.frame.size.height, centred, _coverOnTop, _coverTakesNoTouch]);
     [_late removeFromSuperview];
     [self checkLoading];
 }

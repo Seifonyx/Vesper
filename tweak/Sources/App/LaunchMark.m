@@ -184,14 +184,20 @@ static NSString *placeOf(UIViewController *controller) {
 
 static __weak SGLaunchCover *sg_cover;
 
+// The cover counts only while it is in a window: one taken away is done with, whoever still holds it.
+static SGLaunchCover *coverUp(void) {
+    SGLaunchCover *cover = sg_cover;
+    return cover.superview ? cover : nil;
+}
+
 UIView *SGLaunchMarkCover(void) {
-    return sg_cover;
+    return coverUp();
 }
 
 // The black cover over window, the mark in its middle not drawn yet: up as soon as the app's window is, so nothing of
 // Spotify's launch screen shows before the mark (it did for a frame, the recording of 17 Dec 2026).
 static SGLaunchCover *coverWindow(UIWindow *window) {
-    if (!window || sg_cover) return nil;
+    if (!window || coverUp()) return nil;
     SGLaunchCover *cover = [[SGLaunchCover alloc] initWithFrame:window.bounds];
     cover.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     cover.backgroundColor = UIColor.blackColor;
@@ -312,7 +318,7 @@ static void consider(UIWindow *window, NSString *how) {
     settle();
     SGLog(@"identity: launch mark finds %@ (%@, %.2f s after load)", NSStringFromClass(window.class), how,
           CACurrentMediaTime() - sg_loadedAt);
-    if (sg_cover) [sg_cover begin];
+    if (coverUp()) [coverUp() begin];
     else SGShowLaunchMark(window);
 }
 
@@ -320,7 +326,7 @@ static void look(void) {
     if (sg_settled) return;
     if (CACurrentMediaTime() - sg_loadedAt > kLookFor) {
         settle();
-        if (sg_cover && !sg_cover.began) [sg_cover remove];
+        if (coverUp() && !coverUp().began) [coverUp() remove];
         SGLog(sg_waitedInBackground ? @"identity: the app stayed in the background for %.0f s after launch, no launch mark"
                                     : @"identity: no window of the app's became key within %.0f s of launch, no launch mark", kLookFor);
         return;
