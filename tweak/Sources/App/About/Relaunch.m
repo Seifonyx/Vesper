@@ -13,6 +13,9 @@
 #import <errno.h>
 #import <stdio.h>
 #import <mach-o/dyld.h>
+#import <mach-o/fat.h>
+#import <mach-o/loader.h>
+#import <libkern/OSByteOrder.h>
 #import "Relaunch.h"
 #import "Diagnostics/SGBlackBox.h"
 #import "Core/SGCore.h"
@@ -102,7 +105,86 @@ NSArray<NSString *> *SGLiveContainerSignerPlaces(void) {
     return places;
 }
 
-// Loads LiveContainer's signer from the first place it is found; nil when loaded, else why not, naming each place.
+// The libraries a Mach-O file names by @rpath/ in its load commands, as "OpenSSL.framework/OpenSSL", read from the
+// slice this process runs; none when the file is not one.
+static NSArray<NSString *> *rpathLibraries(NSString *path) {
+#if defined(__arm64__)
+    const cpu_type_t running = CPU_TYPE_ARM64;
+#else
+    const cpu_type_t running = CPU_TYPE_X86_64;
+#endif
+    NSData *data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
+    const uint8_t *bytes = data.bytes;
+    NSUInteger length = data.length, start = 0;
+    if (length < sizeof(struct mach_header_64)) return @[];
+    uint32_t magic = *(const uint32_t *)bytes;
+    if (magic == FAT_CIGAM || magic == FAT_CIGAM_64) {
+        // A universal file's header is big-endian: which slice is this process's, and where it starts.
+        BOOL wide = magic == FAT_CIGAM_64;
+        size_t entry = wide ? sizeof(struct fat_arch_64) : sizeof(struct fat_arch);
+        uint32_t count = OSSwapBigToHostInt32(((const struct fat_header *)bytes)->nfat_arch);
+        BOOL found = NO;
+        for (uint32_t i = 0; i < count && sizeof(struct fat_header) + (i + 1) * entry <= length; i++) {
+            const uint8_t *arch = bytes + sizeof(struct fat_header) + i * entry;
+            if ((cpu_type_t)OSSwapBigToHostInt32(((const struct fat_arch *)arch)->cputype) != running) continue;
+            start = wide ? (NSUInteger)OSSwapBigToHostInt64(((const struct fat_arch_64 *)arch)->offset)
+                         : OSSwapBigToHostInt32(((const struct fat_arch *)arch)->offset);
+            found = YES;
+            break;
+        }
+        if (!found) return @[];
+    }
+    if (start + sizeof(struct mach_header_64) > length) return @[];
+    const struct mach_header_64 *header = (const struct mach_header_64 *)(bytes + start);
+    if (header->magic != MH_MAGIC_64) return @[];
+    NSUInteger at = start + sizeof(struct mach_header_64), end = at + header->sizeofcmds;
+    if (end > length) return @[];
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (uint32_t i = 0; i < header->ncmds && at + sizeof(struct load_command) <= end; i++) {
+        const struct load_command *command = (const struct load_command *)(bytes + at);
+        if (command->cmdsize < sizeof(struct load_command) || at + command->cmdsize > end) break;
+        uint32_t kind = command->cmd;
+        if ((kind == LC_LOAD_DYLIB || kind == LC_LOAD_WEAK_DYLIB || kind == LC_REEXPORT_DYLIB || kind == LC_LOAD_UPWARD_DYLIB ||
+             kind == LC_LAZY_LOAD_DYLIB) && command->cmdsize >= sizeof(struct dylib_command)) {
+            uint32_t offset = ((const struct dylib_command *)command)->dylib.name.offset;
+            if (offset < command->cmdsize) {
+                const char *text = (const char *)command + offset;
+                NSString *name = [[NSString alloc] initWithBytes:text length:strnlen(text, command->cmdsize - offset)
+                                                        encoding:NSUTF8StringEncoding];
+                if ([name hasPrefix:@"@rpath/"] && name.length > 7) [names addObject:[name substringFromIndex:7]];
+            }
+        }
+        at += command->cmdsize;
+    }
+    return names;
+}
+
+static NSString *loadWith(NSString *path, NSString *frameworks, NSMutableArray<NSString *> *first, NSMutableSet<NSString *> *seen) {
+    [seen addObject:path];
+    for (NSString *name in rpathLibraries(path)) {
+        NSString *library = [frameworks stringByAppendingPathComponent:name];
+        if ([seen containsObject:library] || ![NSFileManager.defaultManager fileExistsAtPath:library]) continue;
+        NSString *why = loadWith(library, frameworks, first, seen);
+        if (why) return [NSString stringWithFormat:@"%@ did not load: %@", name, why];
+        [first addObject:name];
+    }
+    if (dlopen(path.fileSystemRepresentation, RTLD_GLOBAL)) return nil;
+    const char *error = dlerror();
+    return error ? @(error) : @"did not load";
+}
+
+// A library from a folder of frameworks that is not on its search path: the libraries it names by @rpath/ that are
+// in `frameworks` are loaded first by their full paths, each with its own the same way, so the loader finds them
+// already loaded when it asks for them. LiveContainer's signer asks for @rpath/OpenSSL.framework/OpenSSL, which in the
+// app LiveContainer runs is looked for in the app's own Frameworks (the device log of 18 Dec 2026, updating to
+// 0.62.0.23: "Library not loaded: @rpath/OpenSSL.framework/OpenSSL ... tried: ... com.spotify.client.app/Frameworks/
+// OpenSSL.framework/OpenSSL (no such file)", a Force Sign asked for).
+NSString *SGLoadWithItsFrameworks(NSString *path, NSString *frameworks, NSMutableArray<NSString *> *loadedFirst) {
+    return loadWith(path, frameworks, loadedFirst ?: [NSMutableArray array], [NSMutableSet set]);
+}
+
+// Loads LiveContainer's signer from the first place it is found, with the frameworks beside it that it needs; nil
+// when loaded, else why not, naming each place.
 static NSString *loadSigner(void) {
     if (NSClassFromString(@"ZSigner")) return nil;
     NSMutableArray<NSString *> *tried = [NSMutableArray array];
@@ -111,12 +193,14 @@ static NSString *loadSigner(void) {
             [tried addObject:[place stringByAppendingString:@" (not there)"]];
             continue;
         }
-        if (dlopen(place.fileSystemRepresentation, RTLD_GLOBAL)) {
-            SGLog(@"update: LiveContainer's signer loaded from %@", place);
+        NSMutableArray<NSString *> *first = [NSMutableArray array];
+        NSString *why = SGLoadWithItsFrameworks(place, place.stringByDeletingLastPathComponent, first);
+        if (!why) {
+            SGLog(@"update: LiveContainer's signer loaded from %@, after %@", place,
+                  first.count ? [first componentsJoinedByString:@", "] : @"nothing else");
             return nil;
         }
-        const char *error = dlerror();
-        [tried addObject:[NSString stringWithFormat:@"%@ (%s)", place, error ?: "did not load"]];
+        [tried addObject:[NSString stringWithFormat:@"%@ (%@)", place, why]];
     }
     return tried.count ? [tried componentsJoinedByString:@"; "] : @"no LiveContainer folder found";
 }

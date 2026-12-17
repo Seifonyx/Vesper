@@ -10,6 +10,10 @@ BOOL SGRelaunchToList(void);  // asks LiveContainer to open its app list (where 
 void SGSignForLiveContainer(NSArray<NSString *> *paths, void (^done)(BOOL ok, NSString *why));
 // Where LiveContainer's signer is looked for, first to last: LiveContainer's own folder, not the app's.
 NSArray<NSString *> *SGLiveContainerSignerPlaces(void);
+// Loads a library whose @rpath/ libraries are in `frameworks` rather than on its search path, those first (as
+// LiveContainer's signer and its OpenSSL in the app LiveContainer runs); nil when loaded, else why. `loadedFirst` gains
+// the names of those loaded before it.
+NSString *SGLoadWithItsFrameworks(NSString *path, NSString *frameworks, NSMutableArray<NSString *> *loadedFirst);
 // The libraries in TaurusX's Tweaks folder (TaurusX.dylib, TaurusFixes.dylib...); with `unloadedOnly`, those that
 // did not load, which a library LiveContainer could not sign is (its "Failed to load tweaks"). Empty outside one.
 NSArray<NSString *> *SGTweakLibraries(BOOL unloadedOnly);

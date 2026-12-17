@@ -11,11 +11,15 @@
 // and the way back is LiveContainer's list (bundle-name ui). With the real black box (Diagnostics/SGBlackBox.m): 6 a
 // restart handed to LiveContainer marks the session as left on purpose, which the next launch judges a normal end (on
 // 9 December the close notice came up after both of the day's updates: the restart had ended the app while on screen);
-// 7 a hand-over LiveContainer refuses takes that back, so a crash after it is still told. The log ends with
-// "relaunch checks: n of 7 right -- PASS".
+// 7 a hand-over LiveContainer refuses takes that back, so a crash after it is still told. 8 The signer loads from
+// LiveContainer's Frameworks, where it sits beside the OpenSSL.framework it names by @rpath, though its search path
+// (@executable_path/Frameworks) is the app's folder: loaded plainly it fails as on the phone (18 Dec 2026, updating to
+// 0.62.0.23: "Library not loaded: @rpath/OpenSSL.framework/OpenSSL"), loaded with its frameworks first it works
+// (stand-ins built by build.sh). The log ends with "relaunch checks: n of 8 right -- PASS".
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 #import <mach-o/dyld.h>
+#import <dlfcn.h>
 #import "Relaunch.h"
 #import "Diagnostics/SGBlackBox.h"
 
@@ -245,6 +249,27 @@ static NSString *query(NSURL *url, NSString *name) {
     if (!right) _failures++;
     NSLog(@"[harness] check 7 a refused hand-over taken back: relaunched %d, %@ left %@, judged \"%@\" -- %@", _refusedHandOver,
           marker[@"state"], marker[@"left"] ?: @"no", judged, right ? @"ok" : @"WRONG");
+
+    // 8: the signer from LiveContainer's Frameworks, beside the framework it needs and off its search path.
+    NSString *frameworks = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"LiveContainer/Frameworks"];
+    NSString *signerLibrary = [frameworks stringByAppendingPathComponent:@"ZSign.dylib"];
+    NSMutableArray<NSString *> *wrong = [NSMutableArray array];
+    void *plain = dlopen(signerLibrary.fileSystemRepresentation, RTLD_GLOBAL);
+    const char *plainError = plain ? NULL : dlerror();
+    NSString *plainWhy = plainError ? @(plainError) : @"loaded";
+    if (plain) [wrong addObject:@"loaded plainly, so the stand-in is not as on the phone"];
+    else if (![plainWhy containsString:@"@rpath/HarnessSSL.framework/HarnessSSL"]) [wrong addObject:@"failed plainly, but not for its framework"];
+    NSMutableArray<NSString *> *first = [NSMutableArray array];
+    NSString *why = SGLoadWithItsFrameworks(signerLibrary, frameworks, first);
+    int (*probe)(void) = (int (*)(void))dlsym(RTLD_DEFAULT, "HarnessSignerProbe");
+    int answer = probe ? probe() : -1;
+    if (why) [wrong addObject:[NSString stringWithFormat:@"not loaded: %@", why]];
+    if (answer != 31) [wrong addObject:[NSString stringWithFormat:@"the signer answers %d, want 31", answer]];
+    if (![first isEqualToArray:@[@"HarnessSSL.framework/HarnessSSL"]]) [wrong addObject:[NSString stringWithFormat:@"loaded first %@", first]];
+    _checks++;
+    if (wrong.count) _failures++;
+    NSLog(@"[harness] check 8 the signer loads with its frameworks: plainly \"%@\", then after %@ -- %@",
+          [plainWhy componentsSeparatedByString:@"\n"].firstObject, first, wrong.count ? [wrong componentsJoinedByString:@"; "] : @"ok");
     NSLog(@"[harness] relaunch checks: %lu of %lu right -- %@", (unsigned long)(_checks - _failures), (unsigned long)_checks,
           _failures ? @"FAIL" : @"PASS");
 }
