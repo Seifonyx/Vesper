@@ -251,9 +251,14 @@ static double drawnShown(SGVesperMarkView *mark) {
         draw.values.count >= 30 && fabs(draw.duration - 0.45) < 0.01 && !fade;
     _scheduledWhat = [NSString stringWithFormat:@"drawing %@ (%lu steps, %.2f s), fade set already %d",
                       draw ? @"handed over" : @"MISSING", (unsigned long)draw.values.count, draw.duration, fade != nil];
-    // Spotify's launch holds the main thread: the drawing has gone on regardless, read on the next turn.
+    // Spotify's launch holds the main thread: the drawing has gone on regardless. Read 30 ms on, once a frame has been
+    // committed: the presentation layer is the one of the last commit, and a block queued at once can run in the same
+    // pass of the run loop, before one (it read 0.77 both before and after the hold on a busy Mac, 17 Dec). Drawn from
+    // the main thread, the mark would have got one frame further, not whole.
     usleep(400000);
-    dispatch_async(dispatch_get_main_queue(), ^{ self->_progressHeld = drawnShown(self->_launchMark); });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.03 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        self->_progressHeld = drawnShown(self->_launchMark);
+    });
     // Spotify's first screen arrives after the cover.
     _late = [[UIView alloc] initWithFrame:self.window.bounds];
     _late.backgroundColor = UIColor.darkGrayColor;
