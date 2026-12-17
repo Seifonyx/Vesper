@@ -3,7 +3,9 @@
 // kept on top while Spotify puts its first screen together under it, and goes once Spotify's own launch screen (its
 // green logo) has gone, never sooner than SGLaunchMarkHold and never later than SGLaunchMarkLongest. It never takes a
 // touch and is only at launch, not when the app comes back from the background. With Reduce Motion the mark stands
-// whole and the cover simply fades. Either look: it is Vesper's, not a screen's.
+// whole and the cover simply fades. Spotify's launch screen itself loses its logo too (17 Dec 2026: the owner asked
+// for Spotify's launch icon gone completely), so it is black wherever it shows. Either look: it is Vesper's, not a
+// screen's.
 #import <objc/runtime.h>
 #import <limits.h>
 #import <stdlib.h>
@@ -62,6 +64,59 @@ static UIViewController *launchScreenShowing(UIWindow *window) {
     return nil;
 }
 
+// Spotify's logo off its launch screen: its pictures and words (the launch storyboard it draws holds a UIImageView and
+// a UILabel), and a Lottie animation if a later Spotify has one, made clear, so the screen is plain black. Only the
+// launch screen's own views: a view belonging to another controller (Spotify's first screen, should it come inside)
+// is left alone, with all in it. Alpha, not hidden, as everywhere in Spotify's views.
+static BOOL logoPart(UIView *view) {
+    if ([view isKindOfClass:UIImageView.class] || [view isKindOfClass:UILabel.class]) return YES;
+    NSString *name = NSStringFromClass(view.class);
+    return [name rangeOfString:@"Lottie"].location != NSNotFound || [name rangeOfString:@"AnimationView"].location != NSNotFound;
+}
+
+static void clearIn(UIView *view, UIViewController *launch, NSUInteger depth, NSMutableArray<NSString *> *cleared) {
+    if (depth > 6) return;
+    for (UIView *sub in view.subviews) {
+        if ([sub.nextResponder isKindOfClass:UIViewController.class] && sub.nextResponder != launch) continue;
+        if (logoPart(sub)) {
+            if (sub.alpha > 0) {
+                sub.alpha = 0;
+                [cleared addObject:NSStringFromClass(sub.class)];
+            }
+            continue;
+        }
+        clearIn(sub, launch, depth + 1, cleared);
+    }
+}
+
+static void clearLogo(UIViewController *launch) {
+    UIView *view = launch.viewIfLoaded;
+    if (!view) return;
+    NSMutableArray<NSString *> *cleared = [NSMutableArray array];
+    clearIn(view, launch, 0, cleared);
+    static NSUInteger told;
+    if (cleared.count && told++ < 3) SGLog(@"identity: Spotify's launch logo cleared (%@)", [cleared componentsJoinedByString:@", "]);
+}
+
+// Each time Spotify's launch screen lays itself out, its logo is cleared: before it is ever drawn.
+static void hookLaunchScreen(void) {
+    static BOOL hooked;
+    Class cls = launchScreenClass();
+    if (hooked || !cls) return;
+    hooked = YES;
+    SEL sel = @selector(viewDidLayoutSubviews);
+    Method method = class_getInstanceMethod(cls, sel);
+    if (!method) return;
+    void (*before)(id, SEL) = (void (*)(id, SEL))method_getImplementation(method);
+    IMP after = imp_implementationWithBlock(^(UIViewController *launch) {
+        before(launch, sel);
+        clearLogo(launch);
+    });
+    // Its own method replaced, or, when it has only UIViewController's, one of its own added that calls that first.
+    if (!class_addMethod(cls, sel, after, method_getTypeEncoding(method))) method_setImplementation(method, after);
+    SGLog(@"identity: Spotify's launch screen will show without its logo");
+}
+
 static NSString *placeOf(UIViewController *controller) {
     NSMutableArray<NSString *> *chain = [NSMutableArray array];
     for (UIViewController *each = controller.parentViewController; each && chain.count < 4; each = each.parentViewController) {
@@ -96,10 +151,13 @@ static NSString *placeOf(UIViewController *controller) {
         return;
     }
     if (self.superview.subviews.lastObject != self) [self.superview bringSubviewToFront:self];
-    if (!self.began || self.leaving) return;
+    if (self.leaving) return;
+    UIViewController *showing = launchScreenShowing(self.window);
+    if (showing) clearLogo(showing);
+    if (!self.began) return;
     CFTimeInterval up = CACurrentMediaTime() - self.start;
     if (up < SGLaunchMarkHold) return;
-    UIViewController *launch = launchScreenShowing(self.window);
+    UIViewController *launch = showing;
     if (launch && up < SGLaunchMarkLongest) return;
     if (launch) [self leave:[NSString stringWithFormat:@"Spotify's launch screen still up after %.1f s, going anyway", up]];
     else if (self.sawLaunchScreen) [self leave:[NSString stringWithFormat:@"Spotify's launch screen gone, %.2f s after the mark came", up]];
@@ -342,9 +400,13 @@ static void look(void) {
 
 __attribute__((constructor)) static void launchMark(void) {
     sg_loadedAt = CACurrentMediaTime();
+    hookLaunchScreen();
     sg_launchObserver = [NSNotificationCenter.defaultCenter addObserverForName:UIWindowDidBecomeKeyNotification object:nil
                                                                          queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
         consider(note.object, @"became key");
     }];
-    dispatch_async(dispatch_get_main_queue(), ^{ look(); });
+    dispatch_async(dispatch_get_main_queue(), ^{
+        hookLaunchScreen();   // in case Spotify's classes were not to be had yet
+        look();
+    });
 }

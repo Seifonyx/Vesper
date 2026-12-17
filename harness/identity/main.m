@@ -6,7 +6,9 @@
 //     steps, part way 0.08 s in) and the main thread held 0.4 s (as Spotify's launch holds it) finds it whole after;
 //     the cover stays on top of a view added after it and takes no touch; it is still up and whole 1.1 s in, past its
 //     hold, with Spotify's launch screen up, and gone 0.6 s after that screen goes; a launch screen that never goes
-//     has the mark up at 2 s and gone by SGLaunchMarkLongest and its fade
+//     has the mark up at 2 s and gone by SGLaunchMarkLongest and its fade. Spotify's logo on its launch screen (a
+//     picture and a word) is clear (alpha 0) from its first layout; a picture in another controller's view inside it
+//     keeps its alpha
 //   2 loading pictures: Encore's placeholder turns graphite, its glyph goes (alpha 0), Vesper's faint mark sits in its
 //     middle at 42% of its side; a placeholder under 28 pt gets none; once the picture has an image, the placeholder
 //     is as Spotify had it again (its colour, its glyph) and the mark gone
@@ -99,17 +101,35 @@ static const uint8_t *pixel(Bitmap map, NSInteger x, NSInteger y) {
 // Spotify's launch screen, the green logo on black, by the name it has in Spotify (9.1.78's binary).
 __attribute__((objc_runtime_name("_TtC30ContainerUI_RootUIInternalImpl20LaunchViewController")))
 @interface HarnessLaunchScreen : UIViewController
+@property (nonatomic, strong) UIImageView *logo, *picture;
+@property (nonatomic, strong) UILabel *word;
+@property (nonatomic, strong) UIViewController *inside;
 @end
 @implementation HarnessLaunchScreen
 - (void)loadView {
     self.view = [UIView new];
     self.view.backgroundColor = UIColor.blackColor;
-    UIView *logo = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 80, 80)];
-    logo.backgroundColor = UIColor.systemGreenColor;
-    logo.layer.cornerRadius = 40;
-    logo.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
-                            UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
-    [self.view addSubview:logo];
+    UIView *holder = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 80, 100)];
+    holder.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
+                              UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+    [self.view addSubview:holder];
+    self.logo = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 80, 80)];
+    self.logo.image = [UIImage systemImageNamed:@"circle.fill"];
+    self.logo.tintColor = UIColor.systemGreenColor;
+    [holder addSubview:self.logo];
+    self.word = [[UILabel alloc] initWithFrame:CGRectMake(0, 80, 80, 20)];
+    self.word.text = @"Spotify";
+    self.word.textColor = UIColor.whiteColor;
+    [holder addSubview:self.word];
+    // Another controller's screen inside it: its pictures are not the logo.
+    self.inside = [UIViewController new];
+    [self addChildViewController:self.inside];
+    self.inside.view.frame = CGRectMake(0, 0, 60, 60);
+    self.picture = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 60, 60)];
+    self.picture.image = [UIImage systemImageNamed:@"music.note"];
+    [self.inside.view addSubview:self.picture];
+    [self.view addSubview:self.inside.view];
+    [self.inside didMoveToParentViewController:self];
 }
 @end
 
@@ -167,6 +187,7 @@ static double drawnShown(SGVesperMarkView *mark) {
     HarnessLaunchScreen *_launchScreen;
     BOOL _upForLaunchScreen, _goneAfterLaunchScreen, _upAt2, _goneAtLongest;
     double _opacityForLaunchScreen;
+    BOOL _logoClearAtFirst, _logoClear, _pictureKept;
     UIView *_root, *_cover, *_late, *_coverWindow;
     BOOL _hostCovered;
     SGVesperMarkView *_launchMark;
@@ -196,6 +217,7 @@ static double drawnShown(SGVesperMarkView *mark) {
             self->_coverWhileBackground = cover && cover.superview == self.window;
             self->_drawnWhileBackground = drawnShown(markIn(cover));
             self->_drawingWhileBackground = [markIn(cover).layer animationForKey:@"vesper.launch.draw"] != nil;
+            self->_logoClearAtFirst = self->_launchScreen.logo.alpha < 0.01 && self->_launchScreen.word.alpha < 0.01;
             sg_inFront = YES;
             [self waitForCover:0];
         });
@@ -249,6 +271,10 @@ static double drawnShown(SGVesperMarkView *mark) {
         self->_opacityForLaunchScreen = self->_cover.superview ? shown.opacity : 0;
         self->_upForLaunchScreen = self->_cover.superview && ![self->_cover.layer animationForKey:@"vesper.launch.fade"] &&
             self->_opacityForLaunchScreen > 0.99;
+        [self->_launchScreen.view setNeedsLayout];
+        [self->_launchScreen.view layoutIfNeeded];
+        self->_logoClear = self->_launchScreen.logo.alpha < 0.01 && self->_launchScreen.word.alpha < 0.01;
+        self->_pictureKept = self->_launchScreen.picture.alpha > 0.99;
         endLaunchScreen(self->_launchScreen);
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             self->_goneAfterLaunchScreen = !self->_cover.superview;
@@ -279,11 +305,13 @@ static double drawnShown(SGVesperMarkView *mark) {
     check(!_hostCovered && _coverWhileBackground && _drawnWhileBackground < 0.001 && !_drawingWhileBackground &&
           _coverWindow == self.window && _cover && black && centred && _coverOnTop && _coverTakesNoTouch &&
           _progressEarly > 0.02 && _progressEarly < 0.95 && _progressHeld >= 0.999 && _scheduled && _progressLate >= 0.999 &&
-          _upForLaunchScreen && _goneAfterLaunchScreen && _upAt2 && _goneAtLongest,
-          [NSString stringWithFormat:@"launch: with Spotify's launch screen up past the hold %d (opacity %.2f), gone 0.6 s after it went %d; "
+          _upForLaunchScreen && _goneAfterLaunchScreen && _upAt2 && _goneAtLongest && _logoClearAtFirst && _logoClear && _pictureKept,
+          [NSString stringWithFormat:@"launch: Spotify's logo clear at first %d, after a layout %d, a picture of another controller kept %d; "
+                                     "with Spotify's launch screen up past the hold %d (opacity %.2f), gone 0.6 s after it went %d; "
                                      "one that stays: up at 2 s %d, gone by %.1f s %d; drawn %.2f 0.08 s in, %.2f after 0.4 s held, %.2f at 0.8 s, "
                                      "%@; in the background covered %d (drawn %.2f, drawing %d); first key window covered %d; over the app's "
                                      "window %d, cover %@, black %d, mark %.0fx%.0f centred %d, on top %d, no touch %d",
+                                     _logoClearAtFirst, _logoClear, _pictureKept,
                                      _upForLaunchScreen, _opacityForLaunchScreen, _goneAfterLaunchScreen, _upAt2,
                                      SGLaunchMarkLongest + SGLaunchMarkFade + 0.5, _goneAtLongest, _progressEarly, _progressHeld,
                                      _progressLate, _scheduledWhat, _coverWhileBackground, _drawnWhileBackground, _drawingWhileBackground,

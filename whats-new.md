@@ -8,7 +8,7 @@ the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
 ## 0.62.0.21
 ### Fixed
-- Vesper's mark stays until Spotify is ready and goes straight into Home, without Spotify's green logo showing before or after it.
+- Spotify's green logo no longer shows when Vesper opens: Spotify's launch screen is plain black, and Vesper's mark stays until Spotify is ready, then goes straight into Home.
 
 ## 0.62.0.20
 ### Improved
