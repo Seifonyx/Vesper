@@ -10,16 +10,66 @@
 #     sh harness/ci.sh no    # build only (a commit already tested, or a [quick] release)
 #
 # Exits non-zero if the build or any check failed. The harnesses to run are named here.
+#
+# A test branch runs only the harnesses for what changed (17 December 2026, the owner's ask): the files that differ
+# from taurus-060 (GitHub's compare), handed to harness/select.py, which knows what each harness builds and imports.
+# updatesheet and relaunch run every time: an update that cannot install or restart cannot be fixed by the next one.
+# Every harness runs for a commit on taurus-060 itself, a release to everyone (version.txt of two numbers, 0.63), a
+# commit whose message says [all tests], a change to the harness scripts or workflows, or when the compare is not to be
+# had (no token, or GitHub's limit of 300 files).
 set -u
 TESTS=${1:-yes}
 CHECKS="identity nowcard optionsheet boost fixedlook rim vesperart playingsign:native playingsign:redesign vesperlook singcontroller borrowed lockpassage lyricssave testvideo header drawer relaunch lockstar localmatch coverplaceholder menutidy libraryhide playglyph lcprompt dumprequest playercover testrunner forkfeatures forkedits testchannel testchannel:needs teststrip:ready teststrip:hidden teststrip:running teststrip:ended teststrip:asking teststrip:tucked updatesheet spotifyrows listen tabbar settingsmerge settingskit whatsnew songsound"
 # Timed against a clock, so run once the build is done: lockdrift's player clock ran 3.3 s behind beside the build.
 TIMED="lockdrift lockwake perfbase perf"
+ALWAYS="updatesheet relaunch"
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
 status=0
+SWEEP=yes
 
 if [ "$TESTS" = yes ]; then
+    why=""
+    sha=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo "")
+    case $(tr -d ' \r\n' < "$ROOT/version.txt" 2>/dev/null) in
+        *.*.*) ;;
+        *) why="a release to everyone" ;;
+    esac
+    case $(git -C "$ROOT" log -1 --format=%B 2>/dev/null) in *"[all tests]"*) why=${why:-"[all tests] asked for"} ;; esac
+    [ -n "${GH_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] && [ -n "$sha" ] || why=${why:-"no compare to be had"}
+    changed="$HERE/build/changed.txt"
+    mkdir -p "$HERE/build"
+    if [ -z "$why" ]; then
+        compare=$(gh api "repos/$GITHUB_REPOSITORY/compare/taurus-060...$sha" --jq '.status, (.files | length)' 2>/dev/null | tr '\n' ' ')
+        set -- $compare
+        if [ $# -lt 2 ]; then why="the compare with taurus-060 failed"
+        elif [ "$1" != ahead ] && [ "$1" != diverged ]; then why="the commit is on taurus-060 ($1)"
+        elif [ "$2" -ge 300 ]; then why="300 files or more changed"
+        else gh api "repos/$GITHUB_REPOSITORY/compare/taurus-060...$sha" --jq '.files[].filename' > "$changed" 2>/dev/null || why="the compare's files failed"
+        fi
+    fi
+    if [ -z "$why" ]; then
+        echo "::group::harnesses for what changed since taurus-060"
+        cat "$changed"
+        # shellcheck disable=SC2086
+        chosen=$(python3 "$HERE/select.py" --changed "$changed" --always "$ALWAYS" --why lyrics-sweep $CHECKS $TIMED) || chosen=""
+        echo "::endgroup::"
+        if [ -n "$chosen" ]; then
+            picked=" $chosen "
+            keep() { out=""; for run in $1; do case "$picked" in *" $run "*) out="$out $run" ;; esac; done; echo "$out"; }
+            CHECKS=$(keep "$CHECKS")
+            TIMED=$(keep "$TIMED")
+            case "$picked" in *" lyrics-sweep "*) ;; *) SWEEP=no ;; esac
+            echo "tests chosen for what changed:$CHECKS$TIMED$( [ $SWEEP = yes ] && echo ' lyrics-sweep')"
+        else
+            echo "tests: all (the selection failed)"
+        fi
+    else
+        echo "tests: all ($why)"
+    fi
+fi
+
+if [ "$TESTS" = yes ] && [ $SWEEP = yes ]; then
     echo "::group::lock screen lyrics sweep"
     sh "$HERE/lyrics-sweep/run.sh" || status=1
     echo "::endgroup::"
@@ -40,7 +90,7 @@ if [ "$TESTS" = yes ]; then
     # shellcheck disable=SC2086
     # 90 s each at most, not 30: the first app on a simulator just booted, on a Mac compiling, logged nothing in 30 s.
     # A harness ends as soon as it logs PASS or FAIL, so the limit only costs time when one hangs.
-    LIMIT=90 RESULTS="$HERE/build/results/checks" sh "$HERE/test.sh" $CHECKS || status=1
+    [ -z "$(echo $CHECKS)" ] || LIMIT=90 RESULTS="$HERE/build/results/checks" sh "$HERE/test.sh" $CHECKS || status=1
 fi
 
 wait $build
@@ -80,7 +130,7 @@ else
     fi
 fi
 
-if [ "$TESTS" = yes ]; then
+if [ "$TESTS" = yes ] && [ -n "$(echo $TIMED)" ]; then
     # shellcheck disable=SC2086
     LIMIT=60 RESULTS="$HERE/build/results/timed" sh "$HERE/test.sh" $TIMED || status=1
 fi

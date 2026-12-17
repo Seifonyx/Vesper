@@ -125,6 +125,14 @@ The workflow is one job on one Mac (`harness/ci.sh`): the build runs in the back
 failing harness or build blocks the release. A commit counts as tested only by a run that left a `tests-passed`
 artifact, or by a passed `keeper tests` check run on it.
 
+### Only the tests for what changed
+
+The owner asked (2026-12-17) that a test branch run only the tests for what changed. `harness/ci.sh` takes the files that
+differ from `taurus-060` and `harness/select.py` picks the harnesses that build or import any of them (or whose own
+folder changed); `updatesheet` and `relaunch` always run. Every harness still runs for a release to everyone
+(`version.txt` of two numbers), a commit on `taurus-060` itself, a change to the harness scripts or workflows, or a commit
+message with `[all tests]`. A new harness needs nothing extra: its build.sh naming its sources is what ties it to them.
+
 ### The keeper
 
 `.github/workflows/keeper.yml` holds a Mac for up to 6 hours (`harness/keeper.sh`) and builds, tests and publishes
