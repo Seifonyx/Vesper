@@ -1,10 +1,12 @@
 // Vesper's identity across the app (0.62.0.15), with the real code, read back from what is drawn. Checks:
 //   1 launch: as in LiveContainer, a window not the app's (UIKit's own window and controller) is key first and gets
-//     nothing; the app's window, key 0.15 s later while the app still reads as in the background (for 0.2 s), gets
-//     nothing until the app is in front, then a black cover with the mark in its middle; it stays on top of a view
-//     added after it, takes no touch, the mark draws itself (part way 0.08 s in, whole by 0.5 s) and fades on the
-//     render server: both are Core Animation's from the start (the drawing in discrete steps, the fade timed 0.7 s on),
-//     and the main thread held for 0.4 s (as Spotify's launch holds it) finds the mark whole after; gone by 1.4 s
+//     nothing; the app's window, key 0.15 s later with Spotify's launch screen (its LaunchViewController, by its
+//     runtime name) in it while the app still reads as in the background (for 0.2 s), is covered in black at once,
+//     the mark not drawn; once the app is in front, the mark in its middle draws itself on the render server (discrete
+//     steps, part way 0.08 s in) and the main thread held 0.4 s (as Spotify's launch holds it) finds it whole after;
+//     the cover stays on top of a view added after it and takes no touch; it is still up and whole 1.1 s in, past its
+//     hold, with Spotify's launch screen up, and gone 0.6 s after that screen goes; a launch screen that never goes
+//     has the mark up at 2 s and gone by SGLaunchMarkLongest and its fade
 //   2 loading pictures: Encore's placeholder turns graphite, its glyph goes (alpha 0), Vesper's faint mark sits in its
 //     middle at 42% of its side; a placeholder under 28 pt gets none; once the picture has an image, the placeholder
 //     is as Spotify had it again (its colour, its glyph) and the mark gone
@@ -94,6 +96,44 @@ static const uint8_t *pixel(Bitmap map, NSInteger x, NSInteger y) {
 @implementation HarnessRootController
 @end
 
+// Spotify's launch screen, the green logo on black, by the name it has in Spotify (9.1.78's binary).
+__attribute__((objc_runtime_name("_TtC30ContainerUI_RootUIInternalImpl20LaunchViewController")))
+@interface HarnessLaunchScreen : UIViewController
+@end
+@implementation HarnessLaunchScreen
+- (void)loadView {
+    self.view = [UIView new];
+    self.view.backgroundColor = UIColor.blackColor;
+    UIView *logo = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 80, 80)];
+    logo.backgroundColor = UIColor.systemGreenColor;
+    logo.layer.cornerRadius = 40;
+    logo.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
+                            UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+    [self.view addSubview:logo];
+}
+@end
+
+static HarnessLaunchScreen *showLaunchScreen(UIViewController *root) {
+    HarnessLaunchScreen *launch = [HarnessLaunchScreen new];
+    [root addChildViewController:launch];
+    launch.view.frame = root.view.bounds;
+    launch.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [root.view addSubview:launch.view];
+    [launch didMoveToParentViewController:root];
+    return launch;
+}
+
+static void endLaunchScreen(HarnessLaunchScreen *launch) {
+    [launch willMoveToParentViewController:nil];
+    [launch.view removeFromSuperview];
+    [launch removeFromParentViewController];
+}
+
+static SGVesperMarkView *markIn(UIView *cover) {
+    for (UIView *view in cover.subviews) if ([view isKindOfClass:SGVesperMarkView.class]) return (SGVesperMarkView *)view;
+    return nil;
+}
+
 // LiveContainer hands Spotify its window while the app still reads as in the background; the simulator cannot, so
 // the background is reported until the harness brings the app to the front, step by step rather than by the clock (a
 // Mac busy building ran the steps late, and a clock let the app be in front before its window came).
@@ -122,7 +162,11 @@ static double drawnShown(SGVesperMarkView *mark) {
     double _progressHeld;
     BOOL _scheduled;
     NSString *_scheduledWhat;
-    BOOL _coverWhileBackground;
+    BOOL _coverWhileBackground, _drawingWhileBackground;
+    double _drawnWhileBackground;
+    HarnessLaunchScreen *_launchScreen;
+    BOOL _upForLaunchScreen, _goneAfterLaunchScreen, _upAt2, _goneAtLongest;
+    double _opacityForLaunchScreen;
     UIView *_root, *_cover, *_late, *_coverWindow;
     BOOL _hostCovered;
     SGVesperMarkView *_launchMark;
@@ -143,10 +187,15 @@ static double drawnShown(SGVesperMarkView *mark) {
         self.window.rootViewController = [HarnessRootController new];
         self->_root = self.window.rootViewController.view;
         self->_root.backgroundColor = UIColor.blackColor;
+        self->_launchScreen = showLaunchScreen(self.window.rootViewController);
         [self.window makeKeyAndVisible];
-        // 0.2 s with the app's window key and the app in the background: no mark. Then in front: the mark comes.
+        // 0.2 s with the app's window key and the app in the background: covered, the mark not drawn. Then in front:
+        // the mark draws itself.
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            self->_coverWhileBackground = SGLaunchMarkCover() != nil;
+            UIView *cover = SGLaunchMarkCover();
+            self->_coverWhileBackground = cover && cover.superview == self.window;
+            self->_drawnWhileBackground = drawnShown(markIn(cover));
+            self->_drawingWhileBackground = [markIn(cover).layer animationForKey:@"vesper.launch.draw"] != nil;
             sg_inFront = YES;
             [self waitForCover:0];
         });
@@ -156,9 +205,9 @@ static double drawnShown(SGVesperMarkView *mark) {
 
 #pragma mark - 1 launch
 
-// The mark, once it comes (looked for every 10 ms, for up to 2 s), read 0.08 s on: part way drawn.
+// The mark, once it draws (looked for every 10 ms, for up to 2 s), read 0.08 s on: part way drawn.
 - (void)waitForCover:(NSUInteger)tries {
-    if (SGLaunchMarkCover() || tries >= 200) {
+    if ([markIn(SGLaunchMarkCover()).layer animationForKey:@"vesper.launch.draw"] || tries >= 200) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.08 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self launchEarly]; });
         return;
     }
@@ -170,19 +219,16 @@ static double drawnShown(SGVesperMarkView *mark) {
 - (void)launchEarly {
     _cover = SGLaunchMarkCover();
     _coverWindow = _cover.superview;
-    for (UIView *view in _cover.subviews) if ([view isKindOfClass:SGVesperMarkView.class]) _launchMark = (SGVesperMarkView *)view;
+    _launchMark = markIn(_cover);
     _progressEarly = drawnShown(_launchMark);
-    // Both handed to the render server as the mark comes: the drawing, step by step, and the fade, already timed for
-    // after the hold. Nothing of them waits on this thread.
+    // The drawing handed to the render server as the mark comes, step by step; nothing of it waits on this thread. No
+    // fade yet: it waits for Spotify's launch screen.
     CAKeyframeAnimation *draw = (CAKeyframeAnimation *)[_launchMark.layer animationForKey:@"vesper.launch.draw"];
-    CABasicAnimation *fade = (CABasicAnimation *)[_cover.layer animationForKey:@"vesper.launch.fade"];
+    CAAnimation *fade = [_cover.layer animationForKey:@"vesper.launch.fade"];
     _scheduled = [draw isKindOfClass:CAKeyframeAnimation.class] && [draw.calculationMode isEqualToString:kCAAnimationDiscrete] &&
-        draw.values.count >= 30 && fabs(draw.duration - 0.45) < 0.01 && [fade isKindOfClass:CABasicAnimation.class] &&
-        [fade.keyPath isEqualToString:@"opacity"] && fabs(fade.beginTime - draw.beginTime - SGLaunchMarkHold) < 0.01 &&
-        fabs(fade.duration - SGLaunchMarkFade) < 0.01;
-    _scheduledWhat = [NSString stringWithFormat:@"drawing %@ in %lu steps over %.2f s, fade %.2f s after it for %.2f s",
-                      draw ? @"handed over" : @"MISSING", (unsigned long)draw.values.count, draw.duration,
-                      fade ? fade.beginTime - draw.beginTime : -1, fade.duration];
+        draw.values.count >= 30 && fabs(draw.duration - 0.45) < 0.01 && !fade;
+    _scheduledWhat = [NSString stringWithFormat:@"drawing %@ in %lu steps over %.2f s, fade set already %d",
+                      draw ? @"handed over" : @"MISSING", (unsigned long)draw.values.count, draw.duration, fade != nil];
     // Spotify's launch holds the main thread: the drawing has gone on regardless, read on the next turn.
     usleep(400000);
     dispatch_async(dispatch_get_main_queue(), ^{ self->_progressHeld = drawnShown(self->_launchMark); });
@@ -197,23 +243,53 @@ static double drawnShown(SGVesperMarkView *mark) {
         UIView *hit = [self.window hitTest:middle withEvent:nil];
         self->_coverTakesNoTouch = hit && hit != self->_cover && ![hit isDescendantOfView:self->_cover];
     });
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self launchDone]; });
+    // Past the hold, Spotify's launch screen still up: so is the mark, whole. Then the launch screen goes.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        CALayer *shown = self->_cover.layer.presentationLayer ?: self->_cover.layer;
+        self->_opacityForLaunchScreen = self->_cover.superview ? shown.opacity : 0;
+        self->_upForLaunchScreen = self->_cover.superview && ![self->_cover.layer animationForKey:@"vesper.launch.fade"] &&
+            self->_opacityForLaunchScreen > 0.99;
+        endLaunchScreen(self->_launchScreen);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            self->_goneAfterLaunchScreen = !self->_cover.superview;
+            [self launchScreenNeverGoes];
+        });
+    });
+}
+
+// A launch screen that stays: the mark waits for it SGLaunchMarkLongest at most.
+- (void)launchScreenNeverGoes {
+    HarnessLaunchScreen *stays = showLaunchScreen(self.window.rootViewController);
+    UIView *cover = SGShowLaunchMark(self.window);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        self->_upAt2 = cover && cover.superview;
+    });
+    NSTimeInterval end = SGLaunchMarkLongest + SGLaunchMarkFade + 0.5;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(end * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        self->_goneAtLongest = cover && !cover.superview;
+        endLaunchScreen(stays);
+        [self launchDone];
+    });
 }
 
 - (void)launchDone {
     BOOL black = [_cover.backgroundColor isEqual:UIColor.blackColor];
     CGPoint markMiddle = CGPointMake(CGRectGetMidX(_launchMark.frame), CGRectGetMidY(_launchMark.frame));
     BOOL centred = _cover && fabs(markMiddle.x - CGRectGetMidX(_cover.bounds)) < 1 && fabs(markMiddle.y - CGRectGetMidY(_cover.bounds)) < 1;
-    BOOL gone = !_cover.superview;
-    check(!_hostCovered && !_coverWhileBackground && _coverWindow == self.window && _cover && black && centred && _coverOnTop && _coverTakesNoTouch && _progressEarly > 0.02 && _progressEarly < 0.95 &&
-          _progressHeld >= 0.999 && _scheduled && _progressLate >= 0.999 && gone,
-          [NSString stringWithFormat:@"launch: the window key first (not the app's) covered %d, covered while in the background %d, cover over the app's window %d, "
-                                     "cover %@, black %d, mark %.0fx%.0f centred %d, on top after a later view %d, "
-                                     "takes no touch %d, drawn %.2f 0.08 s in, %.2f after the main thread was held 0.4 s, %.2f at 0.8 s, "
-                                     "%@, gone by 1.4 s %d",
-                                     _hostCovered, _coverWhileBackground, _coverWindow == self.window, _cover ? @"shown" : @"MISSING", black, _launchMark.frame.size.width, _launchMark.frame.size.height,
-                                     centred, _coverOnTop, _coverTakesNoTouch, _progressEarly, _progressHeld, _progressLate,
-                                     _scheduledWhat, gone]);
+    check(!_hostCovered && _coverWhileBackground && _drawnWhileBackground < 0.001 && !_drawingWhileBackground &&
+          _coverWindow == self.window && _cover && black && centred && _coverOnTop && _coverTakesNoTouch &&
+          _progressEarly > 0.02 && _progressEarly < 0.95 && _progressHeld >= 0.999 && _scheduled && _progressLate >= 0.999 &&
+          _upForLaunchScreen && _goneAfterLaunchScreen && _upAt2 && _goneAtLongest,
+          [NSString stringWithFormat:@"launch: the window key first (not the app's) covered %d, the app's covered while in the background %d "
+                                     "(drawn %.2f, drawing %d), cover over the app's window %d, cover %@, black %d, mark %.0fx%.0f centred %d, "
+                                     "on top after a later view %d, takes no touch %d, drawn %.2f 0.08 s in, %.2f after the main thread was "
+                                     "held 0.4 s, %.2f at 0.8 s, %@, up and whole past its hold with Spotify's launch screen up %d (opacity %.2f), "
+                                     "gone 0.6 s after it went %d; a launch screen that stays: up at 2 s %d, gone by %.1f s %d",
+                                     _hostCovered, _coverWhileBackground, _drawnWhileBackground, _drawingWhileBackground,
+                                     _coverWindow == self.window, _cover ? @"shown" : @"MISSING", black, _launchMark.frame.size.width,
+                                     _launchMark.frame.size.height, centred, _coverOnTop, _coverTakesNoTouch, _progressEarly, _progressHeld,
+                                     _progressLate, _scheduledWhat, _upForLaunchScreen, _opacityForLaunchScreen, _goneAfterLaunchScreen,
+                                     _upAt2, SGLaunchMarkLongest + SGLaunchMarkFade + 0.5, _goneAtLongest]);
     [_late removeFromSuperview];
     [self checkLoading];
 }

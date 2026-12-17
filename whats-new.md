@@ -6,6 +6,10 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.21
+### Fixed
+- Vesper's mark stays until Spotify is ready and goes straight into Home, without Spotify's green logo showing before or after it.
+
 ## 0.62.0.20
 ### Improved
 - Vesper's mark draws itself and fades smoothly as Vesper opens, even while Spotify is still busy starting.
