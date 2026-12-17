@@ -6,6 +6,10 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.22
+### Fixed
+- Updates in LiveContainer now sign themselves: 0.62.0.20 and 0.62.0.21 still needed a Force Sign, because they looked for LiveContainer's signer in the wrong place.
+
 ## 0.62.0.21
 ### Fixed
 - Spotify's green logo no longer shows when Vesper opens: Spotify's launch screen is plain black, and Vesper's mark stays until Spotify is ready, then goes straight into Home.

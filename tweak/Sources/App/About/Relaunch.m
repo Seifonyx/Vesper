@@ -15,6 +15,7 @@
 #import <mach-o/dyld.h>
 #import "Relaunch.h"
 #import "Diagnostics/SGBlackBox.h"
+#import "Core/SGCore.h"
 
 static Class sharedUtils(void) {
     Class utils = NSClassFromString(@"LCSharedUtils");
@@ -70,12 +71,54 @@ static NSBundle *hostBundle(void) {
 static NSString *hostBundleID(void) {
     NSString *identifier = hostBundle().bundleIdentifier;
     if (identifier.length) return identifier;
+    const char *first = _dyld_get_image_name(0);
     char path[4096];
     uint32_t size = sizeof(path);
-    if (_NSGetExecutablePath(path, &size) != 0) return nil;
-    NSString *app = @(path).stringByDeletingLastPathComponent;
+    NSString *program = first ? @(first) : (_NSGetExecutablePath(path, &size) == 0 ? @(path) : nil);
+    if (!program) return nil;
+    NSString *app = program.stringByDeletingLastPathComponent;
     return [NSBundle bundleWithPath:app].bundleIdentifier ?: [NSDictionary dictionaryWithContentsOfFile:
         [app stringByAppendingPathComponent:@"Info.plist"]][@"CFBundleIdentifier"];
+}
+
+// Where LiveContainer's signer (its Frameworks/ZSign.dylib) can be, first to last. Not @executable_path: in the app
+// LiveContainer runs, that is the app's own folder (the device log of 17 Dec 2026, updating to 0.62.0.21: ".../
+// com.spotify.client.app/Frameworks/ZSign.dylib (no such file)", a Force Sign asked for). LiveContainer's own folder is
+// that of the first program in the process (image 0, LiveContainer's executable: ".../App.app/LiveContainer" in the
+// same log), and +[NSUserDefaults lcMainBundle] where a LiveContainer has it.
+NSArray<NSString *> *SGLiveContainerSignerPlaces(void) {
+    NSMutableArray<NSString *> *places = [NSMutableArray array];
+    void (^add)(NSString *) = ^(NSString *folder) {
+        if (!folder.length) return;
+        NSString *place = [folder stringByAppendingPathComponent:@"Frameworks/ZSign.dylib"];
+        if (![places containsObject:place]) [places addObject:place];
+    };
+    add(hostBundle().bundlePath);
+    const char *first = _dyld_get_image_name(0);
+    if (first) add(@(first).stringByDeletingLastPathComponent);
+    char path[4096];
+    uint32_t size = sizeof(path);
+    if (_NSGetExecutablePath(path, &size) == 0) add(@(path).stringByDeletingLastPathComponent);
+    return places;
+}
+
+// Loads LiveContainer's signer from the first place it is found; nil when loaded, else why not, naming each place.
+static NSString *loadSigner(void) {
+    if (NSClassFromString(@"ZSigner")) return nil;
+    NSMutableArray<NSString *> *tried = [NSMutableArray array];
+    for (NSString *place in SGLiveContainerSignerPlaces()) {
+        if (![NSFileManager.defaultManager fileExistsAtPath:place]) {
+            [tried addObject:[place stringByAppendingString:@" (not there)"]];
+            continue;
+        }
+        if (dlopen(place.fileSystemRepresentation, RTLD_GLOBAL)) {
+            SGLog(@"update: LiveContainer's signer loaded from %@", place);
+            return nil;
+        }
+        const char *error = dlerror();
+        [tried addObject:[NSString stringWithFormat:@"%@ (%s)", place, error ?: "did not load"]];
+    }
+    return tried.count ? [tried componentsJoinedByString:@"; "] : @"no LiveContainer folder found";
 }
 
 static id classCall(Class cls, NSString *name) {
@@ -91,15 +134,7 @@ void SGSignForLiveContainer(NSArray<NSString *> *paths, void (^done)(BOOL ok, NS
     };
     Class utils = sharedUtils();
     if (!utils) { answer(NO, @"not in LiveContainer"); return; }
-    NSString *loadError = nil;
-    if (!NSClassFromString(@"ZSigner")) {
-        NSString *path = [hostBundle().bundlePath stringByAppendingPathComponent:@"Frameworks/ZSign.dylib"];
-        if (!path || !dlopen(path.fileSystemRepresentation, RTLD_GLOBAL)) {
-            const char *first = dlerror();
-            if (!dlopen("@executable_path/Frameworks/ZSign.dylib", RTLD_GLOBAL))
-                loadError = [NSString stringWithFormat:@"%s; %s", first ?: "no LiveContainer bundle", dlerror() ?: "?"];
-        }
-    }
+    NSString *loadError = loadSigner();
     Class signer = NSClassFromString(@"ZSigner");
     SEL sign = NSSelectorFromString(@"signMachOPathArr:bundleId:cert:pass:completionHandler:");
     if (![signer respondsToSelector:sign]) {

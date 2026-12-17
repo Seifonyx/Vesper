@@ -8,6 +8,8 @@ BOOL SGRelaunchToList(void);  // asks LiveContainer to open its app list (where 
 // Signs files with LiveContainer's own signer and certificate, as its list does before it opens an app; `done` on main,
 // with why not when it could not (not in LiveContainer, no certificate, the signer failed).
 void SGSignForLiveContainer(NSArray<NSString *> *paths, void (^done)(BOOL ok, NSString *why));
+// Where LiveContainer's signer is looked for, first to last: LiveContainer's own folder, not the app's.
+NSArray<NSString *> *SGLiveContainerSignerPlaces(void);
 // The libraries in TaurusX's Tweaks folder (TaurusX.dylib, TaurusFixes.dylib...); with `unloadedOnly`, those that
 // did not load, which a library LiveContainer could not sign is (its "Failed to load tweaks"). Empty outside one.
 NSArray<NSString *> *SGTweakLibraries(BOOL unloadedOnly);

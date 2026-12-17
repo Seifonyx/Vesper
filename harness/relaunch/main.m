@@ -2,16 +2,20 @@
 // again, so it must answer NO and do nothing. Then a stand-in for LiveContainer's LCSharedUtils is put in the
 // runtime, as LiveContainer's own process has it, and the link it is handed is read the way LiveContainer reads it
 // (LCSharedUtils.m, launchToGuestAppWithURL:): host livecontainer-launch, bundle-name this app's folder,
-// container-folder-name this app's data folder. That start skips the signing LiveContainer's list does, so the new
-// libraries are signed first with its signer (a stand-in ZSigner here): 3 copies of the files that exist are signed,
-// with its certificate and password and the host's bundle identifier, and put in place of them, none left over; 4 with no certificate it answers no,
-// and the way back is LiveContainer's list (bundle-name ui). With the real black box (Diagnostics/SGBlackBox.m): 5 a
+// container-folder-name this app's data folder. 3 LiveContainer's signer is looked for in LiveContainer's own folder,
+// that of the first program in the process (image 0), not by @executable_path, which in the app LiveContainer runs is
+// the app's folder (17 Dec 2026: the update looked in Spotify's Frameworks and asked for a Force Sign); not found, the
+// answer names where it looked. That start skips the signing LiveContainer's list does, so the new
+// libraries are signed first with its signer (a stand-in ZSigner here): 4 copies of the files that exist are signed,
+// with its certificate and password and the host's bundle identifier, and put in place of them, none left over; 5 with no certificate it answers no,
+// and the way back is LiveContainer's list (bundle-name ui). With the real black box (Diagnostics/SGBlackBox.m): 6 a
 // restart handed to LiveContainer marks the session as left on purpose, which the next launch judges a normal end (on
 // 9 December the close notice came up after both of the day's updates: the restart had ended the app while on screen);
-// 6 a hand-over LiveContainer refuses takes that back, so a crash after it is still told. The log ends with
-// "relaunch checks: n of 6 right -- PASS".
+// 7 a hand-over LiveContainer refuses takes that back, so a crash after it is still told. The log ends with
+// "relaunch checks: n of 7 right -- PASS".
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
+#import <mach-o/dyld.h>
 #import "Relaunch.h"
 #import "Diagnostics/SGBlackBox.h"
 
@@ -60,6 +64,9 @@ static NSString *query(NSURL *url, NSString *name) {
     NSUInteger _checks, _failures;
     BOOL _answered, _signedOK, _signedOnMain, _refusedHandOver;
     NSString *_signedWhy, *_tweak, *_fixes;
+    NSString *_signerPlace, *_placeWhy;
+    NSArray<NSString *> *_places;
+    BOOL _placeOK, _placeAnswered;
 }
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     SGBlackBoxStart();
@@ -93,7 +100,39 @@ static NSString *query(NSURL *url, NSString *name) {
     _checks = checks;
     _failures = failures;
 
-    // 3: the new libraries signed with LiveContainer's signer and certificate.
+    // 3: where LiveContainer's signer is looked for, with none loaded yet.
+    NSString *program = @(_dyld_get_image_name(0)).stringByDeletingLastPathComponent;
+    _signerPlace = [program stringByAppendingPathComponent:@"Frameworks/ZSign.dylib"];
+    _places = SGLiveContainerSignerPlaces();
+    NSString *probe = [NSTemporaryDirectory() stringByAppendingPathComponent:@"Probe.dylib"];
+    [@"x" writeToFile:probe atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    SGSignForLiveContainer(@[probe], ^(BOOL ok, NSString *why) {
+        self->_placeOK = ok;
+        self->_placeWhy = why;
+        self->_placeAnswered = YES;
+    });
+    [self performSelector:@selector(signerLookedFor) withObject:nil afterDelay:0.5];
+    return YES;
+}
+
+- (void)signerLookedFor {
+    NSMutableArray<NSString *> *wrong = [NSMutableArray array];
+    if (![_places.firstObject isEqualToString:_signerPlace]) [wrong addObject:[NSString stringWithFormat:@"first place %@, want %@", _places.firstObject, _signerPlace]];
+    for (NSString *place in _places) if ([place containsString:@"@executable_path"]) [wrong addObject:@"looked for by @executable_path"];
+    if (!_placeAnswered) [wrong addObject:@"no answer"];
+    if (_placeOK) [wrong addObject:@"said signed with no signer"];
+    if (![_placeWhy containsString:[_signerPlace stringByAppendingString:@" (not there)"]]) [wrong addObject:@"the answer does not name LiveContainer's folder"];
+    _checks++;
+    if (wrong.count) _failures++;
+    NSLog(@"[harness] check 3 the signer looked for in LiveContainer's folder: %@ -- %@", _placeWhy,
+          wrong.count ? [wrong componentsJoinedByString:@"; "] : @"ok");
+    [self startSigning];
+}
+
+- (void)startSigning {
+    Class utils = NSClassFromString(@"LCSharedUtils");
+
+    // 4: the new libraries signed with LiveContainer's signer and certificate.
     Class signer = objc_allocateClassPair(NSObject.class, "ZSigner", 0);
     class_addMethod(object_getClass(signer), NSSelectorFromString(@"signMachOPathArr:bundleId:cert:pass:completionHandler:"),
                     (IMP)standInSign, "@@:@@@@@");
@@ -116,7 +155,6 @@ static NSString *query(NSURL *url, NSString *name) {
         self->_answered = YES;
     });
     [self performSelector:@selector(afterSigning) withObject:nil afterDelay:1.0];
-    return YES;
 }
 
 - (void)afterSigning {
@@ -137,12 +175,12 @@ static NSString *query(NSURL *url, NSString *name) {
     if (![sg_signedPass isEqualToString:@"secret"] || sg_signedCert.length != 11) [wrong addObject:@"certificate or password not LiveContainer's"];
     checks++;
     if (wrong.count) failures++;
-    NSLog(@"[harness] check 3 signed before the restart: %lu files, bundle %@ -- %@", (unsigned long)sg_signed.count, sg_signedID,
+    NSLog(@"[harness] check 4 signed before the restart: %lu files, bundle %@ -- %@", (unsigned long)sg_signed.count, sg_signedID,
           wrong.count ? [wrong componentsJoinedByString:@"; "] : @"ok");
     _checks = checks;
     _failures = failures;
 
-    // 4: no certificate: not signed, and the way back is LiveContainer's list.
+    // 5: no certificate: not signed, and the way back is LiveContainer's list.
     [[[NSUserDefaults alloc] initWithSuiteName:@"group.harness.livecontainer"] removeObjectForKey:@"LCCertificateData"];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:@"LCCertificateData"];
     sg_signed = nil;
@@ -167,12 +205,12 @@ static NSString *query(NSURL *url, NSString *name) {
     if (!listed || ![query(sg_handed, @"bundle-name") isEqualToString:@"ui"]) [wrong addObject:[NSString stringWithFormat:@"list link %@", sg_handed]];
     checks++;
     if (wrong.count) failures++;
-    NSLog(@"[harness] check 4 no certificate: %@, back to %@ -- %@", _signedWhy, sg_handed.absoluteString,
+    NSLog(@"[harness] check 5 no certificate: %@, back to %@ -- %@", _signedWhy, sg_handed.absoluteString,
           wrong.count ? [wrong componentsJoinedByString:@"; "] : @"ok");
     _checks = checks;
     _failures = failures;
 
-    // 5: the app on screen (the restarts above taken back), then a restart handed over.
+    // 6: the app on screen (the restarts above taken back), then a restart handed over.
     SGBlackBoxLeaving(nil);
     [self performSelector:@selector(restartMarked) withObject:nil afterDelay:0.5];
 }
@@ -188,10 +226,10 @@ static NSString *query(NSURL *url, NSString *name) {
                  [after[@"state"] isEqualToString:@"ended"] && [after[@"left"] isEqualToString:@"handed to LiveContainer to open again"] && !judged;
     _checks++;
     if (!right) _failures++;
-    NSLog(@"[harness] check 5 a restart is left on purpose: on screen %@ (judged \"%@\"), handed over %d, then %@ left \"%@\", judged \"%@\" -- %@",
+    NSLog(@"[harness] check 6 a restart is left on purpose: on screen %@ (judged \"%@\"), handed over %d, then %@ left \"%@\", judged \"%@\" -- %@",
           before[@"state"], judgedBefore, did, after[@"state"], after[@"left"], judged ?: @"a normal end", right ? @"ok" : @"WRONG");
 
-    // 6: LiveContainer refuses the hand-over: the app goes on, and is on screen again as far as the black box knows.
+    // 7: LiveContainer refuses the hand-over: the app goes on, and is on screen again as far as the black box knows.
     sg_handOverWorks = NO;
     did = SGRelaunch();
     _refusedHandOver = did;
@@ -205,7 +243,7 @@ static NSString *query(NSURL *url, NSString *name) {
                  [judged containsString:@"closed while on screen"];
     _checks++;
     if (!right) _failures++;
-    NSLog(@"[harness] check 6 a refused hand-over taken back: relaunched %d, %@ left %@, judged \"%@\" -- %@", _refusedHandOver,
+    NSLog(@"[harness] check 7 a refused hand-over taken back: relaunched %d, %@ left %@, judged \"%@\" -- %@", _refusedHandOver,
           marker[@"state"], marker[@"left"] ?: @"no", judged, right ? @"ok" : @"WRONG");
     NSLog(@"[harness] relaunch checks: %lu of %lu right -- %@", (unsigned long)(_checks - _failures), (unsigned long)_checks,
           _failures ? @"FAIL" : @"PASS");
