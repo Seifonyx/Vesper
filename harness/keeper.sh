@@ -179,7 +179,7 @@ process() { # sha branch
     {
         echo "$branch at $sha, tests $tests, $secs s, keeper run $URL"
         echo
-        grep -E "checks: [0-9]+ of [0-9]+|harnesses (passed|failed)|::error|error:|published v|already released|did not build|no result" "$log" \
+        grep -E "^tests: all|tests chosen for what changed|checks: [0-9]+ of [0-9]+|harnesses (passed|failed)|::error|error:|published v|already released|did not build|no result" "$log" \
             | sed 's/^.*\[harness\] //' | head -80
     } > "$RUNNER_TEMP/s.txt"
     tail -c 60000 "$log" > "$RUNNER_TEMP/t.txt"

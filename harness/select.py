@@ -8,7 +8,7 @@ compiles, the headers they and its own files import (followed through every impo
     python3 harness/select.py --changed changed.txt [--always "updatesheet relaunch"] name name:scenario ...
 
 prints the names (with their scenarios) to run, in the order given, on one line. Every one is printed when a change
-reaches all of them: the harness scripts themselves (harness/*.sh, this file) or the workflows. perf and perfbase are
+reaches all of them: the scripts that build and run them (RUNS_ALL) or the workflows that call those. perf and perfbase are
 a pair, compared with each other: either brings the other.
 """
 import argparse
@@ -104,8 +104,14 @@ def depends(harness):
     return files, folders
 
 
+# What builds or runs every harness. Not keeper.sh, package.sh or publish.sh: they build, test or publish nothing a
+# harness checks.
+RUNS_ALL = {'harness/common.sh', 'harness/test.sh', 'harness/ci.sh', 'harness/sim.sh', 'harness/select.py',
+            '.github/workflows/build-tweak.yml', '.github/workflows/keeper.yml'}
+
+
 def reaches_all(path):
-    return (re.fullmatch(r'harness/[^/]+\.(sh|py)', path) is not None) or path.startswith('.github/workflows/')
+    return path in RUNS_ALL
 
 
 def main():
