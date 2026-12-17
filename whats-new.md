@@ -6,6 +6,10 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.62.0.23
+### Improved
+- A check that updates install, sign themselves and reopen Vesper with no Force Sign; nothing else changes.
+
 ## 0.62.0.22
 ### Fixed
 - Updates in LiveContainer now sign themselves: 0.62.0.20 and 0.62.0.21 still needed a Force Sign, because they looked for LiveContainer's signer in the wrong place.
