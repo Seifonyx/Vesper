@@ -114,7 +114,7 @@ NSString *SGROptionsSymbolFor(NSString *title) {
             @[@"translat", @"character.bubble"], @[@"video", @"play.rectangle"], @[@"^Hide", @"eye.slash"], @[@"^Don't play", @"nosign"], @[@"^Don’t play", @"nosign"],
             @[@"taste profile", @"hand.thumbsdown"], @[@"^Exclude", @"hand.thumbsdown"], @[@"recommendations", @"hand.thumbsdown"],
             @[@"^Report", @"exclamationmark.bubble"], @[@"^Mark as", @"checkmark.circle"], @[@"^Eat ", @"fork.knife"],
-            @[@"^Sound$", @"slider.horizontal.3"], @[@"Canvas", @"film"], @[@"^More$", @"ellipsis"],
+            @[@"^Sound$", @"slider.horizontal.3"], @[@"^Cut a part$", @"scissors"], @[@"Canvas", @"film"], @[@"^More$", @"ellipsis"],
         ];
     });
     for (NSArray<NSString *> *rule in table) {

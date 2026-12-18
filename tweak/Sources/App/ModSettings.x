@@ -1,3 +1,5 @@
+#import "Shared/SongCuts/SGSongCutsEditor.h"
+#import "Shared/SongCuts/SGSongCuts.h"
 #import "Shared/PlaylistImport/PlaylistImport.h"
 #import "Shared/Audio/SGAudioPipeline.h"
 #import "Core/SGCore.h"
@@ -488,6 +490,9 @@ static UIViewController *modSettingsPage(void) {
     // player, the screens and their look, what shows outside the app, music of your own, then the rest.
     SGModRow *lyrics = pageRow(@"Lyrics", @"text.quote", ^UIViewController *{ return SGLyricsSettingsPage(); });
     lyrics.value = ^NSString *{ return lyricsSummary(); };
+    SGModRow *songCuts = pageRow(@"Cut parts", @"scissors", ^UIViewController *{ return SGSongCutsSettingsPage(); });
+    songCuts.value = ^NSString *{ return SGSongCutsSettingsSummary(); };
+    songCuts.refreshOn = SGSongCutsDidChangeNotification;
     NSMutableArray<SGModRow *> *listening = [NSMutableArray array];
     [listening addObject:autoMix];
     // Sing's microphone is the redesigned player's, so Karaoke is the redesign's; its row follows a download.
@@ -500,6 +505,7 @@ static UIViewController *modSettingsPage(void) {
     [listening addObjectsFromArray:@[
         ambient,
         pageRow(@"Player", @"play.circle", ^UIViewController *{ return SGPlayerSettingsPage(); }),
+        songCuts,
         lyrics,
         pageRow(@"Vibrations", @"iphone.radiowaves.left.and.right", ^UIViewController *{ return SGVibrationsSettingsPage(); }),
         pageRow(@"AirPods gestures", @"airpods", ^UIViewController *{ return SGHeadGesturesSettingsPage(); }),

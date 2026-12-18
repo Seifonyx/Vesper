@@ -1,3 +1,4 @@
+#import "Shared/SongCuts/SGSongCutsEditor.h"
 #import "Shared/Audio/SGAudioPipeline.h"
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -759,6 +760,27 @@ static SGRPlayerMenuItem *editInfoItem(SGRPlayerMenuTakeover *takeover) {
     return item;
 }
 
+// Cut a part of the playing song (Shared/SongCuts): the editor opens over the player once the sheet has closed.
+static SGRPlayerMenuItem *songCutsItem(SGRPlayerMenuTakeover *takeover) {
+    if (!SGURIString(SGPlayerState().track.URI).length || SGPlayerState().duration <= 0) return nil;
+    __weak SGRPlayerMenuTakeover *weak = takeover;
+    SGRPlayerMenuItem *item = [SGRPlayerMenuItem itemWithTitle:@"Cut a part" image:symbol(@"scissors") action:^{
+        SGRPlayerMenuTakeover *strong = weak;
+        UIViewController *sheet = strong.sheet;
+        UIViewController *presenter = sheet.presentingViewController;
+        if (!strong || !sheet || !presenter) {
+            SGLog(@"redesign player menu: cannot open Cut a part without its presenting player");
+            return;
+        }
+        closeCardThen(strong, -1, ^{
+            [sheet dismissViewControllerAnimated:NO completion:^{ SGSongCutsPresentEditor(presenter); }];
+        });
+    }];
+    item.subtitle = SGSongCutsSummaryForPlaying();
+    item.key = @"spotifyglass.songCuts";
+    return item;
+}
+
 static SGRPlayerMenuItem *localCanvasItem(SGRPlayerMenuTakeover *takeover) {
     NSString *trackKey = SGRLocalCanvasKeyForCurrentTrack();
     SGLog(@"redesign player menu: localCanvasItem trackKey=%@", trackKey ?: @"<nil>");
@@ -880,6 +902,8 @@ static NSArray<SGRPlayerMenuSection *> *sectionsFor(SGRPlayerMenuTakeover *t, NS
         if (localCanvas) [song addObject:localCanvas];
         SGRPlayerMenuItem *editInfo = editInfoItem(t);
         if (editInfo) [song addObject:editInfo];
+        SGRPlayerMenuItem *songCuts = songCutsItem(t);
+        if (songCuts) [song addObject:songCuts];
         [sections addObject:[SGRPlayerMenuSection sectionWithTitle:@"This song" items:song]];
         // Go to: the album and the artist by name.
         NSDictionary *metadata = SGPlayerState().track.metadata;

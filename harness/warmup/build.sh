@@ -10,4 +10,17 @@ mkdir -p "$TYPES"
 xcrun -sdk iphonesimulator swiftc -target arm64-apple-ios17.0-simulator -emit-library -module-name WarmupTypes -O \
     -Xlinker -install_name -Xlinker @rpath/WarmupTypes.framework/WarmupTypes \
     "$HERE/types.swift" -o "$TYPES/WarmupTypes"
+# The simulator will not install an app whose framework has no Info.plist (the first run of this harness, 18 December).
+cat > "$TYPES/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>WarmupTypes</string>
+<key>CFBundleIdentifier</key><string>pw.taurus.warmuptypes</string>
+<key>CFBundleName</key><string>WarmupTypes</string>
+<key>CFBundlePackageType</key><string>FMWK</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+</dict></plist>
+PLIST
 echo "built $TYPES"

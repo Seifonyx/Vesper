@@ -19,7 +19,7 @@
 # had (no token, or GitHub's limit of 300 files).
 set -u
 TESTS=${1:-yes}
-CHECKS="identity nowcard optionsheet boost fixedlook rim vesperart playingsign:native playingsign:redesign vesperlook singcontroller borrowed lockpassage lyricssave testvideo header drawer relaunch lockstar localmatch coverplaceholder menutidy libraryhide playglyph lcprompt dumprequest playercover testrunner forkfeatures forkedits testchannel testchannel:needs teststrip:ready teststrip:hidden teststrip:running teststrip:ended teststrip:asking teststrip:tucked updatesheet spotifyrows listen tabbar settingsmerge settingskit whatsnew songsound airpods warmup"
+CHECKS="identity nowcard optionsheet boost fixedlook rim vesperart playingsign:native playingsign:redesign vesperlook singcontroller borrowed lockpassage lyricssave testvideo header drawer relaunch lockstar localmatch coverplaceholder menutidy libraryhide playglyph lcprompt dumprequest playercover testrunner forkfeatures forkedits testchannel testchannel:needs teststrip:ready teststrip:hidden teststrip:running teststrip:ended teststrip:asking teststrip:tucked updatesheet spotifyrows listen tabbar settingsmerge settingskit whatsnew songsound airpods warmup songcuts"
 # Timed against a clock, so run once the build is done: lockdrift's player clock ran 3.3 s behind beside the build.
 TIMED="lockdrift lockwake perfbase perf"
 ALWAYS="updatesheet relaunch"
