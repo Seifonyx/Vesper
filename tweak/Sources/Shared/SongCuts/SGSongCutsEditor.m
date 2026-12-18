@@ -56,8 +56,9 @@ static const double kListenBefore = 3;
     CGFloat a = [self xFor:self.start], b = [self xFor:self.end];
     [[SGAccentMark() colorWithAlphaComponent:0.85] setFill];
     [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(a, mid - h / 2 - 3, MAX(b - a, 2), h + 6) cornerRadius:4] fill];
+    // Upright handles, so a short part still shows both its ends apart.
     for (NSNumber *x in @[@(a), @(b)]) {
-        UIBezierPath *knob = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(x.doubleValue - 11, mid - 11, 22, 22)];
+        UIBezierPath *knob = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(x.doubleValue - 4, mid - 15, 8, 30) cornerRadius:4];
         [UIColor.whiteColor setFill];
         [knob fill];
     }
@@ -157,8 +158,14 @@ static UIButton *pill(NSString *title, NSString *symbol, BOOL primary) {
     card.alignment = UIStackViewAlignmentFill;
     UILabel *heading = label([UIFont preferredFontForTextStyle:UIFontTextStyleFootnote], SGSpotifyGrey());
     heading.text = name;
-    UILabel *time = label([UIFont monospacedDigitSystemFontOfSize:28 weight:UIFontWeightSemibold], UIColor.whiteColor);
+    // One line, made smaller rather than wrapped: "1:31" went over two lines between its buttons (the harness's picture,
+    // 18 December 2026).
+    UILabel *time = label([UIFont monospacedDigitSystemFontOfSize:26 weight:UIFontWeightSemibold], UIColor.whiteColor);
     time.textAlignment = NSTextAlignmentCenter;
+    time.numberOfLines = 1;
+    time.adjustsFontSizeToFitWidth = YES;
+    time.minimumScaleFactor = 0.6;
+    [time setContentCompressionResistancePriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisHorizontal];
     if (isStart) _startLabel = time; else _endLabel = time;
     UIButton *less = pill(nil, @"minus", NO), *more = pill(nil, @"plus", NO);
     less.accessibilityLabel = [name stringByAppendingString:@", a second earlier"];
@@ -169,8 +176,12 @@ static UIButton *pill(NSString *title, NSString *symbol, BOOL primary) {
     UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[less, time, more]];
     row.spacing = 6;
     row.distribution = UIStackViewDistributionFill;
-    [less.widthAnchor constraintEqualToConstant:44].active = YES;
-    [more.widthAnchor constraintEqualToConstant:44].active = YES;
+    for (UIButton *button in @[less, more]) {
+        [button.widthAnchor constraintEqualToConstant:40].active = YES;
+        [button.heightAnchor constraintEqualToConstant:40].active = YES;
+        [button setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    }
+    row.alignment = UIStackViewAlignmentCenter;
     UIButton *here = pill(isStart ? @"Start here" : @"End here", @"location", NO);
     here.accessibilityLabel = isStart ? @"Start the cut where the song is now" : @"End the cut where the song is now";
     [here addAction:[UIAction actionWithHandler:^(UIAction *a) { [weak setHere:isStart]; }] forControlEvents:UIControlEventPrimaryActionTriggered];
@@ -275,7 +286,7 @@ static UIButton *pill(NSString *title, NSString *symbol, BOOL primary) {
     _saved.spacing = 8;
     [stack addArrangedSubview:_saved];
     _note = label([UIFont preferredFontForTextStyle:UIFontTextStyleFootnote], SGSpotifyGrey());
-    _note.text = @"A part cut is skipped every time this song plays, here and on other devices playing through this phone. A part that runs to the end goes on to the next song.";
+    _note.text = @"A part cut is skipped every time this song plays. A part that runs to the end goes on to the next song.";
     [stack addArrangedSubview:_note];
 
     [self showPart];

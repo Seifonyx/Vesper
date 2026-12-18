@@ -6,6 +6,10 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.63.0.6
+### Fixed
+- Cut a part: the start and end times stay on one line, and both ends of a short part can be told apart.
+
 ## 0.63.0.5
 ### New
 - Cut a part: in a song's options, cut out the parts you don't want (a long intro, a skit, an outro). Set where the part starts and ends by dragging, a second at a time, or with Start here and End here as the song plays, then Listen to hear the jump. The parts are skipped every time the song plays, and one that runs to the end goes on to the next song.
