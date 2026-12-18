@@ -20,12 +20,22 @@ rm -rf "$RESULTS"; mkdir -p "$RESULTS"
 
 # Every harness named, built before any runs, a few at a time: one after another they were most of a run's time.
 for run in "$@"; do echo "${run%%:*}"; done | sort -u > "$RESULTS/harnesses.txt"
-if ! xargs -P "${BUILD_JOBS:-3}" -I{} sh -c 'sh "$1/$2/build.sh" > "$3/build-$2.log" 2>&1 || { echo "::error::harness $2 did not build"; tail -40 "$3/build-$2.log"; exit 1; }'         _ "$HERE" {} "$RESULTS" < "$RESULTS/harnesses.txt"; then
+# Each one's seconds go to build-times.txt, and the slowest are said, so a slow build shows in the check run.
+built_from=$(date +%s)
+if ! xargs -P "${BUILD_JOBS:-3}" -I{} sh -c 't=$(date +%s); sh "$1/$2/build.sh" > "$3/build-$2.log" 2>&1 || { echo "::error::harness $2 did not build"; tail -40 "$3/build-$2.log"; exit 1; }; echo "$(( $(date +%s) - t )) $2" >> "$3/build-times.txt"'         _ "$HERE" {} "$RESULTS" < "$RESULTS/harnesses.txt"; then
     exit 1
 fi
+echo "timing: $(wc -l < "$RESULTS/harnesses.txt" | tr -d ' ') harnesses built in $(( $(date +%s) - built_from )) s; slowest: $(sort -rn "$RESULTS/build-times.txt" | head -5 | awk '{printf "%s%s %s s", (NR > 1 ? ", " : ""), $2, $1}')"
+if command -v ccache >/dev/null 2>&1; then
+    echo "timing: ccache $(ccache -s 2>/dev/null | tr -s ' ' | grep -i -E 'hits|misses' | tr '\n' ';' | sed 's/;$//')"
+fi
 
+booting_from=$(date +%s)
 xcrun simctl boot "$SIM" 2>/dev/null || true
 xcrun simctl bootstatus "$SIM" -b
+echo "timing: simulator ready $(( $(date +%s) - booting_from )) s after the harnesses were built"
+ran_from=$(date +%s)
+: > "$RESULTS/run-times.txt"
 
 failed=""
 # perf against perfbase is two runs of separate apps on a shared CI machine, whose noise reaches the budget: a pair
@@ -42,6 +52,7 @@ for run in "$@"; do
     name=$(echo "$run" | tr ':' '-')
     app=$(ls -d "$HERE/$harness/build/"*.app | head -1)
     bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
+    run_from=$(date +%s)
     xcrun simctl install "$SIM" "$app"
     scenario=$name
     log="$RESULTS/$name.log"
@@ -80,6 +91,7 @@ for run in "$@"; do
             echo "[harness] $scenario screenshot not kept"
         fi
     fi
+    echo "$(( $(date +%s) - run_from )) $scenario" >> "$RESULTS/run-times.txt"
     if grep -q -- "-- FAIL" "$log"; then
         # The wrong checks by name, as errors, so the check run's summary says which (its text keeps only the log's end).
         grep -- "-- WRONG" "$log" | sed 's/.*\[harness\] /::error::'"$scenario"': /' | cut -c1-400
@@ -91,6 +103,7 @@ for run in "$@"; do
     fi
 done
 
+echo "timing: $(wc -l < "$RESULTS/run-times.txt" | tr -d ' ') runs in $(( $(date +%s) - ran_from )) s; slowest: $(sort -rn "$RESULTS/run-times.txt" | head -5 | awk '{printf "%s%s %s s", (NR > 1 ? ", " : ""), $2, $1}')"
 if [ -n "$failed" ]; then
     echo "::error::harnesses failed:$failed"
     exit 1

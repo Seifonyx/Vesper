@@ -75,10 +75,18 @@ if [ "$TESTS" = yes ] && [ $SWEEP = yes ]; then
     echo "::endgroup::"
 fi
 
-( cd "$ROOT" && env -u MAKELEVEL gmake -C tweak FINALPACKAGE=1 && env -u MAKELEVEL gmake -C taurus-fixes FINALPACKAGE=1 ) \
+rm -f "$ROOT/build.secs"
+( from=$(date +%s); cd "$ROOT" && env -u MAKELEVEL gmake -C tweak FINALPACKAGE=1 && env -u MAKELEVEL gmake -C taurus-fixes FINALPACKAGE=1
+  made=$?; echo $(( $(date +%s) - from )) > "$ROOT/build.secs"; exit $made ) \
     > "$ROOT/build.log" 2>&1 &
 build=$!
 echo "build started in the background (pid $build)"
+# ccache for the harnesses' builds (harness/common.sh), installed once on the Mac; shared between harnesses (the same
+# file built with the same flags is built once) and kept between the runs of one keeper.
+if [ "$TESTS" = yes ] && ! command -v ccache >/dev/null 2>&1; then
+    if brew install ccache >/dev/null 2>&1; then echo "ccache installed"; else echo "ccache not installed: the harnesses are built without it"; fi
+fi
+export CCACHE_NOHASHDIR=1 CCACHE_BASEDIR="$ROOT"
 # The Live Activity and home screen widget extension (Swift), built as an IPA would build it, so a mistake in it shows
 # here and not only when an IPA is made: scripts/build-extension.sh with a stand-in for Spotify's Info.plist.
 ( cd "$ROOT" && bash scripts/build-extension.sh harness/extension/Host.plist harness/build/extension ) > "$ROOT/extension.log" 2>&1 &
@@ -95,6 +103,7 @@ fi
 
 wait $build
 built=$?
+echo "timing: the tweak and TaurusFixes built in $(cat "$ROOT/build.secs" 2>/dev/null || echo '?') s"
 echo "::group::build log"
 cat "$ROOT/build.log"
 echo "::endgroup::"

@@ -23,13 +23,30 @@ build_app() {
     done
     for f in $mfiles; do sources="$sources $SRC/$f"; done
     SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
+    CLANG=$(xcrun --sdk iphonesimulator -f clang)
+    # Each file compiled on its own, through ccache where the Mac has it (harness/ci.sh installs it): most harnesses
+    # build the same files of the tweak, and a run built them all again for each (18 December 2026: building four
+    # harnesses took 8 minutes beside the tweak's build). Then one link.
+    CACHE=$(command -v ccache 2>/dev/null || true)
+    mkdir -p "$OUT/obj"
+    : > "$OUT/clang.log"
+    objects="" n=0
+    for src in $sources; do
+        n=$((n + 1))
+        obj="$OUT/obj/$n-$(basename "$src" | sed 's/\.[^.]*$//').o"
+        # shellcheck disable=SC2086
+        $CACHE "$CLANG" -target arm64-apple-ios17.0-simulator -fobjc-arc -g -O2 ${HARNESS_CFLAGS:-} \
+            -I"$SRC" -I"$SRC/Redesigned/Player" -I"$SRC/Redesigned/Kit" -I"$SRC/App/About" -isysroot "$SDK" \
+            -Wno-deprecated-declarations -c "$src" -o "$obj" 2>> "$OUT/clang.log" || {
+            cat "$OUT/clang.log" >&2
+            return 1
+        }
+        objects="$objects $obj"
+    done
     # shellcheck disable=SC2086
-    xcrun -sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator -fobjc-arc -g -O2 ${HARNESS_CFLAGS:-} \
-        -I"$SRC" -I"$SRC/Redesigned/Player" -I"$SRC/Redesigned/Kit" -I"$SRC/App/About" -isysroot "$SDK" \
-        -Wno-deprecated-declarations \
-        $sources \
+    "$CLANG" -target arm64-apple-ios17.0-simulator -fobjc-arc -g -isysroot "$SDK" $objects \
         -framework UIKit -framework QuartzCore -framework CoreGraphics -framework Foundation ${HARNESS_LDFLAGS:-} \
-        -o "$OUT/$name.app/$name" 2> "$OUT/clang.log" || {
+        -o "$OUT/$name.app/$name" 2>> "$OUT/clang.log" || {
         cat "$OUT/clang.log" >&2
         # The keeper's summary keeps "error:" lines: a link that fails says which symbols it missed.
         grep -E '^ *"_[^"]+", referenced from|duplicate symbol' "$OUT/clang.log" | sed 's/^ */error: link: /' | sort -u | head -20 >&2
