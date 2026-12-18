@@ -39,9 +39,15 @@ BOOL SGTestVideoRecording(void);
 void SGTestVideoPause(BOOL paused);
 // Ends the app's video: NO when nothing was written. Not main.
 BOOL SGTestVideoStop(double *seconds, unsigned long long *bytes);
-// A video made smaller to send, near `bytesAtMost` (3 Mbit/s at most). Not main.
-BOOL SGTestVideoShrink(NSURL *from, NSURL *to, unsigned long long bytesAtMost, double *seconds);
-// The photo picker, showing screen recordings; the one picked copied to `to`. NO when none was picked in `limit` s. Not main.
-BOOL SGTestVideoPickRecording(NSURL *to, NSTimeInterval limit);
+// A video made smaller to send, near `bytesAtMost` (3 Mbit/s at most), frame by frame, or else through AVFoundation's
+// exporter; NO with why each way failed. Not main.
+BOOL SGTestVideoShrink(NSURL *from, NSURL *to, unsigned long long bytesAtMost, double *seconds, NSString **why);
+// The exporter's way alone (1280 x 720 at most, cut at bytesAtMost). Not main.
+BOOL SGTestVideoShrinkByExport(NSURL *from, NSURL *to, unsigned long long bytesAtMost, double *seconds, NSString **why);
+// `file` copied to `base` plus its own kind's extension (.mov when it has none); nil when it could not be.
+NSURL *SGTestVideoKeep(NSURL *file, NSString *base);
+// The photo picker, showing screen recordings; the one picked kept at `base` (SGTestVideoKeep). nil when none was picked
+// in `limit` s. Not main.
+NSURL *SGTestVideoPickRecording(NSString *base, NSTimeInterval limit);
 // Whether the screen is being recorded (the owner's screen recording, or this app's own video).
 BOOL SGTestVideoScreenCaptured(void);

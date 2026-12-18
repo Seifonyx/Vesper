@@ -616,21 +616,23 @@ static NSArray<NSString *> *ownRecording(NSDictionary *step) {
     usleep(800000);   // Control Center closed, the recording saved
     sg_recordings++;
     NSString *base = [sg_resultPath.stringByDeletingPathExtension stringByAppendingFormat:@"-recording-%lu", (unsigned long)sg_recordings];
-    NSURL *picked = [NSURL fileURLWithPath:[base stringByAppendingPathExtension:@"original"]];
     NSURL *small = [NSURL fileURLWithPath:[base stringByAppendingPathExtension:@"mp4"]];
-    BOOL got = SGTestVideoPickRecording(picked, 180);
+    NSURL *picked = SGTestVideoPickRecording([base stringByAppendingString:@"-picked"], 180);
     askBanner(nil, 0);
-    if (!got) {
+    if (!picked) {
         SGTestVideoPause(NO);
         [lines addObject:@"  no recording picked"];
         return lines;
     }
     unsigned long long original = [NSFileManager.defaultManager attributesOfItemAtPath:picked.path error:nil].fileSize;
     double seconds = 0;
-    BOOL shrunk = SGTestVideoShrink(picked, small, 30ull * 1024 * 1024, &seconds);
+    NSString *why = nil;
+    askBanner(@"Making the recording smaller to send", 180);
+    BOOL shrunk = SGTestVideoShrink(picked, small, 30ull * 1024 * 1024, &seconds, &why);
+    askBanner(nil, 0);
     [NSFileManager.defaultManager removeItemAtURL:picked error:nil];
     SGTestVideoPause(NO);
-    if (!shrunk) fail(@"the recording picked (%.1f MB) could not be made smaller", original / 1048576.0);
+    if (!shrunk) fail(@"the recording picked (%@, %.1f MB) could not be made smaller: %@", picked.pathExtension, original / 1048576.0, why);
     unsigned long long bytes = [NSFileManager.defaultManager attributesOfItemAtPath:small.path error:nil].fileSize;
     [lines addObject:[NSString stringWithFormat:@"  recording %lu: %@, %.1f s, %.1f MB (from %.1f MB)", (unsigned long)sg_recordings,
                       small.lastPathComponent, seconds, bytes / 1048576.0, original / 1048576.0]];
@@ -670,7 +672,7 @@ static NSArray<NSString *> *lockClips(NSDictionary *step) {
         NSString *base = [sg_resultPath.stringByDeletingPathExtension stringByAppendingFormat:@"-lock-%lu", (unsigned long)sg_lockClips];
         NSURL *to = [NSURL fileURLWithPath:[base stringByAppendingPathExtension:@"mp4"]];
         double seconds = 0, ago = -[made(file) timeIntervalSinceNow];
-        BOOL shrunk = SGTestVideoShrink(file, to, 8ull * 1024 * 1024, &seconds);
+        BOOL shrunk = SGTestVideoShrink(file, to, 8ull * 1024 * 1024, &seconds, NULL);
         BOOL copied = NO;
         if (!shrunk) {
             [NSFileManager.defaultManager removeItemAtURL:to error:nil];

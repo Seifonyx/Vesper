@@ -7,7 +7,11 @@
 //   2 it is a fraction of the recording's size, and within the size asked for
 //   3 what it shows is the recording's: at 0.5 s, 1.5 s and 2.5 s the colour of that second, and the bar where it was
 //   4 the screen is not being recorded here (nothing to wait for)
-// The log ends with "testvideo checks: n of 4 right -- PASS".
+//   5 a picked recording is kept with its own kind ("Screen Recording.MOV" as "<base>.mov"), and shrinks from there (on
+//     18 December 2026 the first one picked on the phone was kept as ".original" and "could not be made smaller")
+//   6 AVFoundation's exporter alone, the way taken when frame by frame fails, also makes it small: within the size asked
+//     for, the recording's length, 1280 x 720 at most, and showing the recording
+// The log ends with "testvideo checks: n of 6 right -- PASS".
 #import <AVFoundation/AVFoundation.h>
 #import <UIKit/UIKit.h>
 #import "TestRunner.h"
@@ -165,9 +169,11 @@ static void readBack(NSURL *url, NSUInteger *frames, CGSize *size, double *secon
     began = CFAbsoluteTimeGetCurrent();
     double seconds = 0;
     unsigned long long atMost = 2ull * 1024 * 1024;
-    BOOL shrunk = written && SGTestVideoShrink(recording, small, atMost, &seconds);
+    NSString *why = nil;
+    BOOL shrunk = written && SGTestVideoShrink(recording, small, atMost, &seconds, &why);
     unsigned long long bytes = [NSFileManager.defaultManager attributesOfItemAtPath:small.path error:nil].fileSize;
-    NSLog(@"[harness] shrunk %@ in %.1f s: %.2f s, %.2f MB", shrunk ? @"yes" : @"NO", CFAbsoluteTimeGetCurrent() - began, seconds, bytes / 1048576.0);
+    NSLog(@"[harness] shrunk %@ in %.1f s: %.2f s, %.2f MB%@", shrunk ? @"yes" : @"NO", CFAbsoluteTimeGetCurrent() - began, seconds,
+          bytes / 1048576.0, why ? [@", " stringByAppendingString:why] : @"");
 
     NSUInteger frames = 0;
     CGSize size = CGSizeZero;
@@ -186,6 +192,39 @@ static void readBack(NSURL *url, NSUInteger *frames, CGSize *size, double *secon
     __block BOOL captured = YES;
     dispatch_sync(dispatch_get_main_queue(), ^{ captured = SGTestVideoScreenCaptured(); });
     check(!captured, @"the screen is not being recorded here");
+
+    // 5: picked as the photo picker hands it over, named as the Photos app names it.
+    NSURL *handed = [folder URLByAppendingPathComponent:@"Screen Recording.MOV"];
+    [NSFileManager.defaultManager removeItemAtURL:handed error:nil];
+    [NSFileManager.defaultManager copyItemAtURL:recording toURL:handed error:nil];
+    NSString *base = [folder URLByAppendingPathComponent:@"run-recording-1-picked"].path;
+    NSURL *kept = SGTestVideoKeep(handed, base);
+    NSURL *keptSmall = [folder URLByAppendingPathComponent:@"kept-small.mp4"];
+    NSString *keptWhy = nil;
+    double keptSeconds = 0;
+    BOOL keptShrunk = kept && SGTestVideoShrink(kept, keptSmall, atMost, &keptSeconds, &keptWhy);
+    check([kept.path isEqualToString:[base stringByAppendingString:@".mov"]] && keptShrunk && fabs(keptSeconds - kSeconds) < 0.1,
+          [NSString stringWithFormat:@"a picked recording kept as %@, shrunk %@ (%.2f s)%@", kept.lastPathComponent ?: @"nothing",
+           keptShrunk ? @"yes" : @"NO", keptSeconds, keptWhy ? [@": " stringByAppendingString:keptWhy] : @""]);
+
+    // 6: the exporter's way alone.
+    NSURL *exported = [folder URLByAppendingPathComponent:@"exported.mp4"];
+    NSString *exportWhy = nil;
+    double exportSeconds = 0;
+    began = CFAbsoluteTimeGetCurrent();
+    BOOL byExport = written && SGTestVideoShrinkByExport(recording, exported, atMost, &exportSeconds, &exportWhy);
+    unsigned long long exportBytes = [NSFileManager.defaultManager attributesOfItemAtPath:exported.path error:nil].fileSize;
+    NSUInteger exportFrames = 0;
+    CGSize exportSize = CGSizeZero;
+    double exportLength = 0;
+    NSMutableArray<NSString *> *exportLooks = [NSMutableArray array];
+    BOOL exportLooksRight = NO;
+    if (byExport) readBack(exported, &exportFrames, &exportSize, &exportLength, exportLooks, &exportLooksRight);
+    BOOL exportSized = MAX(exportSize.width, exportSize.height) <= 1280 && MIN(exportSize.width, exportSize.height) <= 720 && exportSize.height > 0;
+    check(byExport && exportBytes > 0 && exportBytes <= atMost * 1.05 && fabs(exportLength - kSeconds) < 0.15 && exportSized && exportLooksRight,
+          [NSString stringWithFormat:@"exported in %.1f s: %@, %.2f MB, %.2f s, %.0f x %.0f, %@%@", CFAbsoluteTimeGetCurrent() - began,
+           byExport ? @"yes" : @"NO", exportBytes / 1048576.0, exportLength, exportSize.width, exportSize.height,
+           [exportLooks componentsJoinedByString:@"; "], exportWhy ? [@" -- " stringByAppendingString:exportWhy] : @""]);
     NSLog(@"[harness] testvideo checks: %lu of %lu right -- %@", (unsigned long)(checks - failures), (unsigned long)checks,
           failures ? @"FAIL" : @"PASS");
 }

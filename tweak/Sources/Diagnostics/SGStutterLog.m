@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
+#import <mach/mach.h>
 #import "Core/SGCore.h"
 #import "SGStutterLog.h"
 
@@ -8,6 +9,19 @@ NSString *const SGStutterLogDidChangeNotification = @"SGStutterLogDidChangeNotif
 const double SGStutterThreshold = 0.1;
 // Each stutter is logged, but no more than one line a second; the ones between are counted into the next line.
 static const double kQuietBetweenLines = 1.0;
+// While it watches, how much memory the app holds is logged this often, with the most seen.
+static const double kMemoryEvery = 30.0;
+
+double SGStutterMemoryMB(void) {
+    task_vm_info_data_t info;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) != KERN_SUCCESS) return 0;
+    return info.phys_footprint / 1048576.0;
+}
+
+NSString *SGStutterMemoryLine(double nowMB, double peakMB) {
+    return [NSString stringWithFormat:@"stutter: memory %.0f MB in use, %.0f MB at most so far", nowMB, peakMB];
+}
 
 NSString *SGStutterDescribe(double gapSeconds, NSString *slowest, double slowestMs, NSString *last) {
     NSMutableString *line = [NSMutableString stringWithFormat:@"stutter: %.0f ms", gapSeconds * 1000];
@@ -78,7 +92,8 @@ static void hookLayouts(void) {
 
 @interface SGStutterWatch : NSObject
 @property (nonatomic, strong) CADisplayLink *link;
-@property (nonatomic) CFTimeInterval last, lastLine;
+@property (nonatomic) CFTimeInterval last, lastLine, lastMemory;
+@property (nonatomic) double peakMB;
 @property (nonatomic) NSUInteger count, unlogged;
 @end
 
@@ -98,6 +113,7 @@ static void hookLayouts(void) {
     self.link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick:)];
     [self.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     self.last = 0;
+    self.lastMemory = 0;
     sg_watching = YES;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(paused) name:UIApplicationWillResignActiveNotification object:nil];
@@ -144,6 +160,12 @@ static void hookLayouts(void) {
         } else {
             self.unlogged++;
         }
+    }
+    if (active && now - self.lastMemory >= kMemoryEvery) {
+        double mb = SGStutterMemoryMB();
+        self.peakMB = MAX(self.peakMB, mb);
+        SGLog(@"%@", SGStutterMemoryLine(mb, self.peakMB));
+        self.lastMemory = now;
     }
     // A gap logged uses up both; otherwise this frame's slowest is kept for one more.
     BOOL logged = gap >= SGStutterThreshold && active;

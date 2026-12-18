@@ -45,8 +45,8 @@ double SGTestVideoNow(void) { return -1; }
 BOOL SGTestVideoRecording(void) { return NO; }
 void SGTestVideoPause(BOOL paused) {}
 BOOL SGTestVideoStop(double *seconds, unsigned long long *bytes) { return NO; }
-BOOL SGTestVideoShrink(NSURL *from, NSURL *to, unsigned long long bytesAtMost, double *seconds) { return NO; }
-BOOL SGTestVideoPickRecording(NSURL *to, NSTimeInterval limit) { return NO; }
+BOOL SGTestVideoShrink(NSURL *from, NSURL *to, unsigned long long bytesAtMost, double *seconds, NSString **why) { return NO; }
+NSURL *SGTestVideoPickRecording(NSString *base, NSTimeInterval limit) { return nil; }
 BOOL SGTestVideoScreenCaptured(void) { return NO; }
 
 // The freeze watch (Diagnostics/SGHangSampler.m): nothing to watch here.

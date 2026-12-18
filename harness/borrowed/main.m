@@ -8,7 +8,7 @@
 //   - Last.fm (Shared/LastFM/LastFMCore.m): which songs count and when, the call's signature against a known MD5,
 //     track.scrobble's parameters, and the scrobbler following a player (start, count once, again, paused load);
 //   - the black box (Diagnostics/SGBlackBox.m): how the last session ended, put in words, and its own log lines;
-//   - the stutter log (Diagnostics/SGStutterLog.m), run for real: a view whose layout holds the screen 300 ms is
+//   - the stutter log (Diagnostics/SGStutterLog.m), run for real (it also logs the memory in use as it starts): a view whose layout holds the screen 300 ms is
 //     logged by name;
 //   - Home's listening card (Redesigned/Home/HomeListening.m): a week added up by day against last week by the same
 //     moment, and the card drawn from it, today's bar in the accent;
@@ -461,12 +461,21 @@ static CGFloat alphaOf(UIColor *color) {
                 [self stutterWith:slow watching:watching tries:tries - 1 done:done];
                 return;
             }
+            NSString *memory = nil;
+            @synchronized (HarnessLog) {
+                for (NSString *message in HarnessLog) if ([message hasPrefix:@"stutter: memory "]) memory = message;
+            }
             SGStutterLogSetOn(NO);
             [slow removeFromSuperview];
             check(@"the stutter log names the slow view", watching && count >= 1 && [noted containsString:@"SlowLayoutView"],
                   [NSString stringWithFormat:@"%lu noted: %@; the app %@; laid out from %@", (unsigned long)count,
                    noted ?: @"nothing logged", state == UIApplicationStateActive ? @"in front" : @"not in front",
                    sg_slowStack ?: @"nowhere"]);
+            // The memory held, logged as the watch starts (then every 30 s): this app's own, more than nothing.
+            double mb = SGStutterMemoryMB();
+            check(@"the stutter log says the memory in use", memory.length && mb > 1 &&
+                      [SGStutterMemoryLine(412.4, 455) isEqualToString:@"stutter: memory 412 MB in use, 455 MB at most so far"],
+                  [NSString stringWithFormat:@"%@ (now %.0f MB)", memory ?: @"no memory line", mb]);
             done();
         });
     });

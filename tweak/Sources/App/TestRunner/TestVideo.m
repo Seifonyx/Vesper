@@ -26,6 +26,7 @@ static const NSInteger kLiveBitRate = 2500000;
 @property (nonatomic, readonly) double seconds;
 @property (nonatomic, readonly) NSString *path;
 @property (nonatomic) CGAffineTransform transform;
+@property (nonatomic, readonly, copy) NSString *failure;   // why it stopped, when it did
 - (instancetype)initWithURL:(NSURL *)url bitRate:(NSInteger)bitRate live:(BOOL)live;
 - (BOOL)append:(CMSampleBufferRef)sample;
 - (BOOL)finish;
@@ -89,9 +90,15 @@ static CGSize outputSize(size_t width, size_t height) {
     _input = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo outputSettings:settings];
     _input.expectsMediaDataInRealTime = _live;
     _input.transform = _transform;
-    if (!_writer || ![_writer canAddInput:_input]) return NO;
+    if (!_writer || ![_writer canAddInput:_input]) {
+        _failure = [NSString stringWithFormat:@"no writer for %.0f x %.0f", size.width, size.height];
+        return NO;
+    }
     [_writer addInput:_input];
-    if (![_writer startWriting]) return NO;
+    if (![_writer startWriting]) {
+        _failure = [NSString stringWithFormat:@"the writer did not start (%@)", _writer.error.localizedDescription];
+        return NO;
+    }
     _first = CMSampleBufferGetPresentationTimeStamp(sample);
     [_writer startSessionAtSourceTime:_first];
     return YES;
@@ -115,6 +122,8 @@ static CGSize outputSize(size_t width, size_t height) {
         }
         if (_writer.status != AVAssetWriterStatusWriting || ![_input appendSampleBuffer:sample]) {
             _failed = YES;
+            _failure = [NSString stringWithFormat:@"a frame at %.2f s was not taken (%@)", CMTimeGetSeconds(at),
+                        _writer.error.localizedDescription ?: @"the writer stopped"];
             return NO;
         }
         _last = at;
@@ -128,6 +137,7 @@ static CGSize outputSize(size_t width, size_t height) {
         writer = _writer;
         if (!writer || _failed || writer.status != AVAssetWriterStatusWriting) {
             if (writer.status == AVAssetWriterStatusWriting) [writer cancelWriting];
+            if (!_failure) _failure = writer ? @"the writer had stopped" : @"no frame came";
             return NO;
         }
         [_input markAsFinished];
@@ -137,8 +147,11 @@ static CGSize outputSize(size_t width, size_t height) {
     [writer finishWritingWithCompletionHandler:^{ dispatch_semaphore_signal(done); }];
     if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(20 * NSEC_PER_SEC)))) {
         [writer cancelWriting];
+        _failure = @"finishing took over 20 s";
         return NO;
     }
+    if (writer.status != AVAssetWriterStatusCompleted)
+        _failure = [NSString stringWithFormat:@"not finished (%@)", writer.error.localizedDescription];
     return writer.status == AVAssetWriterStatusCompleted;
 }
 
@@ -263,7 +276,7 @@ void SGTestVideoPause(BOOL paused) {
 
 #pragma mark - a recording made smaller
 
-BOOL SGTestVideoShrink(NSURL *from, NSURL *to, unsigned long long bytesAtMost, double *seconds) {
+static BOOL shrinkByFrames(NSURL *from, NSURL *to, unsigned long long bytesAtMost, double *seconds, NSString **why) {
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:from options:nil];
     __block NSArray<AVAssetTrack *> *tracks = nil;
     __block CMTime duration = kCMTimeInvalid;
@@ -274,7 +287,10 @@ BOOL SGTestVideoShrink(NSURL *from, NSURL *to, unsigned long long bytesAtMost, d
     }];
     dispatch_semaphore_wait(loaded, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)));
     AVAssetTrack *track = tracks.firstObject;
-    if (!track) return NO;
+    if (!track) {
+        *why = [NSString stringWithFormat:@"no picture in %@", from.lastPathComponent];
+        return NO;
+    }
     __block CGAffineTransform transform = CGAffineTransformIdentity;
     [asset loadValuesAsynchronouslyForKeys:@[@"duration"] completionHandler:^{ dispatch_semaphore_signal(loaded); }];
     dispatch_semaphore_wait(loaded, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)));
@@ -287,13 +303,20 @@ BOOL SGTestVideoShrink(NSURL *from, NSURL *to, unsigned long long bytesAtMost, d
     NSInteger bitRate = length > 0 ? (NSInteger)MIN(3000000.0, bytesAtMost * 8 * 0.9 / length) : 3000000;
     bitRate = MAX(bitRate, 500000);
 
-    AVAssetReader *reader = [AVAssetReader assetReaderWithAsset:asset error:nil];
+    NSError *readError = nil;
+    AVAssetReader *reader = [AVAssetReader assetReaderWithAsset:asset error:&readError];
     AVAssetReaderTrackOutput *output = [AVAssetReaderTrackOutput assetReaderTrackOutputWithTrack:track outputSettings:@{
         (__bridge NSString *)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange)}];
     output.alwaysCopiesSampleData = NO;
-    if (!reader || ![reader canAddOutput:output]) return NO;
+    if (!reader || ![reader canAddOutput:output]) {
+        *why = [NSString stringWithFormat:@"not readable (%@)", readError.localizedDescription];
+        return NO;
+    }
     [reader addOutput:output];
-    if (![reader startReading]) return NO;
+    if (![reader startReading]) {
+        *why = [NSString stringWithFormat:@"reading did not start (%@)", reader.error.localizedDescription];
+        return NO;
+    }
     SGTestVideoWriter *writer = [[SGTestVideoWriter alloc] initWithURL:to bitRate:bitRate live:NO];
     writer.transform = transform;
     BOOL ok = YES;
@@ -302,12 +325,57 @@ BOOL SGTestVideoShrink(NSURL *from, NSURL *to, unsigned long long bytesAtMost, d
         if (CMSampleBufferGetImageBuffer(sample)) ok = [writer append:sample];
         CFRelease(sample);
     }
-    if (reader.status == AVAssetReaderStatusFailed) ok = NO;
+    NSString *readFailure = reader.status == AVAssetReaderStatusFailed ? reader.error.localizedDescription ?: @"reading failed" : nil;
+    if (readFailure) ok = NO;
     [reader cancelReading];
     ok = ok && [writer finish];
     if (seconds) *seconds = writer.seconds;
+    if (!ok) *why = readFailure ?: writer.failure ?: @"not written";
     return ok;
 }
+
+// The same through AVFoundation's own exporter, at 1280 x 720 at most (720 wide for a phone's tall screen), cut off at
+// bytesAtMost: what a recording the frames above could not be taken from is sent as.
+BOOL SGTestVideoShrinkByExport(NSURL *from, NSURL *to, unsigned long long bytesAtMost, double *seconds, NSString **why) {
+    NSString *unused = nil;
+    if (!why) why = &unused;
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:from options:nil];
+    AVAssetExportSession *session = [AVAssetExportSession exportSessionWithAsset:asset presetName:AVAssetExportPreset1280x720];
+    if (!session) {
+        *why = @"no exporter for it";
+        return NO;
+    }
+    [NSFileManager.defaultManager removeItemAtURL:to error:nil];
+    session.outputURL = to;
+    session.outputFileType = AVFileTypeMPEG4;
+    session.shouldOptimizeForNetworkUse = YES;
+    session.fileLengthLimit = (long long)bytesAtMost;
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    [session exportAsynchronouslyWithCompletionHandler:^{ dispatch_semaphore_signal(done); }];
+    if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(180 * NSEC_PER_SEC)))) {
+        [session cancelExport];
+        *why = @"exporting took over 3 minutes";
+        return NO;
+    }
+    if (session.status != AVAssetExportSessionStatusCompleted) {
+        *why = [NSString stringWithFormat:@"not exported (%@)", session.error.localizedDescription ?: @"no reason given"];
+        return NO;
+    }
+    if (seconds) *seconds = CMTimeGetSeconds([AVURLAsset URLAssetWithURL:to options:nil].duration);
+    return YES;
+}
+
+BOOL SGTestVideoShrink(NSURL *from, NSURL *to, unsigned long long bytesAtMost, double *seconds, NSString **why) {
+    NSString *unused = nil, *framesWhy = nil, *exportWhy = nil;
+    if (!why) why = &unused;
+    if (shrinkByFrames(from, to, bytesAtMost, seconds, &framesWhy)) return YES;
+    SGLog(@"test runner: %@ not shrunk frame by frame (%@); exporting it instead", from.lastPathComponent, framesWhy);
+    if (SGTestVideoShrinkByExport(from, to, bytesAtMost, seconds, &exportWhy)) return YES;
+    *why = [NSString stringWithFormat:@"frame by frame: %@; exported: %@", framesWhy, exportWhy];
+    return NO;
+}
+
+
 
 #pragma mark - the owner's recording, picked
 
@@ -332,8 +400,18 @@ BOOL SGTestVideoShrink(NSURL *from, NSURL *to, unsigned long long bytesAtMost, d
 
 static SGTestRecordingPicker *sg_picker;
 
-BOOL SGTestVideoPickRecording(NSURL *to, NSTimeInterval limit) {
-    __block BOOL copied = NO;
+// A file kept under `base`, with its own kind's extension: AVFoundation tells a movie by its name, and a recording saved
+// as "-recording-1.original" could not be read (18 December 2026: "the recording picked (106.6 MB) could not be made
+// smaller", the first recording ever picked).
+NSURL *SGTestVideoKeep(NSURL *file, NSString *base) {
+    NSString *kind = file.pathExtension.lowercaseString;
+    NSURL *to = [NSURL fileURLWithPath:[base stringByAppendingPathExtension:kind.length ? kind : @"mov"]];
+    [NSFileManager.defaultManager removeItemAtURL:to error:nil];
+    return [NSFileManager.defaultManager copyItemAtURL:file toURL:to error:nil] ? to : nil;
+}
+
+NSURL *SGTestVideoPickRecording(NSString *base, NSTimeInterval limit) {
+    __block NSURL *kept = nil;
     dispatch_semaphore_t picked = dispatch_semaphore_create(0);
     dispatch_async(dispatch_get_main_queue(), ^{
         PHPickerConfiguration *config = [[PHPickerConfiguration alloc] init];
@@ -344,10 +422,7 @@ BOOL SGTestVideoPickRecording(NSURL *to, NSTimeInterval limit) {
         picker.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
         sg_picker = [SGTestRecordingPicker new];
         sg_picker.done = ^(NSURL *file) {
-            if (file) {
-                [NSFileManager.defaultManager removeItemAtURL:to error:nil];
-                copied = [NSFileManager.defaultManager copyItemAtURL:file toURL:to error:nil];
-            }
+            if (file) kept = SGTestVideoKeep(file, base);
             dispatch_semaphore_signal(picked);
         };
         picker.delegate = sg_picker;
@@ -360,7 +435,7 @@ BOOL SGTestVideoPickRecording(NSURL *to, NSTimeInterval limit) {
     });
     dispatch_semaphore_wait(picked, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(limit * NSEC_PER_SEC)));
     dispatch_async(dispatch_get_main_queue(), ^{ sg_picker = nil; });
-    return copied;
+    return kept;
 }
 
 BOOL SGTestVideoScreenCaptured(void) {

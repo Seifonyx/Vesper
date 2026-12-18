@@ -1,4 +1,5 @@
 #import <CoreText/SFNTLayoutTypes.h>
+#import <QuartzCore/QuartzCore.h>
 #import "SGModPage.h"
 #import "SGPageStyle.h"
 #import "SGGlowSwitch.h"
@@ -487,6 +488,11 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
     NSTimer *_ticker;
     BOOL _live;
     NSSet<NSNotificationName> *_refreshOn;
+    // How long the page takes to open, for the log: from viewWillAppear to the end of its first layout, and the
+    // part of it spent making rows.
+    CFTimeInterval _openedAt;
+    double _rowSeconds;
+    NSUInteger _rowsMade;
 }
 
 - (instancetype)initWithTitle:(NSString *)title intro:(NSString *)intro sections:(NSArray<SGModSection *> *)sections footer:(NSString *)footer {
@@ -612,9 +618,17 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     SGInsetForBars(self.tableView);
+    if (_openedAt > 0) {
+        SGLog(@"settings: %@ opened in %.0f ms, %lu rows made in %.0f ms", self.title ?: NSStringFromClass(self.class),
+              (CACurrentMediaTime() - _openedAt) * 1000, (unsigned long)_rowsMade, _rowSeconds * 1000);
+        _openedAt = 0;
+    }
 }
 
 - (void)viewWillAppear:(BOOL)animated {
+    _openedAt = CACurrentMediaTime();
+    _rowSeconds = 0;
+    _rowsMade = 0;
     [super viewWillAppear:animated];
     _shown = [self rowsToShow];
     [self.tableView reloadData];
@@ -697,6 +711,14 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
 }
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
+    CFTimeInterval start = CACurrentMediaTime();
+    UITableViewCell *cell = [self cellFor:path in:table];
+    _rowSeconds += CACurrentMediaTime() - start;
+    _rowsMade++;
+    return cell;
+}
+
+- (UITableViewCell *)cellFor:(NSIndexPath *)path in:(UITableView *)table {
     SGModRow *row = [self rowAt:path];
     if ([row isKindOfClass:SGModPreviewRow.class]) return [self previewCellFor:(SGModPreviewRow *)row in:table];
     // A row waiting on a switch that is off is dimmed and cannot be used until it is on.

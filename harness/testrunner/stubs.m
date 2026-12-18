@@ -56,8 +56,8 @@ BOOL SGTestVideoStop(double *seconds, unsigned long long *bytes) {
     sg_videoFrom = -1;
     return YES;
 }
-BOOL SGTestVideoShrink(NSURL *from, NSURL *to, unsigned long long bytesAtMost, double *seconds) { return NO; }
-BOOL SGTestVideoPickRecording(NSURL *to, NSTimeInterval limit) { return NO; }
+BOOL SGTestVideoShrink(NSURL *from, NSURL *to, unsigned long long bytesAtMost, double *seconds, NSString **why) { return NO; }
+NSURL *SGTestVideoPickRecording(NSString *base, NSTimeInterval limit) { return nil; }
 BOOL SGTestVideoScreenCaptured(void) { return NO; }
 
 // The freeze watch's samples (Diagnostics/SGHangSampler.m, built in): logged, and their tags kept for check 9.

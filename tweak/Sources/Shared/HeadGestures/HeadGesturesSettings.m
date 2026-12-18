@@ -1,6 +1,6 @@
-// The AirPods gestures page: the switch, a pull-down of what each gesture does, then fitting them to the
-// user: the teaching sheet, the sensitivity, Try it, which listens a few seconds and names what it picked up
-// in its own row without doing anything to the song, and Forget.
+// The AirPods gestures page: first the taps (left and right), then the head gestures: the switch, a pull-down of
+// what each gesture does, then fitting them to the user: the teaching sheet, the sensitivity, Try it, which listens a
+// few seconds and names what it picked up in its own row without doing anything to the song, and Forget.
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
@@ -48,6 +48,39 @@ static void forget(void (^done)(void)) {
     }]];
     [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [SGTopController() presentViewController:alert animated:YES completion:nil];
+}
+
+// The taps. AirPods 1st and 2nd generation set each AirPod's double-tap in iOS (Settings > Bluetooth > the AirPods' (i) >
+// Double-Tap on AirPod, Left and Right apart), and Spotify follows Next Track and Previous Track as any player does, so
+// the left one can go back a song and the right one forward (asked 18 December 2026, for 1st generation AirPods). An app
+// is not told which AirPod was tapped and cannot set this itself: the row says how, and opens Settings.
+NSString *const SGAirPodsTapsTitle = @"Double-tap left and right";
+NSString *const SGAirPodsTapsSteps =
+    @"With your AirPods in your ears:\n\n"
+    "1. Open Settings, then Bluetooth.\n"
+    "2. Tap (i) beside your AirPods.\n"
+    "3. Under Double-Tap on AirPod, set Left to Previous Track and Right to Next Track.\n\n"
+    "Double-tap the left AirPod for the song before, the right for the next. This is for AirPods 1st and 2nd "
+    "generation; other AirPods skip with a press on the stem, twice for the next song, three times for the one before.";
+
+static void openBluetoothSettings(void) {
+    UIApplication *app = UIApplication.sharedApplication;
+    [app openURL:[NSURL URLWithString:@"App-prefs:Bluetooth"] options:@{} completionHandler:^(BOOL opened) {
+        SGLog(@"airpods taps: Settings > Bluetooth %@", opened ? @"opened" : @"would not open, Settings opened instead");
+        if (!opened) [app openURL:[NSURL URLWithString:@"App-prefs:"] options:@{} completionHandler:nil];
+    }];
+}
+
+static void showTapSteps(void) {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGAirPodsTapsTitle message:SGAirPodsTapsSteps
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Open Settings" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        openBluetoothSettings();
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Done" style:UIAlertActionStyleCancel handler:nil]];
+    alert.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    [SGTopController() presentViewController:alert animated:YES completion:nil];
+    SGLog(@"airpods taps: the steps shown");
 }
 
 static SGModRow *actionRow(NSString *title, SGHeadGesture gesture) {
@@ -103,8 +136,13 @@ UIViewController *SGHeadGesturesSettingsPage(void) {
     forgetRow.visible = ^BOOL { return anythingLearned(); };
     for (SGModRow *row in @[nodAction, shakeAction, teach, sensitivity, tryRow, forgetRow]) row.waitsOn = SGKeyHeadGestures;
 
+    SGModRow *taps = SGWithSymbol(SGActionRow(SGAirPodsTapsTitle, @"Left for the song before, right for the next",
+                                              ^{ showTapSteps(); }), @"airpods");
     SGModPage *shown = [[SGModPage alloc] initWithTitle:@"AirPods gestures" intro:nil sections:@[
-        SGSection(nil, @[SGWithSymbol(toggle, @"airpods.pro")]),
+        SGNotedSection(@"Taps", @[taps],
+            @"For AirPods 1st and 2nd generation. You set it once in your AirPods' settings, and it works in Spotify "
+            "and every other app."),
+        SGSection(@"Head gestures", @[SGWithSymbol(toggle, @"airpods.pro")]),
         SGNotedSection(@"Gestures", @[nodAction, shakeAction],
             @"They work while Spotify plays through headphones that track head motion: AirPods Pro, AirPods 3 or later, "
             "AirPods Max and some Beats. Set to Play or pause, they listen with a song paused too. A tone in the music "

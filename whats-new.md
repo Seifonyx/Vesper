@@ -6,6 +6,15 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.63.0.1
+### New
+- AirPods gestures starts with Double-tap left and right: how to make the left AirPod go back a song and the right one skip to the next, for AirPods 1st and 2nd generation, with a button to Settings.
+### Improved
+- Vesper's settings pages open faster: each row's icon is drawn once and kept, instead of again every time a page opens.
+- The stutter log also notes how much memory Vesper uses, every 30 seconds.
+### Fixed
+- Test builds: a screen recording you send with a test is made small enough to send; it failed before.
+
 ## 0.63
 Everything since 0.62, confirmed on a phone.
 ### New

@@ -98,9 +98,30 @@ UIColor *SGPageBackground(void) {
 }
 UIColor *SGCardBackground(void) { return [UIColor colorWithRed:0x17 / 255.0 green:0x17 / 255.0 blue:0x1C / 255.0 alpha:1]; }
 
+static UIImage *drawTile(NSString *symbol);
+
+// A row's icon, drawn once per symbol and kept: every page drew each of its rows' icons again as it opened, and a page
+// took over 100 ms to open on the phone (18 December 2026, the stutter log: three pages in a row, 112-119 ms each).
+static UIImage *keptIcon(NSString *kind, NSString *symbol, UIImage *(^draw)(void)) {
+    static NSCache<NSString *, UIImage *> *kept;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ kept = [NSCache new]; });
+    if (!symbol.length) return nil;
+    NSString *key = [kind stringByAppendingString:symbol];
+    UIImage *image = [kept objectForKey:key];
+    if (image) return image;
+    image = draw();
+    if (image) [kept setObject:image forKey:key];
+    return image;
+}
+
 // A row's leading icon: the symbol alone in one light grey, a thin line weight, centred in a 24pt box so every
 // row's title starts at the same place. No tile behind it.
 UIImage *SGTileImage(NSString *symbol) {
+    return keptIcon(@"tile:", symbol, ^UIImage *{ return drawTile(symbol); });
+}
+
+static UIImage *drawTile(NSString *symbol) {
     UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightRegular];
     UIImage *glyph = [[UIImage systemImageNamed:symbol withConfiguration:config] imageWithTintColor:SGIconColor() renderingMode:UIImageRenderingModeAlwaysOriginal];
     if (!glyph) return nil;
@@ -306,7 +327,13 @@ void SGSpotifyStyleCell(UITableViewCell *cell) {
 
 // Drawn centred in a 24pt box, as Spotify's are: a wide symbol (forward's two arrows) would otherwise push its
 // row's text past where every other row's starts (52 against 48 in harness/spotifyrows, 2 December).
+static UIImage *drawSpotifyIcon(NSString *symbol);
+
 UIImage *SGSpotifyIcon(NSString *symbol) {
+    return keptIcon(@"spotify:", symbol, ^UIImage *{ return drawSpotifyIcon(symbol); });
+}
+
+static UIImage *drawSpotifyIcon(NSString *symbol) {
     UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightRegular];
     UIImage *glyph = [[UIImage systemImageNamed:symbol withConfiguration:config] imageWithTintColor:UIColor.blackColor
                                                                                        renderingMode:UIImageRenderingModeAlwaysOriginal];

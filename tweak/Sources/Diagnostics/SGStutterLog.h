@@ -14,6 +14,11 @@ extern const double SGStutterThreshold;
 // The line for one stutter, `slowestMs` below 0 when nothing was laid out in it.
 NSString *SGStutterDescribe(double gapSeconds, NSString *slowest, double slowestMs, NSString *last);
 
+// The memory the app holds now (its footprint, what iOS judges it by), in MB; and the line logged every 30 s while it
+// watches, e.g. "stutter: memory 412 MB in use, 455 MB at most so far".
+double SGStutterMemoryMB(void);
+NSString *SGStutterMemoryLine(double nowMB, double peakMB);
+
 // From BlackBoxHook.x's %ctor: follows the switch, starting and stopping the watch with it.
 void SGStutterLogStart(void);
 BOOL SGStutterLogOn(void);

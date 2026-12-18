@@ -62,6 +62,9 @@ BOOL SGLikePlayingTrack(void);
 
 // From the switch, the sensitivity, the actions and learning: listens or stops, and reads the thresholds again.
 void SGHeadGesturesSettingsChanged(void);
+// The taps row on the AirPods gestures page: its title, and the steps it shows (AirPods 1st and 2nd generation).
+extern NSString *const SGAirPodsTapsTitle;
+extern NSString *const SGAirPodsTapsSteps;
 // Whether this iPhone can read headphone motion at all (iOS 14 and up; the headphones are another matter).
 BOOL SGHeadGesturesAvailable(void);
 

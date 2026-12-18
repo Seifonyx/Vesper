@@ -11,7 +11,9 @@
 //     about a token, account or password, nothing of other apps' and no long text
 //   6 Home's greeting: a line from the right part of the day for each hour, the same all that part of the day, and
 //     not the same line every day
-// The screen is kept ("keep the screenshot"). Logs "settingskit checks: n of 6 right -- PASS".
+//   7 a page opens quickly: each row's icon is drawn once and kept (the same picture the second time, for both looks
+//     of row), and opening a page logs how long it took and how many rows it made (on the phone pages took over 100 ms)
+// The screen is kept ("keep the screenshot"). Logs "settingskit checks: n of 7 right -- PASS".
 #import <UIKit/UIKit.h>
 #import "Settings/SGModPage.h"
 #import "Settings/SGRestartBar.h"
@@ -20,6 +22,8 @@
 #import "App/SettingsSearch.h"
 #import "App/About/ReportText.h"
 #import "Redesigned/Home/Home.h"
+#import "Settings/SGPageStyle.h"
+#import "Core/SGLog.h"
 
 static NSUInteger checks, failures;
 
@@ -217,8 +221,19 @@ static SGModRow *row(NSString *title, NSString *subtitle) {
     }
     check(right && days.count > 1, [NSString stringWithFormat:@"greeting: %@; three evenings give %lu lines", [said componentsJoinedByString:@", "],
                                                              (unsigned long)days.count]);
+
+    // 7: icons kept, and the page's opening logged.
+    UIImage *tile = SGTileImage(@"gearshape"), *spotify = SGSpotifyIcon(@"gearshape");
+    BOOL kept = tile && spotify && tile == SGTileImage(@"gearshape") && spotify == SGSpotifyIcon(@"gearshape") && tile != spotify &&
+                SGTileImage(@"music.note") != tile;
+    NSString *opened = nil;
+    for (NSString *line in [SGLogContents() componentsSeparatedByString:@"\n"])
+        if ([line containsString:@"settings: Playlists opened in "]) opened = line;
+    BOOL logged = [opened containsString:@" rows made in "] && ![opened containsString:@", 0 rows made"];
+    check(kept && logged, [NSString stringWithFormat:@"icons kept %d; the page's opening: %@", kept,
+                           opened ? [opened substringFromIndex:[opened rangeOfString:@"settings: "].location] : @"not logged"]);
     NSLog(@"[harness] settingskit checks: %lu of %lu right -- %@", (unsigned long)(checks - failures), (unsigned long)checks,
-          failures || checks != 6 ? @"FAIL" : @"PASS");
+          failures || checks != 7 ? @"FAIL" : @"PASS");
 }
 @end
 
