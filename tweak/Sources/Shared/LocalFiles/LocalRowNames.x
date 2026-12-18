@@ -13,8 +13,8 @@
 // show (SGLocalFileCoverForRowTitle), which is the new one for a renamed file, so the two agree.
 #import <UIKit/UIKit.h>
 #import "Core/SGCore.h"
-#import "LocalFiles.h"
-#import "LocalMatch.h"
+#import "Shared/LocalFiles/LocalFiles.h"
+#import "Shared/LocalFiles/LocalMatch.h"
 
 static NSString *const kTitleLabel = @"Track.Row.Content.Title-internal";
 static NSString *const kSubtitleLabel = @"Track.Row.Content.Subtitle-internal";
