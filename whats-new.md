@@ -6,6 +6,10 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.63.0.3
+### Improved
+- The stutter log says whether Vesper's own code was part of each stutter.
+
 ## 0.63.0.2
 ### Improved
 - The stutter log also says what Vesper and Spotify were doing during each stutter, so the slow parts can be found and fixed.

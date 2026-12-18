@@ -479,10 +479,17 @@ static CGFloat alphaOf(UIColor *color) {
                 @"spotifyglass.dylib -[SGRPlayer build]+40", @"spotifyglass.dylib -[SGRPlayer build]+40", @"UIKitCore -[UIView layoutSubviews]+12",
                 @"CoreFoundation __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__+28", @"UIKitCore UIApplicationMain+340",
                 @"Spotify 0x1234"], 214.6, 1);
+            // Vesper's frame past the fourteen shown is still named; a stack without one says so.
+            NSMutableArray<NSString *> *frames = [NSMutableArray array];
+            for (int i = 0; i < 20; i++) [frames addObject:[NSString stringWithFormat:@"Spotify 0x%x", i]];
+            [frames addObject:@"spotifyglass.dylib SGRHook+8"];
+            NSString *deep = SGHangSamplerStutterLine(frames, 120, 2);
+            NSString *none = SGHangSamplerStutterLine(@[@"Spotify 0x1"], 120, 1);
             check(@"the stutter log says what the main thread was doing", [stack containsString:@"SlowLayoutView layoutSubviews"] &&
                       ![stack containsString:@"libsystem_kernel"] &&
-                      [made isEqualToString:@"stutter: stack at 215 ms (sample 1): libsystem_c.dylib usleep+68 < spotifyglass.dylib -[SGRPlayer build]+40 < UIKitCore -[UIView layoutSubviews]+12"],
-                  [NSString stringWithFormat:@"%@ | %@", stack ?: @"no stack line", made]);
+                      [made isEqualToString:@"stutter: stack at 215 ms (sample 1): libsystem_c.dylib usleep+68 < spotifyglass.dylib -[SGRPlayer build]+40 < UIKitCore -[UIView layoutSubviews]+12 | Vesper: above"] &&
+                      [deep hasSuffix:@" < Spotify 0xd | Vesper: spotifyglass.dylib SGRHook+8"] && [none hasSuffix:@"| Vesper: not in the stack"],
+                  [NSString stringWithFormat:@"%@ | %@ | %@", stack ?: @"no stack line", made, deep]);
             check(@"the stutter log names the slow view", watching && count >= 1 && [noted containsString:@"SlowLayoutView"],
                   [NSString stringWithFormat:@"%lu noted: %@; the app %@; laid out from %@", (unsigned long)count,
                    noted ?: @"nothing logged", state == UIApplicationStateActive ? @"in front" : @"not in front",

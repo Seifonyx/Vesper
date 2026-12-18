@@ -98,15 +98,26 @@ static BOOL plumbing(NSString *frame) {
 
 NSString *SGHangSamplerStutterLine(NSArray<NSString *> *frames, double stalledMs, int index) {
     NSMutableArray<NSString *> *kept = [NSMutableArray array];
+    NSString *ours = nil;
+    BOOL full = NO;
     for (NSString *frame in frames) {
         if ([frame containsString:@"UIApplicationMain"]) break;
+        BOOL vesper = [frame hasPrefix:@"spotifyglass.dylib "] || [frame hasPrefix:@"TaurusFixes.dylib "] || [frame hasPrefix:@"TaurusX.dylib "];
+        if (full) {
+            // Past the frames shown, only whether Vesper's code is under them: 18 December 2026, none of twelve stalls had it in
+            // the first fourteen, and the question was whether a hook further out had called into the slow part.
+            if (vesper && !ours) ours = frame;
+            continue;
+        }
         if (plumbing(frame)) continue;
         if ([kept.lastObject isEqualToString:frame]) continue;
         [kept addObject:frame];
-        if (kept.count >= kMaxStutterFrames) break;
+        if (vesper && !ours) ours = frame;
+        if (kept.count >= kMaxStutterFrames) full = YES;
     }
-    return [NSString stringWithFormat:@"stutter: stack at %.0f ms (sample %d): %@", stalledMs, index,
-            kept.count ? [kept componentsJoinedByString:@" < "] : @"only the system's"];
+    NSString *line = [NSString stringWithFormat:@"stutter: stack at %.0f ms (sample %d): %@", stalledMs, index,
+                      kept.count ? [kept componentsJoinedByString:@" < "] : @"only the system's"];
+    return [line stringByAppendingFormat:@" | Vesper: %@", ours ? ([kept containsObject:ours] ? @"above" : ours) : @"not in the stack"];
 }
 
 static void logStutterSample(uintptr_t frames[kMaxFrames], int count, double stalled, int index) {
