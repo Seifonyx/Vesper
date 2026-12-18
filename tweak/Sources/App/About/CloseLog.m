@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import "Shared/Performance/SGSwiftWarmup.h"
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
 #import "CloseNotice.h"
@@ -54,5 +55,8 @@ NSArray<SGModRow *> *SGDiagnosticsRows(void) {
     stutter.changed = ^(BOOL on) {
         [NSNotificationCenter.defaultCenter postNotificationName:SGStutterLogDidChangeNotification object:nil];
     };
-    return @[close, ask, stutter];
+    SGModRow *warmup = SGWithSymbol(SGSwitchRow(@"Warm up as Vesper opens",
+        @"Gets Spotify's screens ready in the background in Vesper's first seconds, so they hold still less the first time they open. Restart to apply",
+        SGKeySwiftWarmup), @"flame");
+    return @[close, ask, stutter, warmup];
 }
