@@ -19,6 +19,11 @@ static mach_port_t sg_main;
 static uintptr_t sg_stackLow, sg_stackHigh;
 static atomic_int sg_watches;
 static atomic_int sg_fine;   // the watches over 120 ms stalls; the rest watch freezes only
+// The stutter log's watch (SGHangSamplerWatchStutters): stalls over 100 ms, each sampled twice at most and logged as one
+// line of the frames that are not the system's plumbing, so a minute of use fits in the log beside everything else.
+static atomic_int sg_stutters;
+static const double kStutterThreshold = 0.1;
+enum { kMaxStutterSamples = 2, kMaxStutterFrames = 14 };
 static atomic_uint_fast64_t sg_pending;   // mach time of the ping not answered yet, 0 when none
 static atomic_bool sg_running;
 static NSString *sg_reason;
@@ -78,6 +83,43 @@ static void logSample(uintptr_t frames[kMaxFrames], int count, double stalled, i
     SGLogLong([NSString stringWithFormat:@"hang %@", reason], text);
 }
 
+// Frames that say nothing about what held the screen: the kernel's waits, the run loop and GCD that called in, and the
+// app's start. The list stops at UIApplicationMain.
+static BOOL plumbing(NSString *frame) {
+    static NSArray<NSString *> *images;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        images = @[@"libsystem_kernel.dylib ", @"libsystem_pthread.dylib ", @"libdispatch.dylib ", @"libdyld.dylib ", @"dyld ",
+                   @"GraphicsServices ", @"libsystem_platform.dylib "];
+    });
+    for (NSString *image in images) if ([frame hasPrefix:image]) return YES;
+    return [frame hasPrefix:@"CoreFoundation "] && ([frame containsString:@"RunLoop"] || [frame containsString:@"__CFRUNLOOP"]);
+}
+
+NSString *SGHangSamplerStutterLine(NSArray<NSString *> *frames, double stalledMs, int index) {
+    NSMutableArray<NSString *> *kept = [NSMutableArray array];
+    for (NSString *frame in frames) {
+        if ([frame containsString:@"UIApplicationMain"]) break;
+        if (plumbing(frame)) continue;
+        if ([kept.lastObject isEqualToString:frame]) continue;
+        [kept addObject:frame];
+        if (kept.count >= kMaxStutterFrames) break;
+    }
+    return [NSString stringWithFormat:@"stutter: stack at %.0f ms (sample %d): %@", stalledMs, index,
+            kept.count ? [kept componentsJoinedByString:@" < "] : @"only the system's"];
+}
+
+static void logStutterSample(uintptr_t frames[kMaxFrames], int count, double stalled, int index) {
+    NSMutableArray<NSString *> *names = [NSMutableArray arrayWithCapacity:count];
+    for (int i = 0; i < count; i++) [names addObject:describe(frames[i])];
+    SGLog(@"%@", SGHangSamplerStutterLine(names, stalled * 1000, index));
+}
+
+static double thresholdNow(void) {
+    if (atomic_load(&sg_stutters) > 0) return kStutterThreshold;
+    return atomic_load(&sg_fine) > 0 ? kThreshold : kFreezeThreshold;
+}
+
 static void *watch(void *unused) {
     uint64_t sampledStall = 0;
     int samples = 0;
@@ -91,22 +133,29 @@ static void *watch(void *unused) {
             dispatch_async(dispatch_get_main_queue(), ^{ atomic_store(&sg_pending, 0); });
         } else {
             double stalled = seconds(now - pending);
-            if (stalled >= (atomic_load(&sg_fine) > 0 ? kThreshold : kFreezeThreshold)) {
+            if (stalled >= thresholdNow()) {
                 if (sampledStall != pending) {
                     sampledStall = pending;
                     samples = 0;
                     lastSample = 0;
                 }
-                if (samples < kMaxSamplesPerStall && stalled - lastSample >= kInterval) {
+                // The full stacks for a fine watch or a freeze; the stutter log's one-line ones otherwise.
+                BOOL full = atomic_load(&sg_fine) > 0 || stalled >= kFreezeThreshold;
+                int most = full ? kMaxSamplesPerStall : kMaxStutterSamples;
+                double every = full ? kInterval : 0.15;
+                if (samples < most && (samples == 0 || stalled - lastSample >= every)) {
                     uintptr_t frames[kMaxFrames];
                     int count = walk(frames);
                     samples++;
                     lastSample = stalled;
-                    if (count) logSample(frames, count, stalled, samples, sg_reason);
+                    if (count) {
+                        if (full) logSample(frames, count, stalled, samples, sg_reason);
+                        else logStutterSample(frames, count, stalled, samples);
+                    }
                 }
             }
         }
-        usleep(atomic_load(&sg_fine) > 0 ? kTick : kFreezeTick);
+        usleep(atomic_load(&sg_fine) > 0 || atomic_load(&sg_stutters) > 0 ? kTick : kFreezeTick);
     }
     atomic_store(&sg_running, false);
     // A watch opened while this thread was on its way out finds it still marked running and starts none.
@@ -160,4 +209,16 @@ void SGHangSamplerStopFreezes(void) {
     // After the start's, which may still be on its way to the main thread.
     if (NSThread.isMainThread) stop();
     else dispatch_async(dispatch_get_main_queue(), stop);
+}
+
+void SGHangSamplerWatchStutters(void) {
+    if (!NSThread.isMainThread) return;
+    atomic_fetch_add(&sg_stutters, 1);
+    watchMain(@"stutter log");
+}
+
+void SGHangSamplerStopStutters(void) {
+    if (!NSThread.isMainThread) return;
+    if (atomic_load(&sg_stutters) > 0) atomic_fetch_sub(&sg_stutters, 1);
+    if (atomic_load(&sg_watches) > 0) atomic_fetch_sub(&sg_watches, 1);
 }

@@ -4,6 +4,7 @@
 #import <mach/mach.h>
 #import "Core/SGCore.h"
 #import "SGStutterLog.h"
+#import "SGHangSampler.h"
 
 NSString *const SGStutterLogDidChangeNotification = @"SGStutterLogDidChangeNotification";
 const double SGStutterThreshold = 0.1;
@@ -118,7 +119,8 @@ static void hookLayouts(void) {
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(paused) name:UIApplicationWillResignActiveNotification object:nil];
     [center addObserver:self selector:@selector(resumed) name:UIApplicationDidBecomeActiveNotification object:nil];
-    SGLog(@"stutter: watching for frames %.0f ms apart or more", SGStutterThreshold * 1000);
+    SGHangSamplerWatchStutters();
+    SGLog(@"stutter: watching for frames %.0f ms apart or more, with what the main thread was doing", SGStutterThreshold * 1000);
 }
 
 - (void)stop {
@@ -126,6 +128,7 @@ static void hookLayouts(void) {
     [self.link invalidate];
     self.link = nil;
     sg_watching = NO;
+    SGHangSamplerStopStutters();
     [NSNotificationCenter.defaultCenter removeObserver:self];
     SGLog(@"stutter: stopped watching, %lu noted", (unsigned long)self.count);
 }
