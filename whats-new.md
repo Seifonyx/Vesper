@@ -6,6 +6,35 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.63
+Everything since 0.62, confirmed on a phone.
+### New
+- Vesper's own mark, a brushed line of sound whose loudest swing is a V. It draws itself as Vesper opens, in place of Spotify's logo, wherever Vesper is waiting instead of a spinning wheel, and when you pull Home down to refresh.
+- Every song keeps its own sound: Boost, Reverb, speed, pitch and every Audio Lab effect you set while a song plays come back each time it plays. They're under a song's ⋯ > Sound; your headphones' correction stays on for every song.
+- Boost makes songs louder, up to 12 dB, without crackling.
+- A new options sheet for songs and playlists: it slides up with the three things you do most as big buttons, then short named groups. A playlist's options went from 20 rows to 11.
+- A Vesper app icon, and a home screen widget with what's playing, its cover, and play, previous and next, in small, medium and on the Lock Screen. The Live Activity shows Vesper's mark and colour too. These need a new IPA.
+- Vesper's playing sign beside the song that's playing, in place of Spotify's moving bars.
+- Send a report from Settings > About, or by shaking the phone: your log, setup and the screen you were on go to Vesper in one tap, with a screen recording if you like.
+- After an update, a What's New sheet shows the main changes once.
+- Home greets you with a line for the hour, like "Late one tonight" after midnight.
+- Search in Settings finds a switch by any of its words.
+- A Now card at the top of Settings shows your sound, lyrics source, lock screen and AutoMix at a glance.
+### Improved
+- Updates in LiveContainer sign themselves and reopen Vesper, with no Force Sign.
+- Vesper's colour is starlight, a pale silver-blue, kept for what's on, chosen or playing. Big titles are in Apple's serif, New York, and Vesper has its own tab icons.
+- One Vesper look on every phone: the player's background, the lyrics style, Home's colour and the player's layout are Vesper's own, so their settings are gone.
+- Settings are grouped by where they act: Listening, Screens, Outside the app, Your music, Advanced and About. One bar at the bottom counts the changes waiting for a restart, and every switch says what it does.
+- The playing bar's progress is a fine line along its lower edge, curving into both corners: lit while the song plays, dim when it's paused.
+- Pictures still loading show Vesper's faint mark instead of grey boxes, and offline, error and empty screens speak in Vesper's words with its pixel player.
+- Saving a song draws Vesper's checkmark, and saving and skipping have Vesper's own two-beat vibrations.
+- The queue is drawn on glass, with clear rows and quiet drag handles.
+### Fixed
+- Spotify's green logo no longer shows when Vesper opens.
+- After an update, Vesper no longer says it closed unexpectedly.
+- Audio Lab, Karaoke, music vibrations and the visualiser work when Spotify runs inside LiveContainer.
+- Dragging the Boost slider no longer closes the song's options.
+
 ## 0.62.0.25
 ### Improved
 - A check that updates installed by 0.62.0.24 sign themselves and reopen Vesper with no Force Sign; nothing else changes.
