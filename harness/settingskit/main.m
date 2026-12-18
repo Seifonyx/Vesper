@@ -224,13 +224,13 @@ static SGModRow *row(NSString *title, NSString *subtitle) {
 
     // 7: icons kept, and the page's opening logged.
     UIImage *tile = SGTileImage(@"gearshape"), *spotify = SGSpotifyIcon(@"gearshape");
-    BOOL kept = tile && spotify && tile == SGTileImage(@"gearshape") && spotify == SGSpotifyIcon(@"gearshape") && tile != spotify &&
+    BOOL iconsKept = tile && spotify && tile == SGTileImage(@"gearshape") && spotify == SGSpotifyIcon(@"gearshape") && tile != spotify &&
                 SGTileImage(@"music.note") != tile;
     NSString *opened = nil;
     for (NSString *line in [SGLogContents() componentsSeparatedByString:@"\n"])
         if ([line containsString:@"settings: Playlists opened in "]) opened = line;
     BOOL logged = [opened containsString:@" rows made in "] && ![opened containsString:@", 0 rows made"];
-    check(kept && logged, [NSString stringWithFormat:@"icons kept %d; the page's opening: %@", kept,
+    check(iconsKept && logged, [NSString stringWithFormat:@"icons kept %d; the page's opening: %@", iconsKept,
                            opened ? [opened substringFromIndex:[opened rangeOfString:@"settings: "].location] : @"not logged"]);
     NSLog(@"[harness] settingskit checks: %lu of %lu right -- %@", (unsigned long)(checks - failures), (unsigned long)checks,
           failures || checks != 7 ? @"FAIL" : @"PASS");

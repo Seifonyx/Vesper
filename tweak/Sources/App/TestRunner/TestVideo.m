@@ -337,7 +337,7 @@ static BOOL shrinkByFrames(NSURL *from, NSURL *to, unsigned long long bytesAtMos
 // The same through AVFoundation's own exporter, at 1280 x 720 at most (720 wide for a phone's tall screen), cut off at
 // bytesAtMost: what a recording the frames above could not be taken from is sent as.
 BOOL SGTestVideoShrinkByExport(NSURL *from, NSURL *to, unsigned long long bytesAtMost, double *seconds, NSString **why) {
-    NSString *unused = nil;
+    NSString * __autoreleasing unused = nil;
     if (!why) why = &unused;
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:from options:nil];
     AVAssetExportSession *session = [AVAssetExportSession exportSessionWithAsset:asset presetName:AVAssetExportPreset1280x720];
@@ -366,7 +366,8 @@ BOOL SGTestVideoShrinkByExport(NSURL *from, NSURL *to, unsigned long long bytesA
 }
 
 BOOL SGTestVideoShrink(NSURL *from, NSURL *to, unsigned long long bytesAtMost, double *seconds, NSString **why) {
-    NSString *unused = nil, *framesWhy = nil, *exportWhy = nil;
+    NSString * __autoreleasing unused = nil;
+    NSString *framesWhy = nil, *exportWhy = nil;
     if (!why) why = &unused;
     if (shrinkByFrames(from, to, bytesAtMost, seconds, &framesWhy)) return YES;
     SGLog(@"test runner: %@ not shrunk frame by frame (%@); exporting it instead", from.lastPathComponent, framesWhy);

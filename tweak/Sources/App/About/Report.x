@@ -156,16 +156,19 @@ NSString *SGReportText(NSString *what, NSString *tree) {
                 [files addObject:[NSURL fileURLWithPath:shot]];
             }
             if (addRecording) {
-                NSURL *picked = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:[base stringByAppendingString:@"-picked.mp4"]]];
+                // Kept with its own kind's extension (SGTestVideoKeep): AVFoundation tells a movie by its name.
+                NSURL *picked = SGTestVideoPickRecording([folder stringByAppendingPathComponent:[base stringByAppendingString:@"-picked"]], 300);
                 NSURL *small = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:[base stringByAppendingString:@"-recording-1.mp4"]]];
                 double seconds = 0;
-                if (SGTestVideoPickRecording(picked, 300) && SGTestVideoShrink(picked, small, 40ull * 1024 * 1024, &seconds)) {
+                NSString *why = nil;
+                if (picked && SGTestVideoShrink(picked, small, 40ull * 1024 * 1024, &seconds, &why)) {
                     [files addObject:small];
                     text = [text stringByAppendingFormat:@"\n== A screen recording of %.0f s is beside this report.\n", seconds];
                 } else {
-                    text = [text stringByAppendingString:@"\n== No screen recording was added.\n"];
+                    text = [text stringByAppendingFormat:@"\n== No screen recording was added%@.\n",
+                            picked ? [NSString stringWithFormat:@" (it could not be made smaller: %@)", why] : @""];
                 }
-                [NSFileManager.defaultManager removeItemAtURL:picked error:nil];
+                if (picked) [NSFileManager.defaultManager removeItemAtURL:picked error:nil];
             }
             [text writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
             [files insertObject:[NSURL fileURLWithPath:path] atIndex:0];
