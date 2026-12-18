@@ -6,6 +6,10 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.63.0.7
+### Fixed
+- A local song you renamed in Edit info now shows its new name in Local Files and in playlists, not only in the player. Its new artist shows there too.
+
 ## 0.63.0.6
 ### Fixed
 - Cut a part: the start and end times stay on one line, and both ends of a short part can be told apart.

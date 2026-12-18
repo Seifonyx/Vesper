@@ -234,3 +234,28 @@ NSDictionary<NSString *, NSString *> *SGLocalFileCoversByTitle(NSDictionary<NSSt
     [covers removeObjectsForKeys:clashing.allObjects];
     return covers;
 }
+
+NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *SGLocalFileRowNames(NSDictionary<NSString *, NSDictionary *> *edits,
+                                                                                      NSDictionary *(^fileTags)(NSString *uri)) {
+    NSMutableDictionary<NSString *, NSString *> *titles = [NSMutableDictionary dictionary], *artists = [NSMutableDictionary dictionary];
+    NSMutableSet<NSString *> *clashingTitles = [NSMutableSet set], *clashingArtists = [NSMutableSet set];
+    for (NSString *uri in edits) {
+        NSDictionary *edit = edits[uri];
+        if (![uri isKindOfClass:NSString.class] || ![edit isKindOfClass:NSDictionary.class]) continue;
+        NSDictionary *own = fileTags(SGLocalFileBaseURI(uri));
+        if (![own isKindOfClass:NSDictionary.class]) continue;
+        for (NSString *field in @[@"title", @"artist"]) {
+            NSString *was = [own[field] isKindOfClass:NSString.class] ? own[field] : nil;
+            NSString *now = [edit[field] isKindOfClass:NSString.class] ? edit[field] : nil;
+            NSString *key = SGLocalFileTitleKey(was);
+            if (!key.length || !now.length || [now isEqualToString:was]) continue;
+            NSMutableDictionary *names = [field isEqualToString:@"title"] ? titles : artists;
+            NSMutableSet *clashing = [field isEqualToString:@"title"] ? clashingTitles : clashingArtists;
+            if (names[key] && ![names[key] isEqualToString:now]) [clashing addObject:key];
+            names[key] = now;
+        }
+    }
+    [titles removeObjectsForKeys:clashingTitles.allObjects];
+    [artists removeObjectsForKeys:clashingArtists.allObjects];
+    return @{@"titles": titles, @"artists": artists};
+}

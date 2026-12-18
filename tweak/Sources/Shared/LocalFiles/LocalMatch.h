@@ -37,6 +37,12 @@ NSString *SGLocalFileBaseURI(NSString *uri);
 // for comparison (SGLocalFileTitleKey); a title two files share with different covers is left out.
 NSDictionary<NSString *, NSString *> *SGLocalFileCoversByTitle(NSDictionary<NSString *, NSDictionary *> *edits,
                                                               NSString *(^fileTitle)(NSString *uri));
+// The names a renamed local file's rows should show instead of the file's own (LocalRowNames.x): {"titles": own title
+// key -> new title, "artists": own artist key -> new artist}, keys folded by SGLocalFileTitleKey. `fileTags` gives a
+// file's own names from its URI (title, artist). A file not renamed is left out, and so is an own name two renamed files
+// share with different new names, since a row could be either.
+NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *SGLocalFileRowNames(NSDictionary<NSString *, NSDictionary *> *edits,
+                                                                                      NSDictionary *(^fileTags)(NSString *uri));
 // A row's title folded for SGLocalFileCoversByTitle: case, accents and width ignored, a playing row's leading dots or
 // marks and the spaces around it taken off.
 NSString *SGLocalFileTitleKey(NSString *title);

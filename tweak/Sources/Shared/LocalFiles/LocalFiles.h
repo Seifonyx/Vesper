@@ -108,3 +108,8 @@ UIViewController *SGYourFilesBrowserPage(void);
 void SGLocalFilesPresentImporter(UIViewController *presenter);
 // Posted on main with the names given to the songs added.
 extern NSNotificationName const SGLocalFilesAddedNotification;
+
+// A renamed local file's name in Spotify's song rows (LocalRowNames.x): the name a row's title or second-line label should
+// show for `text`, nil to leave it; and the table of names made again from the edits.
+NSString *SGLocalRowNameFor(UILabel *label, NSString *text);
+void SGLocalRowNamesReload(void);
