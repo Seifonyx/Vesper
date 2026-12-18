@@ -21,6 +21,8 @@ void SGLogMessage(NSString *message) {
     @synchronized (HarnessLog) { [HarnessLog addObject:message ?: @""]; }
 }
 NSString *SGLogContents(void) { return @""; }
+// The hang sampler's full stacks (Diagnostics/SGHangSampler.m, built here for the stutter log's stack lines).
+void SGLogLong(NSString *tag, NSString *text) { SGLogMessage([NSString stringWithFormat:@"%@\n%@", tag, text]); }
 void SGRequireClasses(NSArray<NSString *> *names) {}
 BOOL SGFlag(NSString *key, BOOL fallback) {
     id value = [NSUserDefaults.standardUserDefaults objectForKey:key];
