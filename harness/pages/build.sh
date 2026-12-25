@@ -15,7 +15,10 @@ cp "$ROOT/version.txt" "$SIMTREE/version.txt"
 cp "$HERE/substrate-sim.m" "$SIMTREE/tweak/Sources/Core/SGSubstrateSim.m"
 # The simulator named in the copy's Makefile, not on the command line: a variable given there reaches the audio
 # library's own make as well, whose TARGET is a clang triple (the first tour, 25 December 2026).
-sed -i '' 's/^TARGET := .*/TARGET := simulator:clang:latest:17.0/' "$SIMTREE/tweak/Makefile"
+# iOS 16 as the phone's build is, so the same calls count as deprecated (at 17.0 traitCollectionDidChange: stopped
+# the build, the second tour); warnings the simulator's SDK adds do not stop it.
+sed -i '' 's/^TARGET := .*/TARGET := simulator:clang:latest:16.0/' "$SIMTREE/tweak/Makefile"
+printf '\nspotifyglass_CFLAGS += -Wno-error\nspotifyglass_SWIFTFLAGS += -suppress-warnings\n' >> "$SIMTREE/tweak/Makefile"
 grep -q '^TARGET := simulator' "$SIMTREE/tweak/Makefile" || { echo "error: the copy's Makefile names no simulator" >&2; exit 1; }
 from=$(date +%s)
 env -u MAKELEVEL gmake -C "$SIMTREE/tweak" SG_AUDIO_PLATFORM=sim spotifyglass_USE_SUBSTRATE=0 FINALPACKAGE=1 > "$OUT/tweak-sim.log" 2>&1 || {
