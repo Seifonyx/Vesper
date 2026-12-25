@@ -82,9 +82,16 @@ static void photograph(UIViewController *page, NSString *path, void (^done)(void
             [scroll layoutIfNeeded];
             UIEdgeInsets inset = scroll.adjustedContentInset;
             CGFloat top = -inset.top;
-            CGFloat viewport = scroll.bounds.size.height - inset.top - inset.bottom;
+            // The part of the list the window shows: a list taller than the window (one laid out at its rows' height
+            // inside another) is scrolled by what the window shows of it.
+            CGRect shown = CGRectIntersection([scroll convertRect:scroll.bounds toView:window], window.bounds);
+            CGFloat viewport = MIN(scroll.bounds.size.height, shown.size.height) - inset.top - inset.bottom;
             CGFloat bottom = MAX(top, scroll.contentSize.height + inset.bottom - scroll.bounds.size.height);
             CGFloat next = MIN(scroll.contentOffset.y + MAX(viewport * 0.9, 200), bottom);
+            if (screens.count == 1)
+                NSLog(@"[harness] measured %@: %@ %.0fx%.0f, shown %.0f, content %.0f, insets %.0f/%.0f, offset %.0f, next %.0f, bottom %.0f, scrolls %d",
+                      NSStringFromClass(page.class), NSStringFromClass(scroll.class), scroll.bounds.size.width, scroll.bounds.size.height,
+                      shown.size.height, scroll.contentSize.height, inset.top, inset.bottom, scroll.contentOffset.y, next, bottom, scroll.scrollEnabled);
             if (viewport > 100 && next > scroll.contentOffset.y + 40) {
                 [scroll setContentOffset:CGPointMake(scroll.contentOffset.x, next) animated:NO];
                 after(0.45, shoot);
