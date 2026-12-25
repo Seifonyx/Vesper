@@ -66,8 +66,11 @@ for run in "$@"; do
     SIMCTL_CHILD_HARNESS_BASELINE=$baseline SIMCTL_CHILD_HARNESS_SCENARIO=$scenario_arg xcrun simctl launch --console-pty "$SIM" "$bundle" > "$log" 2>&1 &
     launcher=$!
     # Looked at four times a second, and only the end is photographed: a screenshot a second took longer than the checks.
+    # A harness folder may give its own limit in seconds (harness/pages, the page tour, takes minutes).
+    limit=$LIMIT
+    [ -f "$HERE/$harness/limit" ] && limit=$(tr -d ' \r\n' < "$HERE/$harness/limit")
     i=0
-    while [ $i -lt $((LIMIT * 4)) ]; do
+    while [ $i -lt $((limit * 4)) ]; do
         sleep 0.25
         i=$((i + 1))
         grep -q -E -- "-- (PASS|FAIL)" "$log" && break
@@ -76,6 +79,32 @@ for run in "$@"; do
     xcrun simctl terminate "$SIM" "$bundle" 2>/dev/null || true
     kill $launcher 2>/dev/null || true
     grep "\[harness\]" "$log" || true
+    # The page tour's photos (it logs "keep the pages" as it starts, so a tour that stops part way keeps what it took):
+    # taken out of the app's Documents before it is uninstalled, made JPEGs and kept on harness-shots as one zip.
+    if grep -q "keep the pages" "$log"; then
+        pages=$(xcrun simctl get_app_container "$SIM" "$bundle" data 2>/dev/null)/Documents/pages
+        kept="$RESULTS/$scenario-pages"
+        rm -rf "$kept"; mkdir -p "$kept"
+        for png in "$pages"/*.png; do
+            [ -f "$png" ] || continue
+            sips -s format jpeg -s formatOptions 80 "$png" --out "$kept/$(basename "$png" .png).jpg" >/dev/null 2>&1 || true
+        done
+        [ -f "$pages/index.txt" ] && cp "$pages/index.txt" "$kept/index.txt"
+        count=$(ls "$kept" | grep -c '\.jpg$' || true)
+        if [ "$count" -gt 0 ] && [ -n "${GH_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+            commit=$(git rev-parse HEAD 2>/dev/null || echo unknown)
+            zip="$RESULTS/$scenario-pages.zip"
+            if ( cd "$kept" && rm -f "$zip" && zip -q -r "$zip" . ) && base64 -i "$zip" | tr -d '\n' > "$zip.b64" &&
+                gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/shots/$commit/$scenario.zip" -f branch=harness-shots \
+                    -f message="pages: $scenario at $commit" -F "content=@$zip.b64" >/dev/null 2>&1; then
+                echo "[harness] $scenario: $count page picture(s) kept: harness-shots shots/$commit/$scenario.zip"
+            else
+                echo "[harness] $scenario: $count page picture(s) not kept"
+            fi
+        else
+            echo "[harness] $scenario: $count page picture(s), none kept"
+        fi
+    fi
     xcrun simctl uninstall "$SIM" "$bundle" 2>/dev/null || true
     # A harness that asks for it (it logs "keep the screenshot") has its end photo kept on the harness-shots branch, in
     # the commit's own folder, to be looked at by someone who cannot see the simulator: the keeper's runs keep no files.

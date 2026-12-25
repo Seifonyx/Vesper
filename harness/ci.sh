@@ -143,4 +143,18 @@ if [ "$TESTS" = yes ] && [ -n "$(echo $TIMED)" ]; then
     # shellcheck disable=SC2086
     LIMIT=60 RESULTS="$HERE/build/results/timed" sh "$HERE/test.sh" $TIMED || status=1
 fi
+
+# The page tour (harness/pages): every page of Vesper's settings photographed in both looks, for a review by someone who
+# cannot see the phone. Only when a commit asks for it with [pages] in its message; it says what it found but never
+# holds a release back.
+case $(git -C "$ROOT" log -1 --format=%B 2>/dev/null) in
+    *"[pages]"*)
+        if [ "$TESTS" = yes ]; then
+            echo "::group::page tour"
+            RESULTS="$HERE/build/results/pages" sh "$HERE/test.sh" pages:redesign pages:native ||
+                echo "::warning::the page tour did not finish: its log says where it stopped"
+            echo "::endgroup::"
+        fi
+        ;;
+esac
 exit $status

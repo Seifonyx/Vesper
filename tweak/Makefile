@@ -18,7 +18,9 @@ spotifyglass_FRAMEWORKS := UIKit QuartzCore AuthenticationServices Security Unif
 spotifyglass_LOGOS_DEFAULT_GENERATOR := internal
 
 SG_AUDIO := ../vendor/audio
-spotifyglass_OBJ_FILES := $(SG_AUDIO)/build/ios/libsgaudio.a
+# ios for the phone; harness/pages builds Vesper for the simulator with sim.
+SG_AUDIO_PLATFORM ?= ios
+spotifyglass_OBJ_FILES := $(SG_AUDIO)/build/$(SG_AUDIO_PLATFORM)/libsgaudio.a
 Sources/Shared/AudioEffects/SGDSPCrossfeed.m_CFLAGS := -isystem $(SG_AUDIO)/libbs2b
 Sources/Shared/AudioEffects/SGDSPLiveprog.m_CFLAGS := -isystem $(SG_AUDIO)/wdl/eel2
 Sources/Shared/Jam/LocalJam.x_CFLAGS := -Wno-deprecated-declarations
@@ -31,7 +33,7 @@ include $(THEOS_MAKE_PATH)/tweak.mk
 spotifyglass.all.tweak.variables: sg-audio
 .PHONY: sg-audio
 sg-audio:
-	@$(MAKE) --no-print-directory -C $(SG_AUDIO) PLATFORM=ios
+	@$(MAKE) --no-print-directory -C $(SG_AUDIO) PLATFORM=$(SG_AUDIO_PLATFORM)
 
 before-all::
 	@python3 ../scripts/generate-webjam.py
