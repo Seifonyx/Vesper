@@ -29,8 +29,13 @@ static UIScrollView *mainScroll(UIView *root) {
     while (queue.count) {
         UIView *view = queue.firstObject;
         [queue removeObjectAtIndex:0];
-        if ([view isKindOfClass:UIScrollView.class] && !view.hidden && view.alpha > 0.01 && ![view isKindOfClass:UITextView.class]) {
-            CGFloat a = view.bounds.size.width * view.bounds.size.height;
+        // A list that scrolls, by what the window shows of it: UITableView's own wrapper inside it is a scroll view as
+        // tall as all its rows that never scrolls, and was taken for the page's (the sixth tour: one screen of each
+        // long page).
+        if ([view isKindOfClass:UIScrollView.class] && ((UIScrollView *)view).scrollEnabled && !view.hidden && view.alpha > 0.01 &&
+            ![view isKindOfClass:UITextView.class] && ![NSStringFromClass(view.class) hasSuffix:@"WrapperView"] && view.window) {
+            CGRect shown = CGRectIntersection([view convertRect:view.bounds toView:nil], view.window.bounds);
+            CGFloat a = CGRectIsNull(shown) ? 0 : shown.size.width * shown.size.height;
             if (a > area) { area = a; best = (UIScrollView *)view; }
         }
         [queue addObjectsFromArray:view.subviews];
