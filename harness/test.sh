@@ -94,9 +94,16 @@ for run in "$@"; do
         if [ "$count" -gt 0 ] && [ -n "${GH_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
             commit=$(git rev-parse HEAD 2>/dev/null || echo unknown)
             zip="$RESULTS/$scenario-pages.zip"
-            if ( cd "$kept" && rm -f "$zip" && zip -q -r "$zip" . ) && base64 -i "$zip" | tr -d '\n' > "$zip.b64" &&
-                gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/shots/$commit/$scenario.zip" -f branch=harness-shots \
-                    -f message="pages: $scenario at $commit" -F "content=@$zip.b64" >/dev/null 2>&1; then
+            # Tried three times: harness-shots takes other runs' pictures too, and a put that crosses one is refused.
+            put() {
+                for try in 1 2 3; do
+                    gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/shots/$commit/$scenario.zip" -f branch=harness-shots \
+                        -f message="pages: $scenario at $commit" -F "content=@$zip.b64" >/dev/null 2>&1 && return 0
+                    sleep 4
+                done
+                return 1
+            }
+            if ( cd "$kept" && rm -f "$zip" && zip -q -r "$zip" . ) && base64 -i "$zip" | tr -d '\n' > "$zip.b64" && put; then
                 echo "[harness] $scenario: $count page picture(s) kept: harness-shots shots/$commit/$scenario.zip"
             else
                 echo "[harness] $scenario: $count page picture(s) not kept"

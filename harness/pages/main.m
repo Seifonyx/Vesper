@@ -52,55 +52,67 @@ static NSArray<NSString *> *rowTitles(id page) {
     return titles;
 }
 
-// The window, screen by screen down the page's list, side by side in one picture.
+// The window, screen by screen down the page's list, side by side in one picture. The list is measured again at each
+// step (its rows are sized as they come on screen), and the chain of steps holds itself until it ends (the fourth tour
+// stopped: each next step was held weakly, and gone by the time it was due).
+static void flushIndex(void) {
+    [[sg_index componentsJoinedByString:@"\n"] writeToFile:[sg_folder stringByAppendingPathComponent:@"index.txt"] atomically:YES
+                                                  encoding:NSUTF8StringEncoding error:nil];
+}
+
 static void photograph(UIViewController *page, NSString *path, void (^done)(void)) {
     UIWindow *window = page.view.window;
     UIScrollView *scroll = mainScroll(page.view);
     NSMutableArray<UIImage *> *screens = [NSMutableArray array];
-    CGFloat top = scroll ? -scroll.adjustedContentInset.top : 0;
-    CGFloat viewport = scroll ? scroll.bounds.size.height - scroll.adjustedContentInset.top - scroll.adjustedContentInset.bottom : 0;
-    CGFloat bottom = scroll ? scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.size.height : 0;
-    __block NSUInteger step = 0;
-    __block void (^shoot)(void);
-    __weak __block void (^weakShoot)(void);
+    __block void (^shoot)(void) = nil;
     shoot = ^{
-        if (!window) { done(); return; }
+        if (!window) {
+            shoot = nil;
+            done();
+            return;
+        }
+        [window layoutIfNeeded];
         UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
         format.scale = 1;
         UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithBounds:window.bounds format:format];
         [screens addObject:[renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
             [window drawViewHierarchyInRect:window.bounds afterScreenUpdates:YES];
         }]];
-        step++;
-        CGFloat next = top + step * MAX(viewport * 0.9, 200);
-        if (scroll && step < kMostScreens && next < bottom + 1 && viewport > 100) {
-            [scroll setContentOffset:CGPointMake(scroll.contentOffset.x, MIN(next, MAX(bottom, top))) animated:NO];
-            after(0.45, weakShoot);
-            return;
+        if (scroll && screens.count < kMostScreens) {
+            [scroll layoutIfNeeded];
+            UIEdgeInsets inset = scroll.adjustedContentInset;
+            CGFloat top = -inset.top;
+            CGFloat viewport = scroll.bounds.size.height - inset.top - inset.bottom;
+            CGFloat bottom = MAX(top, scroll.contentSize.height + inset.bottom - scroll.bounds.size.height);
+            CGFloat next = MIN(scroll.contentOffset.y + MAX(viewport * 0.9, 200), bottom);
+            if (viewport > 100 && next > scroll.contentOffset.y + 40) {
+                [scroll setContentOffset:CGPointMake(scroll.contentOffset.x, next) animated:NO];
+                after(0.45, shoot);
+                return;
+            }
         }
         CGSize one = window.bounds.size;
         UIGraphicsImageRendererFormat *sheet = [UIGraphicsImageRendererFormat preferredFormat];
         sheet.scale = 1;
-        CGFloat gap = 12;
-        UIGraphicsImageRenderer *strip = [[UIGraphicsImageRenderer alloc]
-            initWithSize:CGSizeMake(screens.count * one.width + (screens.count - 1) * gap, one.height) format:sheet];
+        CGFloat gap = 12, width = screens.count * one.width + (screens.count - 1) * gap;
+        UIGraphicsImageRenderer *strip = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(width, one.height) format:sheet];
         UIImage *picture = [strip imageWithActions:^(UIGraphicsImageRendererContext *context) {
             [[UIColor colorWithWhite:0.35 alpha:1] setFill];
-            UIRectFill(CGRectMake(0, 0, screens.count * one.width + (screens.count - 1) * gap, one.height));
+            UIRectFill(CGRectMake(0, 0, width, one.height));
             for (NSUInteger i = 0; i < screens.count; i++) [screens[i] drawAtPoint:CGPointMake(i * (one.width + gap), 0)];
         }];
         sg_pictures++;
         NSString *name = [NSString stringWithFormat:@"%@-%03lu.png", sg_look, (unsigned long)sg_pictures];
         [UIImagePNGRepresentation(picture) writeToFile:[sg_folder stringByAppendingPathComponent:name] atomically:YES];
-        NSString *line = [NSString stringWithFormat:@"%@\t%@\t%lu screen(s)\t%@\t%@", name, path, (unsigned long)screens.count,
-                          NSStringFromClass(page.class), [rowTitles(page) componentsJoinedByString:@" | "]];
-        [sg_index addObject:line];
+        [sg_index addObject:[NSString stringWithFormat:@"%@\t%@\t%lu screen(s)\t%@\t%@", name, path, (unsigned long)screens.count,
+                             NSStringFromClass(page.class), [rowTitles(page) componentsJoinedByString:@" | "]]];
+        flushIndex();
         NSLog(@"[harness] page %lu: %@ (%lu screen(s), %@)", (unsigned long)sg_pictures, path, (unsigned long)screens.count, NSStringFromClass(page.class));
-        if (scroll) [scroll setContentOffset:CGPointMake(scroll.contentOffset.x, top) animated:NO];
+        if (scroll) [scroll setContentOffset:CGPointMake(scroll.contentOffset.x, -scroll.adjustedContentInset.top) animated:NO];
+        shoot = nil;
         done();
     };
-    weakShoot = shoot;
-    if (scroll) [scroll setContentOffset:CGPointMake(scroll.contentOffset.x, top) animated:NO];
+    if (scroll) [scroll setContentOffset:CGPointMake(scroll.contentOffset.x, -scroll.adjustedContentInset.top) animated:NO];
     after(0.3, shoot);
 }
 
@@ -121,10 +133,13 @@ static void visitRows(UINavigationController *nav, UIViewController *page, NSStr
         }
     }
     __block NSUInteger next = 0;
-    __block void (^one)(void);
-    __weak __block void (^weakOne)(void);
+    __block void (^one)(void) = nil;
     one = ^{
-        if (next >= rows.count || sg_pictures >= kMostPages) { done(); return; }
+        if (next >= rows.count || sg_pictures >= kMostPages) {
+            one = nil;
+            done();
+            return;
+        }
         NSArray *item = rows[next++];
         NSString *childPath = [NSString stringWithFormat:@"%@ > %@", path, item[0]];
         UIViewController *child = nil;
@@ -139,7 +154,7 @@ static void visitRows(UINavigationController *nav, UIViewController *page, NSStr
         if (![child isKindOfClass:UIViewController.class] || [child isKindOfClass:UINavigationController.class] ||
             [child isKindOfClass:UIAlertController.class] || child.parentViewController || child.presentingViewController) {
             if (child) [sg_index addObject:[NSString stringWithFormat:@"-\t%@\tpassed over (%@)", childPath, NSStringFromClass(child.class)]];
-            after(0.05, weakOne);
+            after(0.05, one);
             return;
         }
         @try {
@@ -147,7 +162,7 @@ static void visitRows(UINavigationController *nav, UIViewController *page, NSStr
         } @catch (NSException *exception) {
             sg_failures++;
             NSLog(@"[harness] %@ could not be opened: %@", childPath, exception.reason);
-            after(0.05, weakOne);
+            after(0.05, one);
             return;
         }
         after(1.1, ^{
@@ -155,18 +170,22 @@ static void visitRows(UINavigationController *nav, UIViewController *page, NSStr
                 // Anything the page put over itself goes with it.
                 if (nav.presentedViewController) [nav dismissViewControllerAnimated:NO completion:nil];
                 [nav popToViewController:page animated:NO];
-                after(0.35, weakOne);
+                after(0.35, one);
             });
         });
     };
-    weakOne = one;
-    one();
+    after(0.01, one);
 }
 
 static void visit(UINavigationController *nav, UIViewController *page, NSString *path, NSUInteger depth, void (^done)(void)) {
     if (nav.presentedViewController) [nav dismissViewControllerAnimated:NO completion:nil];
     photograph(page, path, ^{ visitRows(nav, page, path, depth, done); });
 }
+
+// Spotify's page protocol, which Vesper's pages take so Spotify's stack pushes them; without it they are presented as a
+// sheet (Settings/SGPage.m). Made here so the tour sees them as on the phone, full screen on the stack.
+@protocol SPTPageController <NSObject>
+@end
 
 @interface HarnessDelegate : UIResponder <UIApplicationDelegate>
 @property (nonatomic, strong) UIWindow *window;
@@ -217,8 +236,7 @@ static void visit(UINavigationController *nav, UIViewController *page, NSString 
         NSLog(@"[harness] pages: Vesper's settings open (%@), the tour starts", NSStringFromClass(root.class));
         NSDate *from = NSDate.date;
         visit(nav, root, @"Vesper", 0, ^{
-            [[sg_index componentsJoinedByString:@"\n"] writeToFile:[sg_folder stringByAppendingPathComponent:@"index.txt"] atomically:YES
-                                                          encoding:NSUTF8StringEncoding error:nil];
+            flushIndex();
             NSLog(@"[harness] pages: %lu page(s) photographed in %.0f s, %lu could not be made -- %@", (unsigned long)sg_pictures,
                   -from.timeIntervalSinceNow, (unsigned long)sg_failures, sg_pictures >= 10 ? @"PASS" : @"FAIL");
         });
@@ -236,6 +254,7 @@ int main(int argc, char *argv[]) {
         [store setBool:YES forKey:@"spotifyglass.onboarding.seen"];
         [store setObject:@PAGES_VERSION forKey:@"spotifyglass.whatsNew.seen"];
         [store synchronize];
+        (void)@protocol(SPTPageController);
         NSString *dylib = [NSBundle.mainBundle.privateFrameworksPath stringByAppendingPathComponent:@"spotifyglass.dylib"];
         NSDate *from = NSDate.date;
         void *handle = dlopen(dylib.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL);
