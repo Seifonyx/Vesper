@@ -13,9 +13,12 @@ rsync -a "$ROOT/scripts/" "$SIMTREE/scripts/"
 cp "$ROOT/version.txt" "$SIMTREE/version.txt"
 # Cydia Substrate has no simulator build: the one function Vesper calls from it, done with the runtime.
 cp "$HERE/substrate-sim.m" "$SIMTREE/tweak/Sources/Core/SGSubstrateSim.m"
+# The simulator named in the copy's Makefile, not on the command line: a variable given there reaches the audio
+# library's own make as well, whose TARGET is a clang triple (the first tour, 25 December 2026).
+sed -i '' 's/^TARGET := .*/TARGET := simulator:clang:latest:17.0/' "$SIMTREE/tweak/Makefile"
+grep -q '^TARGET := simulator' "$SIMTREE/tweak/Makefile" || { echo "error: the copy's Makefile names no simulator" >&2; exit 1; }
 from=$(date +%s)
-env -u MAKELEVEL gmake -C "$SIMTREE/tweak" TARGET=simulator:clang:latest:17.0 ARCHS=arm64 SG_AUDIO_PLATFORM=sim \
-    spotifyglass_USE_SUBSTRATE=0 FINALPACKAGE=1 > "$OUT/tweak-sim.log" 2>&1 || {
+env -u MAKELEVEL gmake -C "$SIMTREE/tweak" SG_AUDIO_PLATFORM=sim spotifyglass_USE_SUBSTRATE=0 FINALPACKAGE=1 > "$OUT/tweak-sim.log" 2>&1 || {
     grep -E "error|Error" "$OUT/tweak-sim.log" | head -40 >&2
     tail -30 "$OUT/tweak-sim.log" >&2
     echo "error: Vesper did not build for the simulator" >&2
