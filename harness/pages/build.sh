@@ -18,7 +18,9 @@ cp "$HERE/substrate-sim.m" "$SIMTREE/tweak/Sources/Core/SGSubstrateSim.m"
 # iOS 16 as the phone's build is, so the same calls count as deprecated (at 17.0 traitCollectionDidChange: stopped
 # the build, the second tour); warnings the simulator's SDK adds do not stop it.
 sed -i '' 's/^TARGET := .*/TARGET := simulator:clang:latest:16.0/' "$SIMTREE/tweak/Makefile"
-printf '\nspotifyglass_CFLAGS += -Wno-error\nspotifyglass_SWIFTFLAGS += -suppress-warnings\n' >> "$SIMTREE/tweak/Makefile"
+# Theos signs a simulator build as Apple Development, which the CI Mac has no identity for (the third tour): left
+# unsigned there and signed for the simulator below.
+printf '\nspotifyglass_CFLAGS += -Wno-error\nspotifyglass_SWIFTFLAGS += -suppress-warnings\nTARGET_CODESIGN :=\n' >> "$SIMTREE/tweak/Makefile"
 grep -q '^TARGET := simulator' "$SIMTREE/tweak/Makefile" || { echo "error: the copy's Makefile names no simulator" >&2; exit 1; }
 from=$(date +%s)
 env -u MAKELEVEL gmake -C "$SIMTREE/tweak" SG_AUDIO_PLATFORM=sim spotifyglass_USE_SUBSTRATE=0 FINALPACKAGE=1 > "$OUT/tweak-sim.log" 2>&1 || {
@@ -28,6 +30,7 @@ env -u MAKELEVEL gmake -C "$SIMTREE/tweak" SG_AUDIO_PLATFORM=sim spotifyglass_US
     exit 1
 }
 dylib=$(find "$SIMTREE/tweak/.theos" -name spotifyglass.dylib -type f | head -1)
+[ -n "$dylib" ] || dylib=$(find "$SIMTREE/tweak/.theos" -name "spotifyglass.dylib*.unsigned" -type f | head -1)
 [ -n "$dylib" ] || { echo "error: no spotifyglass.dylib after the simulator build" >&2; tail -30 "$OUT/tweak-sim.log" >&2; exit 1; }
 echo "Vesper built for the simulator in $(( $(date +%s) - from )) s: $dylib"
 HARNESS_CFLAGS="-DPAGES_VERSION=\"$(tr -d ' \r\n' < "$ROOT/version.txt")\"" build_app PagesHarness pw.taurus.pagesharness "" ""
