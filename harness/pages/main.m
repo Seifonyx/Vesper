@@ -259,12 +259,13 @@ static void visit(UINavigationController *nav, UIViewController *page, NSString 
         NSArray *places = @[@"Sound", @"Player", @"Lyrics", @"Screens", @"Lock Screen", @"Your music", @"Listen together", @"Privacy & ads", @"About Vesper"];
         NSMutableArray *found = [NSMutableArray array];
         for (NSString *title in rowTitles(root)) if ([places containsObject:title]) [found addObject:title];
-        NSLog(@"[harness] pages: the nine places in order: %@ -- %@", [found componentsJoinedByString:@", "], [found isEqualToArray:places] ? @"PASS" : @"FAIL");
+        NSLog(@"[harness] pages: the nine places in order: %@ (%@)", [found componentsJoinedByString:@", "], [found isEqualToArray:places] ? @"right" : @"WRONG");
+        BOOL nine = [found isEqualToArray:places];   // test.sh ends the app at the first PASS or FAIL, so only the end says it
         NSDate *from = NSDate.date;
         visit(nav, root, @"Vesper", 0, ^{
             flushIndex();
             NSLog(@"[harness] pages: %lu page(s) photographed in %.0f s, %lu could not be made, %lu row name(s) twice on a page -- %@", (unsigned long)sg_pictures,
-                  -from.timeIntervalSinceNow, (unsigned long)sg_failures, (unsigned long)sg_twice, sg_pictures >= 10 ? @"PASS" : @"FAIL");
+                  -from.timeIntervalSinceNow, (unsigned long)sg_failures, (unsigned long)sg_twice, sg_pictures >= 10 && nine ? @"PASS" : @"FAIL");
         });
     });
 }

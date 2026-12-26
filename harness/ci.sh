@@ -28,6 +28,20 @@ ROOT=$(cd "$HERE/.." && pwd)
 status=0
 SWEEP=yes
 
+# [pages only]: the page tour and nothing else, for looking at the pages again after a change to them (minutes in place
+# of the whole run). It ends as a failure on purpose: such a commit is not tested, and must not count as tested.
+if [ "$TESTS" = yes ]; then
+    case $(git -C "$ROOT" log -1 --format=%B 2>/dev/null) in
+        *"[pages only]"*)
+            SIM=$(sh "$HERE/sim.sh") || exit 1
+            export SIM
+            RESULTS="$HERE/build/results/pages" sh "$HERE/test.sh" pages:redesign pages:native
+            echo "::error::the page tour only ([pages only]): this commit is not tested"
+            exit 1
+            ;;
+    esac
+fi
+
 if [ "$TESTS" = yes ]; then
     why=""
     sha=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo "")
