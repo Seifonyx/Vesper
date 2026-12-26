@@ -2,7 +2,6 @@
 #import "Settings/SGModPage.h"
 #import "AdBlock.h"
 #import "Shared/Privacy/Privacy.h"
-#import "Shared/Jam/Jam.h"
 
 NSString *const SGFakePremiumWarning = @"This is the part of EeveeSpotify Spotify's takedown went after, and it has not been tested here. It can end in a forced logout or worse for the account. A Premium account gains nothing from it.";
 
@@ -10,7 +9,7 @@ static UIViewController *adFlagsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Ad and upsell flags" intro:SGRestartNote sections:@[
         SGNotedSection(@"Ads", @[
             SGKillRow(@"Block the ad when the app opens", @"ios-feature-adonappopen.enabled"),
-            SGKillRow(@"Block its CTA card", @"ios-feature-adonappopen.cta_card_enabled"),
+            SGKillRow(@"Block that ad's card", @"ios-feature-adonappopen.cta_card_enabled"),
         ], @"Locked while Hide ads is on."),
         SGNotedSection(@"Upsells", @[
             SGKillRow(@"Hide the shuffle toggle upsell", @"ios-feature-shuffletoggleupsell.is_enabled_pt2"),
@@ -29,7 +28,7 @@ static UIViewController *adFlagsPage(void) {
             SGKillRow(@"Hide the concert notifications tip", @"ios-messaging-reduceinterventions-impl.enable_message_live_events_concert_notifications_tooltip"),
             SGKillRow(@"Hide the live event tip", @"ios-messaging-reduceinterventions-impl.enable_message_live_events_event_entity_safe_tooltip"),
             SGKillRow(@"Hide the live event venue tip", @"ios-messaging-reduceinterventions-impl.enable_message_live_events_event_entity_venuename_header_tooltip"),
-            SGKillRow(@"Hide the Puffin nudge", @"ios-messaging-reduceinterventions-impl.enable_message_puffin_nudge_end_optimization"),
+            SGKillRow(@"Hide the optimisation tip", @"ios-messaging-reduceinterventions-impl.enable_message_puffin_nudge_end_optimization"),
         ]),
     ] footer:nil];
 }
@@ -60,15 +59,14 @@ UIViewController *SGAdsSettingsPage(void) {
     if (!SGRedesignedUIStored()) [ads addObject:SGWithSymbol(SGSwitchRow(@"Hide the video carousel in Search", @"The row of videos at the top of Search", SGKeyHideSearchVideos), @"play.rectangle.on.rectangle")];
     [ads addObject:SGWithSymbol(SGPageRow(@"Ad and upsell flags", ^UIViewController *{ return adFlagsPage(); }), @"flag")];
 
-    return [[SGModPage alloc] initWithTitle:@"Premium, ads & privacy" intro:SGRestartNote sections:@[
+    return [[SGModPage alloc] initWithTitle:@"Privacy & ads" intro:SGRestartNote sections:@[
         SGNotedSection(@"Ads", ads, @"Audio ads between songs need Spoof Premium."),
+        SGPrivacySection(),
         SGNotedSection(@"Premium", @[
             SGWithSymbol(fakePremium, @"crown"),
-        ], @"Enabled by default. For free accounts only; Spoof Premium is unstable and may force a logout."),
-        SGJamSettingsSection(),
-        SGPrivacySection(),
+        ], @"On unless you turn it off. For free accounts only; it is unstable and may sign you out."),
         SGNotedSection(@"Ads blocked so far", counts,
-                       @"\"3 of 214\" is 3 stopped of 214 checked. 0 of 0 means Spotify never asked, so that part does nothing on this version."),
+                       @"3 of 214 means 3 were stopped out of 214 checked."),
         SGPrivacyCountersSection(),
     ] footer:nil];
 }

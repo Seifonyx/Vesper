@@ -11,7 +11,7 @@ UIAction *SGLyricsDownloadAction(NSString *contextURI) {
     BOOL busy = [SGLyricsDownloadWaiting() containsObject:context]
              || (SGLyricsDownloadCurrent(&run) && [run.context isEqualToString:context]);
     BOOL saved = SGLyricsSavedContext(context) != nil;
-    NSString *title = busy ? @"Stop Saving Lyrics" : saved ? @"Update Saved Lyrics" : @"Save Lyrics";
+    NSString *title = busy ? @"Stop saving lyrics" : saved ? @"Update saved lyrics" : @"Save lyrics";
     UIAction *item = [UIAction actionWithTitle:title
                                          image:[UIImage systemImageNamed:busy ? @"stop.circle" : @"text.quote"]
                                     identifier:nil

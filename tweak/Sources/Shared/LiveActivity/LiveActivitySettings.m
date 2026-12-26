@@ -22,7 +22,7 @@ static NSArray<NSString *> *withoutLyricsNames(void) {
 }
 
 static NSArray<NSString *> *alignNames(void) {
-    return @[@"Centered", @"Leading"];
+    return @[@"Centred", @"Left"];
 }
 
 // The page's rows; `preview` is told when one it reads changes, so the mock under the title follows.
@@ -32,7 +32,7 @@ static NSArray<SGModSection *> *sections(SGLiveActivityPreview *preview) {
     on.changed = ^(BOOL value) { SGSetLiveActivityEnabled(value); };
     SGModRow *view = SGChoiceRow(@"Shows", nil, SGKeyLiveActivityView, viewNames(), SGLiveActivityLyrics);
     view.chosen = ^(NSInteger index) { [weakPreview reload]; };
-    SGModRow *colors = SGChoiceRow(@"Card color", nil, SGKeyLiveActivityColors, colorNames(), SGLiveActivityColorsSpotify);
+    SGModRow *colors = SGChoiceRow(@"Card colour", nil, SGKeyLiveActivityColors, colorNames(), SGLiveActivityColorsSpotify);
     SGModRow *textSize = SGChoiceRow(@"Text size", nil, SGKeyLiveActivityTextSize, textSizeNames(), SGLiveActivityTextMedium);
     SGModRow *without = SGChoiceRow(@"No lyrics", nil, SGKeyLiveActivityWithoutLyrics, withoutLyricsNames(), SGLiveActivityWithoutLyricsNote);
     SGModRow *align = SGChoiceRow(@"Alignment", nil, SGKeyLiveActivityAlignment, alignNames(), SGLiveActivityAlignCenter);

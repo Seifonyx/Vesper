@@ -1,4 +1,5 @@
 #import "SGVesperArt.h"
+#import "SGSheetStyle.h"
 #import "Core/SGLog.h"
 #import <QuartzCore/QuartzCore.h>
 #import "SGVesperArtData.h"
@@ -330,22 +331,58 @@ void SGVesperPlaceMarkBeforeTitle(UIView *mark, UILabel *title, CGRect line) {
     title.frame = CGRectMake(titleX, CGRectGetMinY(line), MAX(0, CGRectGetMaxX(line) - titleX), line.size.height);
 }
 
-static BOOL isArtHeader(UIView *header) {
-    return [header.subviews.firstObject.accessibilityIdentifier isEqualToString:@"vesper.art"];
+static NSString *const kEmptyIdentifier = @"vesper.empty";
+
+UIView *SGVesperEmptyState(NSString *title, NSString *line, CGFloat width) {
+    static const CGFloat kTop = 44, kMark = 34, kSide = 40, kBottom = 32;
+    UIImageView *mark = [[UIImageView alloc] initWithImage:SGVesperMarkImage(kMark, SGStarlight())];
+    mark.isAccessibilityElement = NO;
+    UILabel *name = [UILabel new];
+    name.text = title;
+    name.font = SGDisplayFont(SGEmptyTitleSize);
+    name.textColor = UIColor.whiteColor;
+    name.accessibilityTraits = UIAccessibilityTraitHeader;
+    UILabel *detail = [UILabel new];
+    detail.text = line;
+    detail.font = [UIFont systemFontOfSize:15];
+    detail.textColor = SGQuietGrey();
+    UIView *box = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 0)];
+    box.accessibilityIdentifier = kEmptyIdentifier;
+    box.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    CGFloat y = kTop;
+    CGSize size = mark.image.size;
+    mark.frame = CGRectMake(round((width - size.width) / 2), y, size.width, size.height);
+    mark.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
+    [box addSubview:mark];
+    y += size.height + 18;
+    for (UILabel *label in @[name, detail]) {
+        if (!label.text.length) continue;
+        label.numberOfLines = 0;
+        label.textAlignment = NSTextAlignmentCenter;
+        label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        CGFloat height = ceil([label sizeThatFits:CGSizeMake(width - 2 * kSide, CGFLOAT_MAX)].height);
+        label.frame = CGRectMake(kSide, y, width - 2 * kSide, height);
+        [box addSubview:label];
+        y += height + 6;
+    }
+    box.frame = CGRectMake(0, 0, width, y + kBottom);
+    return box;
 }
 
-void SGVesperShowEmptyArt(UITableView *table, BOOL empty, NSString *what) {
+void SGVesperShowEmpty(UITableView *table, BOOL empty, NSString *title, NSString *line) {
     if (!table) return;
-    UIView *header = table.tableHeaderView;
-    if (header && !isArtHeader(header)) return;
-    if (empty == (header != nil)) return;
+    BOOL (^other)(UIView *) = ^BOOL(UIView *footer) { return footer && footer.bounds.size.height > 0 && ![footer.accessibilityIdentifier isEqualToString:kEmptyIdentifier]; };
+    BOOL (^shown)(UIView *) = ^BOOL(UIView *footer) { return [footer.accessibilityIdentifier isEqualToString:kEmptyIdentifier]; };
+    if (other(table.tableFooterView) || empty == shown(table.tableFooterView)) return;
     __weak UITableView *weakTable = table;
     dispatch_async(dispatch_get_main_queue(), ^{
         UITableView *list = weakTable;
-        if (!list || (list.tableHeaderView && !isArtHeader(list.tableHeaderView)) || empty == (list.tableHeaderView != nil)) return;
+        if (!list || other(list.tableFooterView) || empty == shown(list.tableFooterView)) return;
         CGFloat width = list.bounds.size.width ?: UIScreen.mainScreen.bounds.size.width;
-        list.tableHeaderView = empty ? SGVesperArtHeader(SGVesperArtListening, width) : nil;
-        if (empty) SGLog(@"identity: %@ is empty, Vesper's pixel player shown above it", what);
+        // A full-width list with no footer at all draws lines under its last row, down the screen.
+        UIView *none = list.style == UITableViewStylePlain ? [UIView new] : nil;
+        list.tableFooterView = empty ? SGVesperEmptyState(title, line, width) : none;
+        if (empty) SGLog(@"identity: \"%@\" shown under Vesper's mark, the list is empty", title);
     });
 }
 

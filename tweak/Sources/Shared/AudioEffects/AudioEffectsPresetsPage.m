@@ -198,7 +198,7 @@ static NSArray<NSString *> *userPresetNames(void) {
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
-    return section == 2 ? SGSectionGap : UITableViewAutomaticDimension;
+    return section == 2 ? SGSectionGap : SGSectionHeaderHeight;
 }
 
 - (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {
@@ -392,7 +392,7 @@ typedef NS_ENUM(NSInteger, SGDSPHeadphoneSection) {
     ]];
     _header = SGNote(@"Corrections that make your headphones sound neutral, measured by AutoEq. Picking one turns Audio Lab and the Graphic EQ on with it.");
     table.tableHeaderView = _header;
-    _footer = SGNote(@"From AutoEq by Jaakko Pasanen, MIT License. Pull down to fetch the list again.");
+    _footer = SGNote(@"From AutoEq by Jaakko Pasanen, MIT licence. Pull down to fetch the list again.");
     table.tableFooterView = _footer;
     self.refreshControl = [UIRefreshControl new];
     [self.refreshControl addTarget:self action:@selector(refresh) forControlEvents:UIControlEventValueChanged];
@@ -500,7 +500,7 @@ static BOOL headphoneInUse(void) {
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
     if (section == SGDSPHeadphoneSearch) return kSearchTop + 44 + 4;
     if ([self tableView:table numberOfRowsInSection:section] == 0) return CGFLOAT_MIN;
-    return section == SGDSPHeadphoneRemembered ? UITableViewAutomaticDimension : SGSectionGap;
+    return section == SGDSPHeadphoneRemembered ? SGSectionHeaderHeight : SGSectionGap;
 }
 
 - (NSString *)outputFooter {
@@ -533,7 +533,7 @@ static NSString *correctionName(NSString *path) {
                    remembered ? [NSString stringWithFormat:@"%@ while it plays", current] : [NSString stringWithFormat:@"Remember %@ for this output", current], nil, nil);
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
         UISwitch *toggle = [UISwitch new];
-        toggle.onTintColor = SGGreen();
+        toggle.onTintColor = SGStarlight();
         toggle.on = remembered;
         [toggle addTarget:self action:@selector(useToggled:) forControlEvents:UIControlEventValueChanged];
         cell.accessoryView = toggle;

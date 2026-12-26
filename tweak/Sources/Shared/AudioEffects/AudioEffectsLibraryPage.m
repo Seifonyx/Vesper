@@ -156,12 +156,20 @@ static UITableViewCell *tiledCell(UITableView *table, NSString *title, NSString 
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
-    SGFitNote(self.tableView, _footer, 16, 24);
+    if (self.tableView.tableFooterView == _footer) SGFitNote(self.tableView, _footer, 16, 24);
+}
+
+// The note while there are files, Vesper's empty page while there are none.
+- (void)showEmpty {
+    UITableView *table = self.tableView;
+    table.tableFooterView = _files.count ? _footer
+        : SGVesperEmptyState(@"No files yet", [NSString stringWithFormat:@"Import a %@ file to use it here.", extensionList(_kind)], table.bounds.size.width);
 }
 
 - (void)viewWillAppear:(BOOL)animated {
     _files = SGDSPLibraryFiles(_kind);
     [super viewWillAppear:animated];
+    [self showEmpty];
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)table {
@@ -170,7 +178,7 @@ static UITableViewCell *tiledCell(UITableView *table, NSString *title, NSString 
 
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section {
     if (section == 0) return [self errorRows];
-    if (section == 1) return MAX((NSInteger)_files.count, 1);
+    if (section == 1) return (NSInteger)_files.count;
     return 1;
 }
 
@@ -181,19 +189,13 @@ static UITableViewCell *tiledCell(UITableView *table, NSString *title, NSString 
         return tiledCell(table, @"Import file…", subtitle, @"square.and.arrow.down", nil);
     }
     UITableViewCell *cell = SGDequeueCell(table, @"file");
-    SGVesperShowEmptyArt(table, !_files.count, @"Audio Lab's files");
-    if (!_files.count) {
-        SGFillCell(cell, @"No files yet", nil, SGGrey(), nil);
-        cell.accessibilityTraits = UIAccessibilityTraitNone;
-        return cell;
-    }
     NSString *name = _files[(NSUInteger)path.row];
     BOOL chosen = [name isEqualToString:SGDSPString(fileKeyOf(_kind))];
     SGFillCell(cell, name, nil, nil, nil);
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     if (chosen) {
         UIImageView *tick = SGSymbolView(@"checkmark", 13, UIImageSymbolWeightSemibold, 16);
-        tick.tintColor = SGGreen();
+        tick.tintColor = SGStarlight();
         cell.accessoryView = tick;
     }
     cell.accessibilityTraits = chosen ? UIAccessibilityTraitButton | UIAccessibilityTraitSelected : UIAccessibilityTraitButton;

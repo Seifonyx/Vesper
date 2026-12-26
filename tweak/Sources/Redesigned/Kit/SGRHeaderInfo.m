@@ -1,3 +1,4 @@
+#import "Settings/SGSheetStyle.h"
 #import "Core/SGCore.h"
 #import "SGRHeaderInfo.h"
 #import "SGRActionRow.h"
@@ -107,7 +108,7 @@ static BOOL setText(UILabel *label, NSString *text) {
     UIViewController *sheet = [UIViewController new];
     sheet.title = _title.text ?: @"About";
     sheet.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    sheet.view.backgroundColor = [UIColor colorWithWhite:0.08 alpha:1];
+    sheet.view.backgroundColor = SGGraphite();
     UITextView *textView = [[UITextView alloc] initWithFrame:sheet.view.bounds];
     textView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     textView.backgroundColor = UIColor.clearColor;
@@ -118,13 +119,12 @@ static BOOL setText(UILabel *label, NSString *text) {
     textView.text = _about.text;
     [sheet.view addSubview:textView];
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:sheet];
-    nav.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    SGStyleSheetBar(nav);
     sheet.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose
                                                                                             target:sheet
                                                                                             action:@selector(sgr_closeNoteSheet)];
     UISheetPresentationController *spc = nav.sheetPresentationController;
     spc.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
-    spc.prefersGrabberVisible = YES;
     [presenter presentViewController:nav animated:YES completion:nil];
 }
 

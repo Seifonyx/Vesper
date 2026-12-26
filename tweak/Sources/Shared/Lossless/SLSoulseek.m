@@ -610,7 +610,7 @@ static NSTimeInterval slNow(void) {
     if (!answer || slGet32(&r) != 1) return @"Soulseek didn't answer the login.";
     if (!slGet8(&r)) {
         NSString *reason = slGetString(&r) ?: @"";
-        if ([reason isEqualToString:@"INVALIDPASS"]) return @"Wrong Soulseek password. Fix it in Mod Settings > Soulseek account.";
+        if ([reason isEqualToString:@"INVALIDPASS"]) return @"Wrong Soulseek password. Fix it with Soulseek at the top of Downloads.";
         if ([reason isEqualToString:@"INVALIDUSERNAME"]) return @"That Soulseek username is invalid.";
         return [NSString stringWithFormat:@"Soulseek refused the login (%@).", reason];
     }
@@ -1045,7 +1045,7 @@ static NSTimeInterval slNow(void) {
         NSString *username = SLSoulseekSavedUsername();
         NSString *password = SLSoulseekSavedPassword();
         if (!username.length || !password.length) {
-            self.failure = @"Add your Soulseek account first: Mod Settings > Soulseek account.";
+            self.failure = @"Add your Soulseek account first, with Soulseek at the top of Downloads.";
             return;
         }
         [self report:SLProgressSearching fraction:0 source:nil];

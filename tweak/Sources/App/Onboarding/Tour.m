@@ -6,7 +6,6 @@
 #import "App/Pages.h"
 
 static const CGFloat kMargin = 24;
-static const CGFloat kCardRadius = 22;
 
 #pragma mark - glass
 
@@ -25,20 +24,6 @@ static char kPaneKey;
     SGShapeGlass(pane, self.radius, self.capsule);
 }
 @end
-
-static UIButton *glassButton(NSString *title) {
-    UIButtonConfiguration *config;
-    if (@available(iOS 26.0, *)) config = [UIButtonConfiguration prominentGlassButtonConfiguration];
-    else config = [UIButtonConfiguration filledButtonConfiguration];
-    config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-    config.baseBackgroundColor = SGGreen();
-    config.baseForegroundColor = UIColor.blackColor;
-    config.contentInsets = NSDirectionalEdgeInsetsMake(15, 20, 15, 20);
-    config.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]}];
-    UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:nil];
-    button.translatesAutoresizingMaskIntoConstraints = NO;
-    return button;
-}
 
 #pragma mark - the choice
 
@@ -87,13 +72,13 @@ static UIButton *glassButton(NSString *title) {
     [text setContentCompressionResistancePriority:UILayoutPriorityDefaultHigh - 1 forAxis:UILayoutConstraintAxisHorizontal];
 
     _glass = [SGGlassView new];
-    _glass.radius = kCardRadius;
+    _glass.radius = SGCornerCard;
     _glass.userInteractionEnabled = NO;
     _glass.translatesAutoresizingMaskIntoConstraints = NO;
     self.clipsToBounds = YES;
-    self.layer.cornerRadius = kCardRadius;
+    self.layer.cornerRadius = SGCornerCard;
     self.layer.cornerCurve = kCACornerCurveContinuous;
-    self.layer.borderColor = SGGreen().CGColor;
+    self.layer.borderColor = SGStarlight().CGColor;
     [self addSubview:_glass];
     [self addSubview:row];
     [NSLayoutConstraint activateConstraints:@[
@@ -115,7 +100,7 @@ static UIButton *glassButton(NSString *title) {
     [super setSelected:selected];
     _check.image = [UIImage systemImageNamed:selected ? @"checkmark.circle.fill" : @"circle"
                            withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightRegular]];
-    _check.tintColor = selected ? SGGreen() : SGGrey();
+    _check.tintColor = selected ? SGStarlight() : SGGrey();
     self.layer.borderWidth = selected ? 2 : 0;
 }
 
@@ -158,9 +143,9 @@ static UIButton *glassButton(NSString *title) {
 // Under the cards while the redesign is picked: it is a beta, and a bug report is the way to help.
 - (UIView *)betaNote {
     UIImageView *icon = SGSymbolView(@"exclamationmark.triangle.fill", 15, UIImageSymbolWeightSemibold, 22);
-    icon.tintColor = UIColor.systemYellowColor;
+    icon.tintColor = SGQuietGrey();
     UILabel *text = [UILabel new];
-    text.text = @"The redesign is a beta. Expect occasional lags, freezes, and bugs.";
+    text.text = @"The redesign is still being worked on, so something may slip now and then.";
     text.font = [UIFont systemFontOfSize:13];
     text.textColor = SGGrey();
     text.numberOfLines = 0;
@@ -193,20 +178,20 @@ static UIButton *glassButton(NSString *title) {
 
     BOOL glass = SGRedesignAvailable();
     UILabel *heading = [UILabel new];
-    heading.text = glass ? @"Pick your look." : @"Your look.";
-    heading.font = [UIFont systemFontOfSize:30 weight:UIFontWeightBold];
+    heading.text = glass ? @"Pick your look" : @"Your look";
+    heading.font = SGDisplayFont(SGPageTitleSize);
     heading.textColor = UIColor.whiteColor;
     heading.numberOfLines = 0;
 
-    _redesigned = [[SGLookCard alloc] initWithSymbol:@"drop" title:@"Redesigned" subtitle:@"Looks like Apple Music. Better lyrics, Live Activity."];
-    _legacy = [[SGLookCard alloc] initWithSymbol:@"slider.horizontal.3" title:@"Legacy" subtitle:@"More options, still looks like Spotify."];
+    _redesigned = [[SGLookCard alloc] initWithSymbol:@"drop" title:@"Redesign" subtitle:@"Laid out like Apple Music, with lyrics that move"];
+    _legacy = [[SGLookCard alloc] initWithSymbol:@"slider.horizontal.3" title:@"Classic" subtitle:@"Looks like Spotify, with more to change"];
     for (SGLookCard *card in @[_redesigned, _legacy]) [card addTarget:self action:@selector(picked:) forControlEvents:UIControlEventTouchUpInside];
     // The first launch offers the redesign; the tour again from the Mod page shows the stored look.
     BOOL redesign = glass && (SGFlag(SGKeyOnboardingSeen, NO) ? SGRedesignedUIStored() : YES);
     _redesigned.selected = redesign;
     _legacy.selected = !redesign;
     if (!glass) {
-        [_redesigned makeUnavailable:[NSString stringWithFormat:@"Needs iOS 26. This phone runs iOS %@.", UIDevice.currentDevice.systemVersion]];
+        [_redesigned makeUnavailable:[NSString stringWithFormat:@"Needs iOS 26. This iPhone has iOS %@.", UIDevice.currentDevice.systemVersion]];
         _legacy.enabled = NO;
     }
     _beta = [self betaNote];
@@ -226,11 +211,12 @@ static UIButton *glassButton(NSString *title) {
     [scroll addSubview:column];
     [self.view addSubview:scroll];
 
-    _primary = glassButton(@"Start listening");
+    _primary = SGSheetMainButton(@"Start listening");
+    _primary.translatesAutoresizingMaskIntoConstraints = NO;
     [_primary addTarget:self action:@selector(finish) forControlEvents:UIControlEventTouchUpInside];
     UILabel *footer = [UILabel new];
-    footer.text = @"Hold Home to open settings.";
-    footer.font = [UIFont systemFontOfSize:13];
+    footer.text = @"Hold Home for Vesper's settings";
+    footer.font = SGSubtitleFont();
     footer.textColor = SGGrey();
     footer.textAlignment = NSTextAlignmentCenter;
     footer.translatesAutoresizingMaskIntoConstraints = NO;
@@ -293,10 +279,7 @@ static UIButton *glassButton(NSString *title) {
 }
 
 - (void)refresh {
-    UIButtonConfiguration *config = _primary.configuration;
-    NSString *title = self.needsRestart ? @"Restart Spotify" : @"Start listening";
-    config.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]}];
-    _primary.configuration = config;
+    SGSheetSetTitle(_primary, self.needsRestart ? @"Restart Spotify" : @"Start listening");
 }
 
 - (void)finish {

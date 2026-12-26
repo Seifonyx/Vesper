@@ -50,7 +50,7 @@ static UIImage *WebJamQRCode(NSString *text) {
     self.backgroundColor = UIColor.clearColor;
     _card = [UIView new];
     _card.backgroundColor = UIColor.whiteColor;
-    _card.layer.cornerRadius = 18;
+    _card.layer.cornerRadius = SGCornerCard;
     _card.layer.masksToBounds = YES;
     [self addSubview:_card];
     _code = [[UIImageView alloc] initWithImage:WebJamQRCode(url)];
@@ -92,12 +92,12 @@ static UIImage *WebJamQRCode(NSString *text) {
 
 - (instancetype)init {
     SGModRow *toggle = SGOptionRow(@"Web Jam",
-        @"Serve a page on this Wi-Fi while Spotify is open; the switch starts and stops it now",
+        @"Friends join from any browser on this Wi-Fi",
         SGKeyWebJam);
     SGModRow *status = SGStatRow(@"Status", ^NSString *{ return SGWebJamStatus(); });
     status.refreshOn = SGWebJamDidChangeNotification;
     SGModRow *address = SGStatRow(@"Join at", ^NSString *{
-        return SGWebJamJoinURL() ?: (SGWebJamEnabled() ? @"Waiting for Wi-Fi and the listener" : @"Turn on Web Jam first");
+        return SGWebJamJoinURL() ?: (SGWebJamEnabled() ? @"Waiting for Wi-Fi" : @"Turn on Web Jam first");
     });
     address.refreshOn = SGWebJamDidChangeNotification;
     SGModRow *queue = SGStatRow(@"Queue", ^NSString *{
@@ -127,15 +127,11 @@ static UIImage *WebJamQRCode(NSString *text) {
     }), @"safari");
     for (SGModRow *row in @[copy, share, open]) row.visible = ^BOOL { return SGWebJamJoinURL() != nil; };
     if (!(self = [super initWithTitle:@"Web Jam" intro:nil sections:@[
-        SGNotedSection(@"Guests", @[toggle],
-            @"Guests can listen and request songs or playlists in a browser on this Wi-Fi. The switch starts Local Jam "
-            @"hosting on this iPhone so their requests reach the party queue."),
+        SGNotedSection(nil, @[toggle],
+            @"They hear what you play and can ask for songs, with no account."),
         SGNotedSection(@"Address", @[status, address, copy, share, open, queue],
-            @"Scan the code or open the address in any browser on this Wi-Fi. Requests are added "
-            @"with a guest name and play as the current song ends. Playlist requests start that playlist; later requests take priority at a song boundary."),
-    ] footer:@"Anyone on this Wi-Fi with the address can listen to this iPhone’s audio, see the room and request songs or playlists; no guest account is needed. "
-              @"Song titles and covers load from Spotify over the internet. Guests tap Start listening and hear a short delay. Play on this iPhone and keep Spotify and the guest tab open. Audio is kept only in a short memory buffer. "
-              @"Turning Web Jam off closes the listener and ends hosting it started; an existing Local Jam stays running."])) return nil;
+            @"Scan the code or open the address. Requests play once the song ends."),
+    ] footer:@"Anyone on this Wi-Fi with the address can listen. Keep Spotify open and play on this iPhone; guests hear it a moment later."])) return nil;
 
     toggle.changed = ^(BOOL on) { SGWebJamSetEnabled(on); };
     return self;

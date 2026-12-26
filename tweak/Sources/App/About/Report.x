@@ -67,16 +67,18 @@ NSString *SGReportText(NSString *what, NSString *tree) {
 }
 
 - (void)viewDidLoad {
+    self.hidesBigTitle = YES;   // the pop-up's bar has it
     UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 190)];
     _card = [UIView new];
     _card.backgroundColor = SGCardBackground();
-    _card.layer.cornerRadius = 12;
+    _card.layer.cornerRadius = SGCornerCard;
     _card.layer.cornerCurve = kCACornerCurveContinuous;
     [header addSubview:_card];
     _words = [UITextView new];
     _words.backgroundColor = UIColor.clearColor;
     _words.textColor = UIColor.whiteColor;
-    _words.font = [UIFont systemFontOfSize:16];
+    _words.tintColor = SGStarlight();
+    _words.font = SGTitleFont();
     _words.delegate = self;
     _words.accessibilityLabel = @"What happened";
     _words.textContainerInset = UIEdgeInsetsMake(12, 10, 12, 10);
@@ -246,7 +248,7 @@ void SGShowReport(UIImage *screen, NSString *tree) {
     made.screen = screen;
     made.tree = tree;
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:made];
-    nav.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    SGStyleSheetBar(nav);
     UIViewController *top = SGTopController();
     if (!top) return;
     sg_sheet = nav;

@@ -48,12 +48,12 @@ static const CGFloat kCardPadding = 16, kCoverSide = 64;
 static NSArray<NSString *> *backgroundNotes(void) {
     return @[
         @"The cover, blurred and held still.",
-        @"The cover's colors, drifting slowly.",
+        @"The cover's colours, drifting slowly.",
         @"The cover itself, blurred and slowly turning. It rests while a song is paused.",
         @"The song's Canvas or the album's moving cover, else Fluid. The player's ⋯ menu switches between all the backgrounds.",
-        @"The song's sound as gentle hills in the cover's colors, over Fluid held still. They settle while a song is paused.",
-        @"The cover fades into progressively stronger blur over a dark tint sampled from its lower edge.",
-        @"A Metal field in the cover's colors: Nebula, Mosaic, Kaleido, Orbit or Smoke, moving with the song's bass and leaning with the tilt.",
+        @"The song's sound as gentle hills in the cover's colours, over Fluid held still. They settle while a song is paused.",
+        @"The cover fills the screen and fades into a blur at the bottom.",
+        @"A moving picture in the cover's colours, following the song's bass and the way you hold the iPhone.",
         @"Pure black behind the cover and controls.",
         @"A photo of your own from Photos.",
     ];
@@ -147,8 +147,8 @@ static NSArray<NSString *> *backgroundNotes(void) {
 - (void)showArtwork:(UIImage *)image identity:(NSString *)identity {
     static UIImage *placeholder;
     static UIColor *tint;
-    if (!image && (!placeholder || ![tint isEqual:SGGreen()])) {
-        tint = SGGreen();
+    if (!image && (!placeholder || ![tint isEqual:SGStarlight()])) {
+        tint = SGStarlight();
         placeholder = SGPlaceholderArtwork(tint);
     }
     _cover.image = image ?: placeholder;
@@ -160,7 +160,7 @@ static NSArray<NSString *> *backgroundNotes(void) {
 - (void)reloadTrack {
     SPTPlayerState *state = SGPlayerState();
     SGShownTrack *shown = SGShownTrackNow();
-    _title.text = shown.title ?: @"Not Playing";
+    _title.text = shown.title ?: @"Nothing playing";
     _artist.text = shown.artist ?: @"";
     _position = shown.current && state.duration > 0 ? MIN(1, MAX(0, state.position / state.duration)) : 0;
     // The clip covers the field, and the hills move over it, which then holds still, as in the player.
@@ -391,10 +391,8 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
     backgrounds.apportionsSegmentWidthsByContent = YES;
     if (!SGAudioPipelineReachable()) [backgrounds setEnabled:NO forSegmentAtIndex:SGRPlayerBackgroundVisualiser];
 
-    SGModRow *lowData = SGOptionRow(@"Download in Low Data Mode", @"Up to about 7 MB a song", SGKeyMotionLowData);
-    lowData.visible = ^BOOL { return SGRPlayerBackground() == SGRPlayerBackgroundAnimated; };
-    SGModRow *sources = SGMotionSourcesRow();
-    sources.visible = lowData.visible;
+    // Where moving covers come from, and Low Data Mode, are on the Lock Screen page, once for the whole app.
+    BOOL (^animated)(void) = ^BOOL { return SGRPlayerBackground() == SGRPlayerBackgroundAnimated; };
 
     __block __weak UITableViewController *weakPage;
     __weak SGRPlayerShowcase *weakShowcase = showcase;
@@ -415,11 +413,11 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
         if (kind == SGRPlayerBackgroundAnimated) kind = SGRPlayerAnimatedFallback();
         return kind == SGRPlayerBackgroundFluid || kind == SGRPlayerBackgroundVisualiser || kind == SGRPlayerBackgroundShader;
     };
-    SGModRow *animatedFallback = SGChoiceRow(@"Animated fallback",
-                                               @"Background shown when Canvas is unavailable or cannot play",
+    SGModRow *animatedFallback = SGChoiceRow(@"Without a moving cover",
+                                               @"What shows behind the player instead",
                                                SGRKeyPlayerAnimatedFallback,
-                                               @[@"Still", @"Colors", @"Fluid", @"Visualiser", @"Fill", @"Shader", @"Black", @"Picture"], 4);
-    animatedFallback.visible = lowData.visible;
+                                               @[@"Still", @"Colours", @"Fluid", @"Visualiser", @"Fill", @"Shader", @"Black", @"Picture"], 4);
+    animatedFallback.visible = animated;
     animatedFallback.chosen = ^(NSInteger index) {
         (void)index;
         SGRArtworkField *field = SGRPlayerField();
@@ -443,7 +441,7 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
         if (kind == SGRPlayerBackgroundAnimated) kind = SGRPlayerAnimatedFallback();
         return kind == SGRPlayerBackgroundPicture;
     };
-    SGModRow *visualizerLyrics = SGOptionRow(@"Lyrics over the visualizer", @"Keep the song's words on top of the canvas", SGKeyVisualizerLyrics);
+    SGModRow *visualizerLyrics = SGOptionRow(@"Lyrics over the visualiser", @"Keep the song's words on top", SGKeyVisualizerLyrics);
     visualizerLyrics.visible = ^BOOL { return SGRPlayerVisualiserShowing(); };
     visualizerLyrics.changed = ^(BOOL on) { SGRPlayerVisualiserUpdate(); };
     NSArray<SGLyricsProvider *> *providers = SGLyricsAllProviders();
@@ -543,24 +541,24 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
 
     NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithObjects:
         SGNotedSection(@"This song", @[lyricsBlur, lyricsSource],
-                       @"Lyrics blur and source are remembered separately for each song."),
-        SGSection(nil, @[choosePicture, visualizerLyrics, animatedFallback, sources, lowData]),
+                       @"Remembered for each song."),
+        SGSection(@"Background", @[choosePicture, visualizerLyrics, animatedFallback]),
         SGNotedSection(nil, fluid, @"Brightness above 100% can make white text harder to read. A paused song holds the "
                     @"background still. Animated and Visualiser use these where they show Fluid."),
         SGSection(nil, @[shaderStyle, shaderLibrary]),
         SGNotedSection(@"Background opacity", blur, @"Lower opacity makes each background layer more transparent. "
                     @"Canvas and lyrics sliders reduce blur strength directly; at 0% the blur is fully transparent."),
         SGNotedSection(@"Controls", @[
-                       SGSwitchRow(@"Allow auto-lock while player is open", @"When off, keep the screen awake while the player is open",
+                       SGSwitchRow(@"Let the screen lock", @"Off keeps it awake while the player is open",
                                    SGRKeyPlayerAllowAutoLock),
-                       SGSwitchRow(@"Auto-hide portrait controls", @"Bring them back with a tap after a few seconds",
+                       SGSwitchRow(@"Hide the controls over lyrics", @"After a few seconds; a tap brings them back",
                                    SGRKeyLyricsAutoHide),
                        keepTitle,
-                       SGSwitchRow(@"Auto-hide landscape controls", @"Bring them back with a tap after a few seconds",
+                       SGSwitchRow(@"Hide them on its side too", @"With the iPhone turned sideways",
                                    SGRKeyLyricsLandscapeAutoHide),
-                       SGSwitchRow(@"Loudness progress line", @"What you've heard drawn as bars, as loud as it played",
+                       SGSwitchRow(@"Loudness in the time line", @"What you've heard drawn as bars",
                                    SGRKeyPlayerTrace),
-                       SGSwitchRow(@"Lyrics card", @"A navy card at the bottom with the line being sung; tap it for the lyrics",
+                       SGSwitchRow(@"Lyrics card", @"The line being sung at the bottom; tap it for the lyrics",
                                    SGRKeyPlayerLyricsPeek),
                        SGOptionRow(@"Lyrics line under the cover", @"One line of the song as it plays", SGRKeyPlayerLyricLine),
                        SGOptionRow(@"Music app top bar", @"Grabber at the top, ⋯ beside the title", SGRKeyPlayerMusicTop),
@@ -577,9 +575,9 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
                            SGPreviewFill(CGRectMake(CGRectGetMaxX(s) - 10, y - 1, 4, 2), 0.9, 1);
                        }),
                        SGOptionRow(@"Glass queue and device panels", @"Keep the Liquid Glass background when pulled up", SGRKeyGlassSheets),
-                       SGOptionRow(@"Show Sing button", @"Karaoke control in the player lyrics", SGRKeyPlayerKaraokeButton),
-                       SGOptionRow(@"Show Translate button", @"Pronunciation and translation in the player lyrics", SGRKeyPlayerTranslateButton),
-                       SGWithPreview(SGOptionRow(@"Show volume slider", @"A slider for the volume under the controls", SGRKeyPlayerVolume), ^(CGRect s, BOOL on) {
+                       SGOptionRow(@"Sing button", @"In the player's lyrics", SGRKeyPlayerKaraokeButton),
+                       SGOptionRow(@"Translate button", @"In the player's lyrics", SGRKeyPlayerTranslateButton),
+                       SGWithPreview(SGOptionRow(@"Volume slider", @"Under the controls", SGRKeyPlayerVolume), ^(CGRect s, BOOL on) {
                            playerScreen(s);
                            SGPreviewControls(s, 0.78, YES, nil);
                            if (on) {
@@ -587,32 +585,32 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
                                SGPreviewFill(SGPreviewRect(s, 0.16, 0.9, 0.42, 0.014), 0.9, 0.5);
                            }
                        }),
-                       SGOptionRow(@"Match time slider", @"Align its width and track with song progress", SGRKeyPlayerVolumeMatchSlider),
+                       SGOptionRow(@"Volume slider as wide as the time line", nil, SGRKeyPlayerVolumeMatchSlider),
                        SGWithPreview(SGOptionRow(@"Follow the cover", @"Paints like, shuffle and repeat in the song's colour", SGRKeyPlayerFollowsCover), ^(CGRect s, BOOL on) {
                            playerScreen(s);
-                           UIColor *tint = on ? [UIColor colorWithRed:0.78 green:0.55 blue:0.66 alpha:1] : nil;
+                           UIColor *tint = on ? [UIColor colorWithRed:0.78 green:0.55 blue:0.66 alpha:1] : nil;   // style: a cover's colour, in a picture
                            SGPreviewControls(s, 0.8, YES, tint);
                            SGPreviewFillColor(SGPreviewRect(s, 0.8, 0.57, 0.1, 0.05), tint ?: [UIColor colorWithWhite:1 alpha:0.9], 1.5);
                        })],
                        @"The volume slider controls this iPhone, or the speaker while Spotify plays on another device."),
         SGNotedSection(@"Hide", @[
-                       SGWithPreview(SGHideRow(@"Shuffle button", @"Takes shuffle off the left of the controls", SGRKeyPlayerHideShuffle), ^(CGRect s, BOOL on) {
+                       SGWithPreview(SGHideRow(@"Hide shuffle", nil, SGRKeyPlayerHideShuffle), ^(CGRect s, BOOL on) {
                            playerScreen(s);
                            SGPreviewControls(s, 0.8, NO, nil);
                            CGFloat cy = s.origin.y + 0.8 * s.size.height;
                            if (!on) SGPreviewFill(CGRectMake(s.origin.x + 5, cy - 2, 6, 4), 0.9, 1);
                            SGPreviewFill(CGRectMake(CGRectGetMaxX(s) - 11, cy - 2, 6, 4), 0.35, 1);
                        }),
-                       SGWithPreview(SGHideRow(@"Repeat button", @"Takes repeat off the right of the controls", SGRKeyPlayerHideRepeat), ^(CGRect s, BOOL on) {
+                       SGWithPreview(SGHideRow(@"Hide repeat", nil, SGRKeyPlayerHideRepeat), ^(CGRect s, BOOL on) {
                            playerScreen(s);
                            SGPreviewControls(s, 0.8, NO, nil);
                            CGFloat cy = s.origin.y + 0.8 * s.size.height;
                            SGPreviewFill(CGRectMake(s.origin.x + 5, cy - 2, 6, 4), 0.35, 1);
                            if (!on) SGPreviewFill(CGRectMake(CGRectGetMaxX(s) - 11, cy - 2, 6, 4), 0.9, 1);
                        }),
-                       SGHideRow(@"Switch to video chip", @"Over the title on tracks with a music video", SGRKeyPlayerHideVideoSwitch)], nil),
+                       SGHideRow(@"Hide the video button", @"Over the title of songs with a video", SGRKeyPlayerHideVideoSwitch)], nil),
         SGNotedSection(@"Mini player", SGRNowPlayingBarRows(),
-                       @"Apple Music style moves the now playing bar in between two tabs as you scroll down."), nil];
+                       nil), nil];
     if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
         SGModRow *lyricsBeside = SGOptionRow(@"Lyrics beside the cover", @"Side by side when the player is wide enough", SGRKeyPlayerLyricsBeside);
         lyricsBeside.waitsOn = SGRKeyPlayerFullScreen;
@@ -621,8 +619,10 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
             lyricsBeside,
         ], nil)];
     }
-    [sections addObjectsFromArray:more];
-    NSString *footer = @"From the player's ⋯ menu, any background takes effect immediately. The background and opacity settings apply live.";
+    // Gestures and the other pages first, under the player's picture, then how it looks, then the rest.
+    if (more.count) [sections insertObject:more.firstObject atIndex:0];
+    if (more.count > 1) [sections addObjectsFromArray:[more subarrayWithRange:NSMakeRange(1, more.count - 1)]];
+    NSString *footer = nil;
     SGRPlayerPage *page = [[SGRPlayerPage alloc] initWithTitle:@"Player" intro:nil sections:sections footer:footer];
     weakPage = page;
     page.showcase = showcase;

@@ -236,7 +236,7 @@ static void restyleCardContent(UIView *card) {
         sg_loggedCoverTrack = [trackURI copy];
         sg_loggedShown = shown;
         SGLog(@"now playing bar: \"%@\" %@, on %lu picture(s), taken off %lu", track.trackTitle ?: @"",
-              customCover ? @"has a cover of the mod's" : @"has none of the mod's", (unsigned long)shown, (unsigned long)removed);
+              customCover ? @"has a cover of Vesper's" : @"has none of Vesper's", (unsigned long)shown, (unsigned long)removed);
     }
     // The cover is wanted and the artwork's picture is not there yet (a first play: Spotify makes it a moment later,
     // and the bar was not laid out again until the list was scrolled, so it showed grey). Tried again shortly, once

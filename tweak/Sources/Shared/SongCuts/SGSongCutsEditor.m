@@ -3,6 +3,7 @@
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
 #import "Settings/SGModPage.h"
+#import "Settings/SGVesperArt.h"
 #import "Shared/Player/PlayerState.h"
 #import "SGSongCuts.h"
 #import "SGSongCutsEditor.h"
@@ -133,7 +134,8 @@ static UILabel *label(UIFont *font, UIColor *colour) {
 }
 
 static UIButton *pill(NSString *title, NSString *symbol, BOOL primary) {
-    UIButtonConfiguration *config = primary ? [UIButtonConfiguration filledButtonConfiguration] : [UIButtonConfiguration grayButtonConfiguration];
+    if (primary) return SGSheetMainButton(title);
+    UIButtonConfiguration *config = [UIButtonConfiguration grayButtonConfiguration];
     config.title = title;
     if (symbol) {
         config.image = [UIImage systemImageNamed:symbol];
@@ -141,12 +143,8 @@ static UIButton *pill(NSString *title, NSString *symbol, BOOL primary) {
         config.preferredSymbolConfigurationForImage = [UIImageSymbolConfiguration configurationWithPointSize:14 weight:UIImageSymbolWeightSemibold];
     }
     config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-    if (primary) {
-        config.baseBackgroundColor = SGAccentMark();
-        config.baseForegroundColor = SGOnAccent();
-    } else {
-        config.baseForegroundColor = UIColor.whiteColor;
-    }
+    config.baseBackgroundColor = SGGraphiteRaised();
+    config.baseForegroundColor = UIColor.whiteColor;
     UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:nil];
     return button;
 }
@@ -160,7 +158,7 @@ static UIButton *pill(NSString *title, NSString *symbol, BOOL primary) {
     heading.text = name;
     // One line, made smaller rather than wrapped: "1:31" went over two lines between its buttons (the harness's picture,
     // 18 December 2026).
-    UILabel *time = label([UIFont monospacedDigitSystemFontOfSize:26 weight:UIFontWeightSemibold], UIColor.whiteColor);
+    UILabel *time = label([UIFont monospacedDigitSystemFontOfSize:26 weight:UIFontWeightSemibold], UIColor.whiteColor);   // style: the time, large
     time.textAlignment = NSTextAlignmentCenter;
     time.numberOfLines = 1;
     time.adjustsFontSizeToFitWidth = YES;
@@ -188,7 +186,7 @@ static UIButton *pill(NSString *title, NSString *symbol, BOOL primary) {
     for (UIView *view in @[heading, row, here]) [card addArrangedSubview:view];
     UIView *box = [UIView new];
     box.backgroundColor = SGCardBackground();
-    box.layer.cornerRadius = 18;
+    box.layer.cornerRadius = SGCornerCard;
     box.layer.cornerCurve = kCACornerCurveContinuous;
     card.translatesAutoresizingMaskIntoConstraints = NO;
     [box addSubview:card];
@@ -220,9 +218,7 @@ static UIButton *pill(NSString *title, NSString *symbol, BOOL primary) {
         [stack.trailingAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.trailingAnchor constant:-20],
     ]];
 
-    UILabel *heading = label([UIFont systemFontOfSize:26 weight:UIFontWeightBold], UIColor.whiteColor);
-    heading.text = @"Cut a part";
-    heading.accessibilityTraits = UIAccessibilityTraitHeader;
+    UILabel *heading = SGSheetTitle(@"Cut a part");
     UILabel *song = label([UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline], SGSpotifyGrey());
     song.text = _title.length ? _title : @"This song";
     UIStackView *top = [[UIStackView alloc] initWithArrangedSubviews:@[heading, song]];
@@ -276,7 +272,7 @@ static UIButton *pill(NSString *title, NSString *symbol, BOOL primary) {
     [listen.heightAnchor constraintEqualToConstant:50].active = YES;
     [stack addArrangedSubview:actions];
 
-    UILabel *savedHeading = label([UIFont systemFontOfSize:20 weight:UIFontWeightBold], UIColor.whiteColor);
+    UILabel *savedHeading = label(SGDisplayFont(SGEmptyTitleSize), UIColor.whiteColor);
     savedHeading.text = @"Cut from this song";
     savedHeading.accessibilityTraits = UIAccessibilityTraitHeader;
     [stack addArrangedSubview:savedHeading];
@@ -406,7 +402,7 @@ static UIButton *pill(NSString *title, NSString *symbol, BOOL primary) {
     [cuts enumerateObjectsUsingBlock:^(NSArray<NSNumber *> *cut, NSUInteger index, BOOL *stop) {
         UIView *row = [UIView new];
         row.backgroundColor = SGCardBackground();
-        row.layer.cornerRadius = 14;
+        row.layer.cornerRadius = SGCornerCard;
         row.layer.cornerCurve = kCACornerCurveContinuous;
         UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"scissors"]];
         icon.tintColor = SGIconColor();
@@ -459,9 +455,8 @@ BOOL SGSongCutsPresentEditor(UIViewController *presenter) {
                                                     : state.track.trackTitle;
     SGSongCutsEditor *editor = [[SGSongCutsEditor alloc] initWithURI:uri title:title duration:state.duration];
     editor.modalPresentationStyle = UIModalPresentationPageSheet;
-    UISheetPresentationController *sheet = editor.sheetPresentationController;
-    sheet.detents = @[UISheetPresentationControllerDetent.largeDetent];
-    sheet.prefersGrabberVisible = YES;
+    SGStyleSheet(editor);
+    editor.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.largeDetent];
     [presenter presentViewController:editor animated:YES completion:nil];
     SGLog(@"song cuts: the editor opened for %@ (%@ long, %lu part(s) cut)", uri, SGSongCutsTime(state.duration),
           (unsigned long)SGSongCutsFor(uri).count);
@@ -498,11 +493,12 @@ UIViewController *SGSongCutsSettingsPage(void) {
         [rows addObject:row];
     }
     if (!rows.count) {
-        SGModRow *none = SGStatRow(@"No song has parts cut", ^NSString *{ return @""; });
-        none.symbol = @"scissors";
-        [rows addObject:none];
+        SGModPage *none = [[SGModPage alloc] initWithTitle:@"Cut parts" intro:nil sections:@[] footer:nil];
+        none.footerView = SGVesperEmptyState(@"No parts cut yet", @"Open a song's options while it plays and choose Cut a part. It is skipped every time.",
+                                             UIScreen.mainScreen.bounds.size.width);
+        return none;
     }
     return [[SGModPage alloc] initWithTitle:@"Cut parts"
-        intro:@"Parts of songs you cut out, skipped every time the song plays. To cut a part, open a song's options while it plays and choose Cut a part."
-        sections:@[SGNotedSection(@"Songs", rows, @"Tap a song to put its parts back.")] footer:nil];
+        intro:@"Parts of songs you cut out, skipped every time the song plays."
+        sections:@[SGNotedSection(nil, rows, @"Tap a song to put its parts back.")] footer:nil];
 }

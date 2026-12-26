@@ -1,175 +1,104 @@
+// Screens > 3D Themes: the switch and the themes to pick from, drawn as every page of Vesper's. The things that fall and
+// float over the app are SGTheme3DOverlay's, from the Taurus 2 fork (gitlab.com/useriscoolb/taurus-3).
 #import "SGThemes3DPage.h"
 #import "SGTheme3DOverlay.h"
+#import "Core/SGCore.h"
+#import "Settings/SGPage.h"
+#import "Settings/SGPageStyle.h"
 
 static NSString *const kSG3DThemeEnabledKey = @"com.spotifyglass.taurus.theme3d.enabled";
 static NSString *const kSG3DThemeSelectedKey = @"com.spotifyglass.taurus.theme3d.selected";
-static NSString *const kSG3DToggleCellID = @"SG3DToggleCell";
-static NSString *const kSG3DThemeCellID = @"SG3DThemeCell";
 
-@interface SGThemes3DPageViewController () <UITableViewDataSource, UITableViewDelegate>
-@property (nonatomic, strong) UITableView *tableView;
-@property (nonatomic, strong) NSArray<NSString *> *themes;
-@property (nonatomic, assign) BOOL themeEnabled;
-@property (nonatomic, copy) NSString *selectedTheme;
+@interface SGThemes3DPage : SGPage
 @end
 
-@implementation SGThemes3DPageViewController
+@implementation SGThemes3DPage {
+    NSArray<NSString *> *_themes;
+    NSString *_selected;
+}
 
-- (void)viewDidLoad {
-    [super viewDidLoad];
-
+- (instancetype)init {
+    if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
     self.title = @"3D Themes";
-    self.view.backgroundColor = [UIColor blackColor];
+    _themes = [SGTheme3DOverlay availableThemeNames] ?: @[];
+    NSString *saved = [NSUserDefaults.standardUserDefaults stringForKey:kSG3DThemeSelectedKey];
+    _selected = saved.length ? saved : _themes.firstObject ?: @"Christmas";
+    return self;
+}
 
-    if (@available(iOS 13.0, *)) {
-        self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    }
+- (BOOL)themesOn {
+    return [NSUserDefaults.standardUserDefaults boolForKey:kSG3DThemeEnabledKey];
+}
 
-    NSArray<NSString *> *loadedThemes = [SGTheme3DOverlay availableThemeNames];
-    self.themes = [loadedThemes isKindOfClass:[NSArray class]] ? loadedThemes : @[];
+// Shows or takes away the theme at once; no restart is needed.
+- (void)setThemesOn:(BOOL)on {
+    [NSUserDefaults.standardUserDefaults setBool:on forKey:kSG3DThemeEnabledKey];
+    if (on) [NSUserDefaults.standardUserDefaults setObject:_selected forKey:kSG3DThemeSelectedKey];
+    if (on) [SGThemes3DMenu attachOverlayToKeyWindow];
+    else [SGThemes3DMenu detachOverlayFromKeyWindow];
+    SGLog(@"3d themes: %@, %@", on ? @"on" : @"off", _selected);
+}
 
-    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    self.themeEnabled = [defaults boolForKey:kSG3DThemeEnabledKey];
-    NSString *savedTheme = [defaults stringForKey:kSG3DThemeSelectedKey];
-    if (savedTheme.length > 0) {
-        self.selectedTheme = savedTheme;
-    } else {
-        self.selectedTheme = self.themes.firstObject ?: @"Christmas";
-    }
-
-    self.tableView = [[UITableView alloc] initWithFrame:self.view.bounds style:UITableViewStyleInsetGrouped];
-    self.tableView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    self.tableView.backgroundColor = [UIColor blackColor];
-    self.tableView.separatorColor = [UIColor colorWithWhite:0.18 alpha:1.0];
-    self.tableView.dataSource = self;
-    self.tableView.delegate = self;
-    [self.view addSubview:self.tableView];
-    [self applyThemeStylingToPage];
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    SGInsetForBars(self.tableView);
 }
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
-    [self applyThemeStylingToPage];
-    if (self.themeEnabled) {
-        [SGThemes3DMenu attachOverlayToKeyWindow];
-    }
+    if (self.themesOn) [SGThemes3DMenu attachOverlayToKeyWindow];
 }
 
-- (void)applyThemeStylingToPage {
-    UIColor *accent = [SGTheme3DOverlay accentColorForThemeNamed:self.selectedTheme];
-    UIColor *secondary = [SGTheme3DOverlay secondaryColorForThemeNamed:self.selectedTheme];
-    self.navigationController.navigationBar.tintColor = accent;
-    self.tableView.tintColor = accent;
-    self.tableView.separatorColor = [secondary colorWithAlphaComponent:0.22];
+- (void)switched:(UISwitch *)sender {
+    [self setThemesOn:sender.isOn];
+    [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:1] withRowAnimation:UITableViewRowAnimationNone];
 }
 
-- (void)toggleChanged:(UISwitch *)sender {
-    if (![sender isKindOfClass:[UISwitch class]]) return;
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)table { return 2; }
 
-    self.themeEnabled = sender.isOn;
-    [[NSUserDefaults standardUserDefaults] setBool:self.themeEnabled forKey:kSG3DThemeEnabledKey];
-
-    if (self.themeEnabled) {
-        [SGThemes3DMenu attachOverlayToKeyWindow];
-    } else {
-        [SGThemes3DMenu detachOverlayFromKeyWindow];
-    }
+- (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section {
+    return section == 0 ? 1 : (NSInteger)_themes.count;
 }
 
-#pragma mark - UITableViewDataSource
-
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-    return 2;
+- (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
+    return section == 1 ? SGSectionHeader(table, @"Theme") : nil;
 }
 
-- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
-    return section == 0 ? @"Animation" : @"Themes";
+- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
+    return section == 1 ? SGSectionHeaderHeight : CGFLOAT_MIN;
 }
 
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    if (section == 0) {
-        return 1;
-    }
-    return (NSInteger)self.themes.count;
-}
+- (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section { return CGFLOAT_MIN; }
 
-- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    UIColor *accent = [SGTheme3DOverlay accentColorForThemeNamed:self.selectedTheme];
-
-    if (indexPath.section == 0) {
-        UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:kSG3DToggleCellID];
-        UISwitch *toggle = nil;
-
-        if (!cell) {
-            cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:kSG3DToggleCellID];
-            cell.textLabel.textColor = [UIColor whiteColor];
-            cell.detailTextLabel.textColor = [UIColor lightGrayColor];
-            cell.selectionStyle = UITableViewCellSelectionStyleNone;
-
-            toggle = [[UISwitch alloc] initWithFrame:CGRectZero];
-            [toggle addTarget:self action:@selector(toggleChanged:) forControlEvents:UIControlEventValueChanged];
-            cell.accessoryView = toggle;
-        } else if ([cell.accessoryView isKindOfClass:[UISwitch class]]) {
-            toggle = (UISwitch *)cell.accessoryView;
-        }
-
-        cell.backgroundColor = [accent colorWithAlphaComponent:0.14];
-        cell.textLabel.text = @"Enable 3D Themes";
-        cell.detailTextLabel.text = nil;
-        toggle.onTintColor = accent;
-        [toggle setOn:self.themeEnabled animated:NO];
+- (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
+    if (path.section == 0) {
+        UITableViewCell *cell = SGDequeueCell(table, @"switch");
+        SGFillCell(cell, @"3D Themes", @"Things falling softly over Spotify", nil, @"snowflake");
+        UISwitch *toggle = [UISwitch new];
+        toggle.onTintColor = SGStarlight();
+        toggle.on = self.themesOn;
+        toggle.accessibilityLabel = @"3D Themes";
+        [toggle addTarget:self action:@selector(switched:) forControlEvents:UIControlEventValueChanged];
+        cell.accessoryView = toggle;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
         return cell;
     }
-
-    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:kSG3DThemeCellID];
-    if (!cell) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:kSG3DThemeCellID];
-        cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-    }
-
-    if ((NSUInteger)indexPath.row >= self.themes.count) {
-        cell.textLabel.text = @"";
-        cell.detailTextLabel.text = nil;
-        cell.accessoryType = UITableViewCellAccessoryNone;
-        return cell;
-    }
-
-    NSString *name = self.themes[(NSUInteger)indexPath.row];
-    BOOL isPicked = [name isEqualToString:self.selectedTheme];
-    UIColor *rowAccent = [SGTheme3DOverlay accentColorForThemeNamed:name];
-
-    cell.backgroundColor = isPicked ? [rowAccent colorWithAlphaComponent:0.22] : [UIColor colorWithWhite:0.10 alpha:1.0];
-    cell.textLabel.text = name;
-    cell.textLabel.textColor = isPicked ? [UIColor whiteColor] : [UIColor colorWithWhite:0.90 alpha:1.0];
-    cell.accessoryType = isPicked ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
-    cell.tintColor = rowAccent;
-    cell.detailTextLabel.text = isPicked ? @"Active" : nil;
-    cell.detailTextLabel.textColor = isPicked ? rowAccent : [UIColor lightGrayColor];
-
+    UITableViewCell *cell = SGDequeueCell(table, @"theme");
+    NSString *name = _themes[(NSUInteger)path.row];
+    BOOL chosen = [name isEqualToString:_selected] && self.themesOn;
+    SGFillCell(cell, name, nil, nil, nil);
+    cell.accessoryType = chosen ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    cell.tintColor = SGStarlight();
+    cell.accessibilityTraits = UIAccessibilityTraitButton | (chosen ? UIAccessibilityTraitSelected : 0);
     return cell;
 }
 
-#pragma mark - UITableViewDelegate
-
-- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
-    [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    if (indexPath.section != 1) return;
-    if ((NSUInteger)indexPath.row >= self.themes.count) return;
-
-    NSString *picked = self.themes[(NSUInteger)indexPath.row];
-    self.selectedTheme = picked;
-
-    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    [defaults setObject:self.selectedTheme forKey:kSG3DThemeSelectedKey];
-
-    if (!self.themeEnabled) {
-        self.themeEnabled = YES;
-        [defaults setBool:YES forKey:kSG3DThemeEnabledKey];
-    }
-
-    [self applyThemeStylingToPage];
-    [SGThemes3DMenu attachOverlayToKeyWindow];
-    [self.tableView reloadData];
+- (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
+    [table deselectRowAtIndexPath:path animated:YES];
+    if (path.section != 1) return;
+    _selected = _themes[(NSUInteger)path.row];   // picking one turns the themes on
+    [self setThemesOn:YES];
+    [table reloadData];
 }
 
 @end
@@ -177,7 +106,7 @@ static NSString *const kSG3DThemeCellID = @"SG3DThemeCell";
 @implementation SGThemes3DMenu
 
 + (UIViewController *)makePageViewController {
-    return [[SGThemes3DPageViewController alloc] init];
+    return [SGThemes3DPage new];
 }
 
 + (void)sg_runOnMain:(dispatch_block_t)block {

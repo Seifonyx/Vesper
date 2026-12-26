@@ -1,4 +1,5 @@
 // Labs: Spotify's flags for features it built and did not ship; every row forces one flag.
+#import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Flags.h"
 
@@ -23,7 +24,10 @@ static UIViewController *martiniPage(void) {
 }
 
 UIViewController *SGLabsPage(void) {
-    return [[SGModPage alloc] initWithTitle:@"Labs" intro:@"Unreleased features; some do nothing on your version." sections:@[
+    // The redesign always has it on, so its switch is the other look's.
+    SGModRow *optionsSheet = SGFlagRow(@"Options sheet", @"ios-feature-sleeptimer.use_options_sheet");
+    optionsSheet.visible = ^BOOL { return !SGRedesignedUIStored(); };
+    return [[SGModPage alloc] initWithTitle:@"Labs" intro:@"Things Spotify built and has not released. Some do nothing on your version." sections:@[
         SGSection(nil, @[
             SGWithSymbol(SGPageRow(@"AI Chat (Martini)", ^UIViewController *{ return martiniPage(); }), @"bubble.left.and.bubble.right"),
         ]),
@@ -33,11 +37,11 @@ UIViewController *SGLabsPage(void) {
         SGSection(@"Home screen widget", @[
             SGFlagRow(@"Progress bar", @"ios-widgets-widgetremoteconfig-impl.progress_bar_enabled"),
         ]),
-        SGNotedSection(@"Sleep timer", @[
+        SGSection(@"Sleep timer", @[
             SGFlagRow(@"Fade out", @"ios-feature-sleeptimer.enable_fade_out"),
             SGFlagRow(@"One minute option", @"ios-feature-sleeptimer.enable_one_minute_option"),
-            SGFlagRow(@"Options sheet", @"ios-feature-sleeptimer.use_options_sheet"),
-        ], @"Options sheet is always on in Redesigned UI."),
+            optionsSheet,
+        ]),
         SGSection(@"Player", @[
             SGFlagRow(@"Snake on the cover art", @"ios-feature-cover-art-snake.enabled"),
         ]),

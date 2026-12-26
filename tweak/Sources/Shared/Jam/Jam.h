@@ -10,7 +10,7 @@ NSString *SGJamProductStateValueForKey(NSString *key);
 BOOL SGJamForceUserCapabilities(id target);
 BOOL SGJamUsesAccountIdentity(void);
 BOOL SGJamOpenStartSheet(void);   // Spotify's own Start a Jam dialog, through its URI subtype registry
-SGModSection *SGJamSettingsSection(void);
+UIViewController *SGListenTogetherPage(void);   // Local Jam, Web Jam and Spotify's own
 extern NSNotificationName const SGJamStatusDidChangeNotification;
 NSString *SGJamLastResult(void);
 NSString *SGJamLastFailure(void);

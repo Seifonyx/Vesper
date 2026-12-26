@@ -26,7 +26,7 @@ typedef NS_ENUM(NSInteger, SGImportPhase) {
 
 - (instancetype)init {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = @"Import a Playlist";
+    self.title = @"Import a playlist";
     return self;
 }
 

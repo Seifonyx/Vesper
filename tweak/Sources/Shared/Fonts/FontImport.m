@@ -142,7 +142,7 @@ NSString *SGImportFontFiles(NSArray<NSURL *> *picked, BOOL lyricsOnly, NSDiction
     }
     if (!failure && catalogMetadata) {
         licenseURL = [fontFolder() URLByAppendingPathComponent:[prefix stringByAppendingString:@"-OFL.txt"]];
-        if (![catalogMetadata[@"licenseText"] writeToURL:licenseURL atomically:YES encoding:NSUTF8StringEncoding error:nil]) failure = @"The font license could not be saved. Your current font was kept.";
+        if (![catalogMetadata[@"licenseText"] writeToURL:licenseURL atomically:YES encoding:NSUTF8StringEncoding error:nil]) failure = @"The font's licence could not be saved. Your current font was kept.";
     }
     if (!failure) {
         for (NSURL *url in copied) {
@@ -274,7 +274,7 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontCat
 @implementation SGFontLicensePage
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Font license";
+    self.title = @"Font licence";
     self.tableView.tableHeaderView = SGNote(self.licenseText);
 }
 - (void)viewWillLayoutSubviews {
@@ -303,10 +303,10 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontCat
 // A one-face import says why bold comes out regular; otherwise the note says how to bring the bold along.
 - (void)refreshFooter {
     BOOL variable = [[NSUserDefaults.standardUserDefaults dictionaryForKey:SGKeyAppFontCatalog][@"variable"] boolValue];
-    NSString *own = variable ? @"This imported font has variable weights: one file can include regular and bold. " : self.styleCount == 1
-        ? @"A font of your own is a .ttf or .otf file from Files. This one has a single style, so bold text comes out regular. Pick all the files of a family together to keep bold. "
+    NSString *own = variable ? @"Your font has regular and bold in one file. " : self.styleCount == 1
+        ? @"Your font has a single style, so bold text comes out regular. Pick all the files of a family together to keep bold. "
         : @"A font of your own comes from Files: a .ttf or .otf file, or all the files of one family picked together, so bold and italic stay. ";
-    _footer = SGNote([own stringByAppendingString:@"Curated fonts download only when you choose Download and use, replacing your imported family. Each includes its SIL Open Font License. Text Spotify draws itself may keep its own font. Changes apply after you restart Spotify."]);
+    _footer = SGNote([own stringByAppendingString:@"More fonts download when you choose Download and use, in place of your own. A few of Spotify's words keep its font. Restart Spotify to see a new one."]);
     self.tableView.tableFooterView = _footer;
 }
 
@@ -357,7 +357,7 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontCat
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
-    return section == SGFontBuiltIn ? SGSectionGap : UITableViewAutomaticDimension;
+    return section == SGFontBuiltIn ? SGSectionGap : SGSectionHeaderHeight;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
@@ -448,7 +448,7 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontCat
 }
 
 - (void)showCatalogEntry:(SGFontCatalogEntry *)entry at:(NSIndexPath *)path {
-    NSString *message = [NSString stringWithFormat:@"%@ · %@\nSIL Open Font License 1.1\nReplaces your imported font. Restart Spotify to apply it.", entry.detail,
+    NSString *message = [NSString stringWithFormat:@"%@ · %@\nReplaces your imported font. Restart Spotify to apply it.", entry.detail,
         [NSByteCountFormatter stringFromByteCount:(int64_t)entry.byteCount countStyle:NSByteCountFormatterCountStyleFile]];
     UIAlertController *sheet = [UIAlertController alertControllerWithTitle:entry.family message:message preferredStyle:UIAlertControllerStyleActionSheet];
     __weak SGFontPage *weakPage = self;
@@ -471,12 +471,12 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontCat
         });
     }]];
     [sheet addAction:[UIAlertAction actionWithTitle:@"View source on Google Fonts" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { SGOpenURL(entry.sourceURL.absoluteString); }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Read license" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Read the licence" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         SGFontLicensePage *license = [SGFontLicensePage new];
         license.licenseText = entry.licenseText;
         SGShowPage(weakPage, license);
     }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Open license source" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { SGOpenURL(entry.licenseURL.absoluteString); }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Open the licence online" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { SGOpenURL(entry.licenseURL.absoluteString); }]];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:path];
     sheet.popoverPresentationController.sourceView = cell ?: self.tableView;

@@ -21,7 +21,7 @@ typedef NS_ENUM(NSInteger, SGArtistSection) {
 
 - (instancetype)init {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = @"Blocked Artists";
+    self.title = @"Blocked artists";
     _blocked = SGBlockedArtists();
     return self;
 }
@@ -34,6 +34,16 @@ typedef NS_ENUM(NSInteger, SGArtistSection) {
 - (void)reload {
     _blocked = SGBlockedArtists();
     [self.tableView reloadData];
+    [self showEmpty];
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    [self showEmpty];
+}
+
+- (void)showEmpty {
+    SGVesperShowEmpty(self.tableView, !_blocked.count, @"No one blocked", @"Block an artist here while one plays, and their songs are skipped.");
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)table {
@@ -42,17 +52,18 @@ typedef NS_ENUM(NSInteger, SGArtistSection) {
 
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section {
     if (section == SGArtistSectionMode) return 2;
-    if (section == SGArtistSectionList) return MAX((NSInteger)_blocked.count, 1);
+    if (section == SGArtistSectionList) return (NSInteger)_blocked.count;
     return 1;
 }
 
 - (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
     if (section == SGArtistSectionMode) return SGSectionHeader(table, @"Skip when the artist is");
-    if (section == SGArtistSectionList) return SGSectionHeader(table, @"Blocked");
+    if (section == SGArtistSectionList) return _blocked.count ? SGSectionHeader(table, @"Blocked") : nil;
     return nil;
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
+    if (section == SGArtistSectionList && !_blocked.count) return CGFLOAT_MIN;
     return section == SGArtistSectionMode || section == SGArtistSectionList ? SGSectionHeaderHeight : SGSectionGap;
 }
 
@@ -66,7 +77,7 @@ typedef NS_ENUM(NSInteger, SGArtistSection) {
         case SGArtistSectionSwitch: {
             SGFillCell(cell, @"Skip blocked artists", nil, nil, nil);
             UISwitch *toggle = [UISwitch new];
-            toggle.onTintColor = SGGreen();
+            toggle.onTintColor = SGStarlight();
             toggle.on = SGFlag(SGKeyArtistBlock, NO);
             [toggle addTarget:self action:@selector(toggled:) forControlEvents:UIControlEventValueChanged];
             cell.accessoryView = toggle;
@@ -79,7 +90,7 @@ typedef NS_ENUM(NSInteger, SGArtistSection) {
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             if (featured == SGFlag(SGKeyArtistBlockFeatured, NO)) {
                 UIImageView *tick = SGSymbolView(@"checkmark", 13, UIImageSymbolWeightSemibold, 16);
-                tick.tintColor = SGGreen();
+                tick.tintColor = SGStarlight();
                 cell.accessoryView = tick;
             }
             break;
@@ -89,11 +100,6 @@ typedef NS_ENUM(NSInteger, SGArtistSection) {
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             break;
         default:
-            SGVesperShowEmptyArt(table, !_blocked.count, @"Blocked artists");
-            if (!_blocked.count) {
-                SGFillCell(cell, @"No one yet", nil, SGGrey(), nil);
-                break;
-            }
             NSDictionary *artist = _blocked[(NSUInteger)path.row];
             SGFillCell(cell, artist[SGArtistName], artist[SGArtistURI], nil, nil);
             break;

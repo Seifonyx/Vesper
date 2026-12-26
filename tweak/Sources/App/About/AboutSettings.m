@@ -8,6 +8,8 @@
 #import "Relaunch.h"
 #import "App/Onboarding/Onboarding.h"
 #import "Shared/AutoMix/AutoMix.h"
+#import "Shared/Flags/Flags.h"
+#import "App/WhatsNew.h"
 
 static void resetAll(void) {
     SGAutoMixRestorePreferences();
@@ -25,7 +27,7 @@ static void resetAll(void) {
 
 static void confirmReset(void) {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Reset all settings?"
-                                                                  message:@"Every switch goes off, flag overrides and the tab bar layout are cleared, and Spotify restarts as it came, with the mod doing nothing until asked. Spotify's own settings are untouched."
+                                                                  message:@"Spotify restarts as it came, with every one of Vesper's settings off and your tab bar layout gone. Spotify's own settings stay."
                                                            preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"Reset and restart" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) { resetAll(); }]];
     [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
@@ -36,8 +38,8 @@ static void clearStorage(void) {
     NSURL *caches = [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
     if (!caches) {
         SGLog(@"storage: cache directory is unavailable");
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Storage could not be cleared"
-                                                                       message:@"The tweak's cache directory could not be located."
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Nothing was cleared"
+                                                                       message:@"Vesper could not find where it keeps them."
                                                                 preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
         [SGTopController() presentViewController:alert animated:YES completion:nil];
@@ -65,11 +67,11 @@ static void clearStorage(void) {
     }
 
     NSString *message = failures.count
-        ? [NSString stringWithFormat:@"Removed %lu tweak cache item(s). Some files could not be removed:\n%@\n\nSpotify downloads and Spotify-owned caches were left untouched.",
+        ? [NSString stringWithFormat:@"Removed %lu. These could not be removed:\n%@",
            (unsigned long)removed, [failures componentsJoinedByString:@"\n"]]
-        : [NSString stringWithFormat:@"Removed %lu tweak cache item(s). Spotify downloads and Spotify-owned caches were left untouched.",
+        : [NSString stringWithFormat:@"Removed %lu. Your downloads and settings stay as they were.",
            (unsigned long)removed];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:failures.count ? @"Some storage remains" : @"Storage cleared"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:failures.count ? @"Some are still here" : @"Cleared"
                                                                    message:message
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
@@ -77,10 +79,10 @@ static void clearStorage(void) {
 }
 
 static void confirmClearStorage(void) {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Clear cached files?"
-                                                                  message:@"Remove downloaded artwork, lyrics and other nonessential tweak caches. Spotify downloads, Spotify-owned caches, settings and imported files are not touched."
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Clear saved artwork and lyrics?"
+                                                                  message:@"The covers, clips, lyrics and translations Vesper keeps are removed. Your downloads, settings and imported files stay."
                                                            preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Clear caches" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:@"Clear" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
         clearStorage();
     }]];
     [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
@@ -119,53 +121,107 @@ static SGModRow *withSymbol(SGModRow *row, NSString *symbol) {
     return row;
 }
 
-// Build details, licenses, settings backup and reset.
+// For the developer's phone: test builds, the test channel and what they measure. Shown once Test builds has been on or a
+// token is kept here, or after seven taps on the version (as iOS and Android keep theirs), so nobody else meets it.
+#define SGKeyDeveloper @"spotifyglass.developer"
+
+static BOOL developer(void) {
+    if (SGFlag(SGKeyDeveloper, NO)) return YES;
+    if (!SGFlag(SGKeyUpdateTestBuilds, NO) && !SGTestChannelToken().length) return NO;
+    SGSetEnabled(SGKeyDeveloper, YES);
+    return YES;
+}
+
+static UIViewController *advancedPage(void) {
+    NSMutableArray<SGModSection *> *sections = [NSMutableArray array];
+    [sections addObject:SGSection(@"Spotify's hidden features", @[
+        withSymbol(SGPageRow(@"Labs", ^UIViewController *{ return SGLabsPage(); }), @"testtube.2"),
+        withSymbol(SGPageRow(@"All flags", ^UIViewController *{ return SGAllFlagsPage(); }), @"flag"),
+    ])];
+    [sections addObject:SGNotedSection(@"If something goes wrong",
+        [@[withSymbol(SGPageRow(@"Device logs", ^UIViewController *{ return SGDeviceLogsPage(); }), @"list.bullet.rectangle")]
+            arrayByAddingObjectsFromArray:SGCloseLogRows()], @"Kept on this iPhone. Nothing is sent unless you share it.")];
+    NSMutableArray<SGModRow *> *install = [NSMutableArray array];
+    // In LiveContainer: the folder's libraries signed again here, as its list does, for a library left unsigned.
+    if (SGCanRelaunch() && SGTweakLibraries(NO).count) {
+        [install addObject:withSymbol(SGActionRow(@"Repair Vesper and restart", @"Signs Vesper's files again, then opens Spotify", ^{
+            SGSignTweaksAndRestart(SGTweakLibraries(NO));
+        }), @"signature")];
+    }
+    [install addObject:withSymbol(SGHideRow(@"Hide the lock screen alert", @"The notice that the lock screen cannot open this copy", SGKeyHideSigningWarning), @"lock.slash")];
+    [sections addObject:SGSection(@"This install", install)];
+    if (developer()) {
+        [sections addObject:SGSection(@"For the developer", [@[
+            withSymbol(SGHideRow(@"Test builds", @"Also install builds still being tested", SGKeyUpdateTestBuilds), @"hammer"),
+            withSymbol(SGActionRow(@"Test channel token", nil, ^{ askForTestToken(); }), @"key"),
+        ] arrayByAddingObjectsFromArray:SGMeasuringRows()])];
+    }
+    return [[SGModPage alloc] initWithTitle:@"Advanced" intro:nil sections:sections footer:nil];
+}
+
+// Vesper's version, its updates, help, a backup of the settings, and what is behind it all under Advanced.
 UIViewController *SGAboutPage(void) {
     SGModRow *reset = withSymbol(SGActionRow(@"Reset all settings", nil, ^{ confirmReset(); }), @"trash");
     reset.color = SGRed();
-    SGModRow *clear = withSymbol(SGActionRow(@"Clear cached files", nil, ^{ confirmClearStorage(); }), @"externaldrive");
+    SGModRow *clear = withSymbol(SGActionRow(@"Clear saved artwork and lyrics", @"They download again as you listen", ^{ confirmClearStorage(); }), @"externaldrive");
     clear.color = SGRed();
     NSString *spotify = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"unknown";
-    NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithObject:SGSection(nil, @[
-        SGStatRow(@"Version", ^NSString *{ return @(SG_VERSION); }),
-        SGStatRow(@"Spotify", ^NSString *{ return spotify; }),
+
+    __block NSUInteger taps = 0;
+    SGModRow *version = withSymbol(SGStatActionRow(@"Version", nil, ^NSString *{ return @(SG_VERSION); }, ^{
+        if (++taps == 7 && !developer()) {
+            SGSetEnabled(SGKeyDeveloper, YES);
+            SGLog(@"about: the developer's settings are shown in Advanced");
+            UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, @"Developer settings shown in Advanced");
+        }
+    }), @"info.circle");
+    __block BOOL checking = NO;
+    SGModRow *update = withSymbol(SGStatActionRow(@"Updates", nil, ^NSString *{
+        NSString *newer = SGUpdateVersion();
+        if (newer) return [@"Install " stringByAppendingString:newer];
+        return checking ? @"Checking…" : @"Up to date";
+    }, ^{
+        if (SGUpdateVersion()) {
+            SGUpdateInstall();
+            return;
+        }
+        checking = YES;
+        __block id watch = [NSNotificationCenter.defaultCenter addObserverForName:SGUpdateCheckedNotification object:nil
+                                                                            queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            checking = NO;
+            [NSNotificationCenter.defaultCenter removeObserver:watch];
+        }];
+        SGCheckForUpdate();
+    }), @"arrow.down.circle");
+    update.refreshOn = SGUpdateCheckedNotification;
+
+    NSMutableArray<SGModSection *> *sections = [NSMutableArray array];
+    [sections addObject:SGSection(nil, @[
+        version, update,
+        withSymbol(SGActionRow(@"What's new", nil, ^{ SGShowWhatsNewAgain(); }), @"list.star"),
+        withSymbol(SGStatRow(@"Spotify", ^NSString *{ return spotify; }), @"music.note"),
     ])];
     // Send a report: the log and the setup, straight to the developer (Report.x), in place of a phone test.
-    [sections addObject:SGSection(nil, @[withSymbol(SGActionRow(@"Send a report", @"Your log and settings, so something odd can be fixed", ^{
-        SGShowReport(nil, nil);
-    }), @"paperplane")])];
+    [sections addObject:SGSection(@"Help", @[
+        withSymbol(SGActionRow(@"Send a report", @"Your log and settings, so something odd can be fixed", ^{ SGShowReport(nil, nil); }), @"paperplane"),
+        withSymbol(SGActionRow(@"Welcome tour", nil, ^{ SGShowOnboarding(); }), @"map"),
+        withSymbol(SGLinkRow(@"Taurus on Discord", @"The project Vesper is built on", SGDiscordURL), @"bubble.left.and.bubble.right"),
+    ])];
     SGModRow *appIcon = SGAppIconRow();
     if (appIcon) [sections addObject:SGSection(nil, @[withSymbol(appIcon, @"app")])];
-    [sections addObjectsFromArray:@[
-        SGSection(nil, @[
-            withSymbol(SGPageRow(@"Licenses", ^UIViewController *{ return SGLicensesPage(); }), @"doc.text"),
-            withSymbol(SGPageRow(@"Device logs", ^UIViewController *{ return SGDeviceLogsPage(); }), @"list.bullet.rectangle"),
-            withSymbol(SGActionRow(@"Welcome tour", nil, ^{ SGShowOnboarding(); }), @"map"),
-        ]),
-        SGNotedSection(nil, SGDiagnosticsRows(),
-                       @"Kept on this iPhone; nothing is sent unless you share it."),
-        SGSection(nil, @[
-            withSymbol(SGHideRow(@"Test builds", @"Also install builds still being tested, before they are released to everyone",
-                                 SGKeyUpdateTestBuilds), @"testtube.2"),
-            withSymbol(SGActionRow(@"Test channel token", @"For tests from the developer's computer without the USB cable", ^{
-                askForTestToken();
-            }), @"key"),
-        ]),
-        SGSection(nil, @[
-            withSymbol(SGActionRow(@"Export settings", nil, ^{ SGExportSettings(); }), @"square.and.arrow.up"),
-            withSymbol(SGActionRow(@"Import settings", nil, ^{ SGImportSettings(); }), @"square.and.arrow.down"),
-        ]),
-        SGSection(nil, @[clear, reset]),
-    ]];
-    // In LiveContainer: the folder's libraries signed again here, as its list does, for a library left unsigned.
-    if (SGCanRelaunch() && SGTweakLibraries(NO).count) {
-        SGModRow *sign = withSymbol(SGActionRow(@"Sign tweaks and restart",
-            @"Signs Vesper's files with LiveContainer's certificate, then opens Spotify again", ^{
-                SGSignTweaksAndRestart(SGTweakLibraries(NO));
-            }), @"signature");
-        [sections insertObject:SGSection(nil, @[sign]) atIndex:sections.count - 1];
-    }
-    SGModPage *page = [[SGModPage alloc] initWithTitle:@"Mod" intro:nil sections:sections footer:nil];
+    [sections addObject:SGSection(@"Backup", @[
+        withSymbol(SGActionRow(@"Export settings", nil, ^{ SGExportSettings(); }), @"square.and.arrow.up"),
+        withSymbol(SGActionRow(@"Import settings", nil, ^{ SGImportSettings(); }), @"square.and.arrow.down"),
+    ])];
+    [sections addObject:SGSection(nil, @[
+        withSymbol(SGPageRow(@"Advanced", ^UIViewController *{ return advancedPage(); }), @"wrench.and.screwdriver"),
+        withSymbol(SGPageRow(@"Licences", ^UIViewController *{ return SGLicensesPage(); }), @"doc.text"),
+    ])];
+    [sections addObject:SGSection(nil, @[clear, reset])];
+
+    SGModPage *page = [[SGModPage alloc] initWithTitle:@"About Vesper" intro:nil sections:sections
+        footer:@"Vesper, built on Taurus by samj, natasha and arnaupq.\nContributor: @Pulse-Ice (EeveeImmersive) · Bug fixes: @darkit\n"
+               @"Local Canvas, 8D audio, Flashlight sync and 3D Themes: Taurus 2 by useriscoolb"];
     // Vesper's pixel player over the build's details: the page is Vesper's own.
     page.headerView = SGVesperArtHeader(SGVesperArtListening, UIScreen.mainScreen.bounds.size.width);
     SGLog(@"identity: About shows Vesper's pixel player over its rows");

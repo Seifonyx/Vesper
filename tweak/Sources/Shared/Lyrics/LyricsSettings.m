@@ -13,13 +13,12 @@
 SGModSection *SGLyricsSourcesSection(BOOL namingSource) {
     SGModRow *sources = SGPageRow(@"Sources", ^UIViewController *{ return SGLyricsSourcesPage(); });
     sources.value = ^NSString *{
-        // The first one asked and how many follow it, short enough to sit beside the title.
+        // One is named; more are counted ("Musixmatch +9" told nobody anything).
         NSArray<NSString *> *order = SGLyricsOrder();
         if (!order.count) return @"Off";
-        NSString *first = SGLyricsProviderFor(order.firstObject).name;
-        return order.count == 1 ? first : [NSString stringWithFormat:@"%@ +%lu", first, (unsigned long)order.count - 1];
+        return order.count == 1 ? SGLyricsProviderFor(order.firstObject).name : [NSString stringWithFormat:@"%lu sources", (unsigned long)order.count];
     };
-    SGModRow *imported = SGPageRow(@"Imported LRC files", ^UIViewController *{ return SGImportedLRCPage(); });
+    SGModRow *imported = SGPageRow(@"Lyrics files", ^UIViewController *{ return SGImportedLRCPage(); });
     imported.value = ^NSString *{
         NSUInteger count = SGImportedLRCFiles().count;
         return count ? @(count).stringValue : @"None";
@@ -38,7 +37,7 @@ SGModSection *SGLyricsSourcesSection(BOOL namingSource) {
 }
 
 SGModRow *SGLockScreenLyricsRow(void) {
-    SGModRow *row = SGSwitchRow(@"Lock screen lyrics", @"Current line in place of the artist", SGKeyLockScreenLyrics);
+    SGModRow *row = SGWithSymbol(SGSwitchRow(@"Line under the title", @"The line being sung, in place of the artist", SGKeyLockScreenLyrics), @"text.quote");
     row.changed = ^(BOOL on) { SGLockScreenArtistLyricsChanged(on); };
     return row;
 }
@@ -51,12 +50,12 @@ SGModRow *SGLyricsTranslationLanguageRow(void) {
 
 // Only the redesign's lyrics view sweeps words.
 SGModRow *SGLyricsWordTimingRow(void) {
-    return SGOptionRow(@"Simulate word timing", @"Words light up one by one when only lines are timed", SGKeyLyricsSimulateWords);
+    return SGOptionRow(@"Word by word everywhere", @"Words light up one by one when only lines are timed", SGKeyLyricsSimulateWords);
 }
 
 // Only the redesign's lyrics view draws it, and every one there is redrawn as the switch flips.
 SGModRow *SGLyricsRomanisedRow(void) {
-    SGModRow *row = SGOptionRow(@"Romanized lyrics", @"Lines in other alphabets, again in Latin letters", SGKeyLyricsRomanised);
+    SGModRow *row = SGOptionRow(@"Romanised lyrics", @"Lines in other alphabets, again in Latin letters", SGKeyLyricsRomanised);
     row.changed = ^(BOOL on) {
         [NSNotificationCenter.defaultCenter postNotificationName:SGLyricsRomanisedDidChangeNotification object:nil];
     };

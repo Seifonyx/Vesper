@@ -11,3 +11,5 @@
 NSArray<NSString *> *SGWhatsNewHighlights(NSString *notes, NSUInteger count);
 // The sheet for `version` with `notes`, presented over the top screen. Returns it, for the harness.
 UIViewController *SGShowWhatsNew(NSString *version, NSString *notes);
+// This version's notes again (About Vesper), from the updater's store or GitHub.
+void SGShowWhatsNewAgain(void);

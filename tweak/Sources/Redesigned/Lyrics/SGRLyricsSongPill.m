@@ -22,7 +22,7 @@ static const NSInteger kMostResults = 6;
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.layer.cornerRadius = 26;
+    self.layer.cornerRadius = SGCornerCard;
     self.layer.cornerCurve = kCACornerCurveContinuous;
     self.clipsToBounds = YES;
     UIVisualEffect *effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark];
@@ -114,16 +114,17 @@ static const NSInteger kMostResults = 6;
     _playing = YES;
     _play = [UIButton buttonWithType:UIButtonTypeSystem];
     _play.tintColor = UIColor.whiteColor;
+    _play.backgroundColor = SGGraphite();
     _play.accessibilityLabel = @"Pause preview";
     [_play addTarget:self action:@selector(playTapped) forControlEvents:UIControlEventPrimaryActionTriggered];
-    [_glass.contentView addSubview:_play];
+    [self addSubview:_play];   // beside the search, not in it: inside it read as part of the field
     [self showPlayIcon];
 
     _field = [UITextField new];
     _field.textColor = UIColor.whiteColor;
-    _field.tintColor = UIColor.whiteColor;
+    _field.tintColor = SGStarlight();
     _field.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
-    _field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Search a song to preview"
+    _field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Try it on a song"
         attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:1 alpha:0.5]}];
     _field.returnKeyType = UIReturnKeySearch;
     _field.autocorrectionType = UITextAutocorrectionTypeNo;
@@ -143,10 +144,12 @@ static const NSInteger kMostResults = 6;
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat h = self.bounds.size.height;
-    _glass.frame = self.bounds;
+    CGFloat wide = MAX(0, self.bounds.size.width - h - 8);
+    _glass.frame = CGRectMake(0, 0, wide, h);
     _glass.layer.cornerRadius = h / 2;
-    _play.frame = CGRectMake(8, 0, h, h);
-    _field.frame = CGRectMake(h + 4, 0, self.bounds.size.width - h - 16, h);
+    _play.frame = CGRectMake(wide + 8, 0, h, h);
+    _play.layer.cornerRadius = h / 2;
+    _field.frame = CGRectMake(16, 0, MAX(0, wide - 28), h);
     _results.frame = self.resultsHost.bounds;
 }
 
@@ -209,7 +212,7 @@ static const NSInteger kMostResults = 6;
     NSURLComponents *url = [NSURLComponents componentsWithString:@"https://lrclib.net/api/search"];
     url.queryItems = @[[NSURLQueryItem queryItemWithName:@"q" value:query]];
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url.URL];
-    [request setValue:@"Taurus " @SG_VERSION forHTTPHeaderField:@"User-Agent"];
+    [request setValue:@"Taurus " @SG_VERSION forHTTPHeaderField:@"User-Agent"];   // style: the name LRCLIB knows it by
     request.timeoutInterval = 12;
     [_task cancel];
     NSUInteger asked = ++_asked;

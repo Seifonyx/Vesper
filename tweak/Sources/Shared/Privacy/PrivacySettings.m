@@ -3,7 +3,7 @@
 
 SGModSection *SGPrivacySection(void) {
     return SGSection(@"Privacy", @[
-        SGWithSymbol(SGSwitchRow(@"Block telemetry", @"Spotify's own events still go out, since Recents is built from them", SGKeyBlockTelemetry), @"antenna.radiowaves.left.and.right.slash"),
+        SGWithSymbol(SGSwitchRow(@"Block tracking", @"What you play still reaches Spotify, as Recents needs it", SGKeyBlockTelemetry), @"antenna.radiowaves.left.and.right.slash"),
     ]);
 }
 
@@ -17,6 +17,6 @@ SGModSection *SGPrivacyCountersSection(void) {
     [counts addObject:SGStatRow(@"Total", ^NSString *{
         return @(SGBlockedCount(nil)).stringValue;
     })];
-    [counts addObject:SGActionRow(@"Reset the telemetry counters", nil, ^{ SGResetBlocked(); })];
-    return SGSection(@"Telemetry blocked so far", counts);
+    [counts addObject:SGActionRow(@"Reset the tracking counters", nil, ^{ SGResetBlocked(); })];
+    return SGSection(@"Tracking blocked so far", counts);
 }

@@ -18,7 +18,6 @@ static void SGApply3DThemeOverlayNow(void) {
 %hook UIViewController
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
-    if ([self isKindOfClass:[SGThemes3DPageViewController class]]) return;
     SGApply3DThemeOverlayNow();
 }
 %end

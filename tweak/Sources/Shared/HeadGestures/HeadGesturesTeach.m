@@ -281,33 +281,13 @@ static BOOL headOffset(double *pitch, double *yaw) {
 }
 
 - (UIButton *)buttonTitled:(NSString *)title prominent:(BOOL)prominent action:(SEL)action {
-    UIButtonConfiguration *config;
-    if (@available(iOS 26.0, *)) config = prominent ? [UIButtonConfiguration prominentGlassButtonConfiguration] : [UIButtonConfiguration glassButtonConfiguration];
-    else config = prominent ? [UIButtonConfiguration filledButtonConfiguration] : [UIButtonConfiguration grayButtonConfiguration];
-    config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-    if (prominent) {
-        config.baseBackgroundColor = SGGreen();
-        config.baseForegroundColor = SGOnAccent();
-    } else {
-        config.baseForegroundColor = UIColor.whiteColor;
-    }
-    config.contentInsets = NSDirectionalEdgeInsetsMake(15, 20, 15, 20);
-    config.title = title;
-    config.titleTextAttributesTransformer = ^NSDictionary *(NSDictionary *attributes) {
-        NSMutableDictionary *styled = [attributes mutableCopy];
-        UIFont *font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
-        styled[NSFontAttributeName] = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleBody] scaledFontForFont:font];
-        return styled;
-    };
-    UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:nil];
+    UIButton *button = prominent ? SGSheetMainButton(title) : SGSheetPlainButton(title);
     [button addTarget:self action:action forControlEvents:UIControlEventPrimaryActionTriggered];
     return button;
 }
 
 - (void)setPrimaryTitle:(NSString *)title {
-    UIButtonConfiguration *config = _primaryButton.configuration;
-    config.title = title;
-    _primaryButton.configuration = config;
+    if (title) SGSheetSetTitle(_primaryButton, title);
     _primaryButton.hidden = title == nil;
 }
 
@@ -339,21 +319,19 @@ static BOOL headOffset(double *pitch, double *yaw) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    // iOS 26 gives a sheet its own material; before it the sheet takes the mod's page color.
-    if (@available(iOS 26.0, *)) {} else self.view.backgroundColor = SGPageBackground();
+    self.view.backgroundColor = SGGraphite();
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancel)];
 
     _dial = [SGTeachRing new];
     _dial.translatesAutoresizingMaskIntoConstraints = NO;
     UIView *progress = [self progressRow];
-    _heading = label(UIFontTextStyleTitle2, UIFontWeightBold, UIColor.whiteColor);
-    _heading.accessibilityTraits = UIAccessibilityTraitHeader;
+    _heading = SGSheetTitle(nil);
     _line = label(UIFontTextStyleBody, UIFontWeightRegular, SGGrey());
     _primaryButton = [self buttonTitled:@"Start" prominent:YES action:@selector(primary)];
     _redoButton = [self buttonTitled:@"Redo last" prominent:NO action:@selector(redo)];
-    UIStackView *buttons = [[UIStackView alloc] initWithArrangedSubviews:@[_redoButton, _primaryButton]];
+    UIStackView *buttons = [[UIStackView alloc] initWithArrangedSubviews:@[_primaryButton, _redoButton]];
     buttons.axis = UILayoutConstraintAxisVertical;
-    buttons.spacing = 12;
+    buttons.spacing = 4;
     buttons.translatesAutoresizingMaskIntoConstraints = NO;
     for (UIView *view in @[_dial, progress, _heading, _line, buttons]) [self.view addSubview:view];
 
@@ -419,7 +397,7 @@ static BOOL headOffset(double *pitch, double *yaw) {
     [UIView animateWithDuration:kFade delay:0 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionBeginFromCurrentState animations:^{
         for (NSInteger i = 0; i < kSamples; i++) {
             BOOL recording = i == landed && self->_listening;
-            self->_dots[i].backgroundColor = i < landed ? SGGreen() : recording ? [SGGreen() colorWithAlphaComponent:0.4] : [UIColor colorWithWhite:1 alpha:0.18];
+            self->_dots[i].backgroundColor = i < landed ? SGStarlight() : recording ? [SGStarlight() colorWithAlphaComponent:0.4] : [UIColor colorWithWhite:1 alpha:0.18];
         }
     } completion:nil];
     _redoButton.hidden = !_running || _finished;
@@ -548,6 +526,6 @@ void SGPresentHeadGesturesTeaching(UIViewController *owner, void (^closed)(void)
     // Outside Spotify's own stacks the sheet would take the system's appearance, light in light mode.
     nav.modalPresentationStyle = UIModalPresentationPageSheet;
     SGPresentDark(nav);
-    nav.sheetPresentationController.prefersGrabberVisible = YES;
+    SGStyleSheetBar(nav);
     [owner presentViewController:nav animated:YES completion:nil];
 }

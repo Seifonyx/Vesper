@@ -23,7 +23,7 @@ static void shareReport(UIViewController *over) {
 }
 
 static UIViewController *reportPage(void) {
-    return SGTextLogPage(@"Last Unexpected Close", ^NSString *{
+    return SGTextLogPage(@"Last unexpected close", ^NSString *{
         return SGBlackBoxLastReport() ?: @"Vesper has not closed unexpectedly since this was added.";
     });
 }
@@ -40,23 +40,27 @@ void SGOfferCloseLogOnce(void) {
     });
 }
 
-NSArray<SGModRow *> *SGDiagnosticsRows(void) {
+NSArray<SGModRow *> *SGCloseLogRows(void) {
     SGModRow *close = SGWithSymbol(SGStatActionRow(@"Last unexpected close", nil, ^NSString *{ return closeDate(); }, ^{
         UIViewController *top = SGTopController();
         UINavigationController *navigation = [top isKindOfClass:UINavigationController.class] ? (UINavigationController *)top : top.navigationController;
         if (navigation) [navigation pushViewController:reportPage() animated:YES];
         else [top presentViewController:[[UINavigationController alloc] initWithRootViewController:reportPage()] animated:YES completion:nil];
     }), @"exclamationmark.triangle");
-    SGModRow *ask = SGWithSymbol(SGSwitchRow(@"Ask after an unexpected close", @"Offers the log from just before, once, the next time Vesper opens",
+    SGModRow *ask = SGWithSymbol(SGSwitchRow(@"Ask after an unexpected close", @"Offers the log the next time Vesper opens",
                                              SGKeyBlackBoxOffer), @"bell");
+    return @[close, ask];
+}
+
+NSArray<SGModRow *> *SGMeasuringRows(void) {
     SGModRow *stutter = SGWithSymbol(SGOptionRow(@"Stutter log",
-        @"Notes in Device logs each time the screen holds still for a tenth of a second or more, and the view laid out then. Uses more battery while on",
+        @"Notes each time the screen holds still. Uses more battery",
         SGKeyStutterLog), @"waveform.path.ecg");
     stutter.changed = ^(BOOL on) {
         [NSNotificationCenter.defaultCenter postNotificationName:SGStutterLogDidChangeNotification object:nil];
     };
     SGModRow *warmup = SGWithSymbol(SGSwitchRow(@"Warm up as Vesper opens",
-        @"Gets Spotify's screens ready in the background in Vesper's first seconds, so they hold still less the first time they open. Restart to apply",
+        @"Gets Spotify's screens ready in the first seconds. Restart to apply",
         SGKeySwiftWarmup), @"flame");
-    return @[close, ask, stutter, warmup];
+    return @[stutter, warmup];
 }

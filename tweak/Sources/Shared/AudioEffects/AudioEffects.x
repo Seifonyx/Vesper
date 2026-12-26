@@ -301,7 +301,7 @@ static void applyEffect(SGDSPEngine *engine, NSString *effect) {
         double values[15];
         for (int i = 0; i < 15; i++) values[i] = gains[i].doubleValue;
         SGDSPEngineSetEqualizer(engine, on, SGDSPEqualizerFrequencies, values);
-        what = [NSString stringWithFormat:@"equalizer %@, gains %@", onOff(on), gainsText(gains)];
+        what = [NSString stringWithFormat:@"equaliser %@, gains %@", onOff(on), gainsText(gains)];
     } else if ([effect isEqualToString:SGKeyDSPGraphicEq]) {
         NSString *nodes = SGDSPString(SGKeyDSPGraphicEqNodes);
         ok = SGDSPEngineSetGraphicEq(engine, on, nodes.UTF8String, error, sizeof error);

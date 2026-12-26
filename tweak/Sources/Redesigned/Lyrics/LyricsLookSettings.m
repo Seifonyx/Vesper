@@ -32,6 +32,7 @@ static const CGFloat kChipHeight = 36, kChipGap = 8, kStripGap = 12, kStripPad =
 
 // The sheet's own glass shows through, rather than the black every page is given.
 - (void)viewDidLoad {
+    self.hidesBigTitle = YES;   // the pop-up's bar has it
     [super viewDidLoad];
     self.tableView.backgroundColor = UIColor.clearColor;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(lookChanged:) name:SGRLyricsLookDidChangeNotification object:nil];
@@ -172,7 +173,7 @@ static void presentStyleSheet(UIViewController *owner) {
         SGRSetLyricsAnimationIndex(index, sheetPage);
     });
     NSArray<NSString *> *shaders = SGRLyricsShaderNames();
-    SGModRow *shader = SGMenuRow(@"Lyrics shader", shaders, ^NSString *{ return shaders[(NSUInteger)SGRLyricsShaderIndex()]; }, ^(NSInteger index) {
+    SGModRow *shader = SGMenuRow(@"Light in the words", shaders, ^NSString *{ return shaders[(NSUInteger)SGRLyricsShaderIndex()]; }, ^(NSInteger index) {
         SGRSetLyricsShaderIndex(index, sheetPage);
     });
     SGModRow *intensity = SGSliderRow(@"Effect intensity", nil, 0, 1, 0.05, ^double { return SGRLyricsShaderOptionsNow().intensity; }, ^(double value) {
@@ -193,15 +194,13 @@ static void presentStyleSheet(UIViewController *owner) {
         SGRSetLyricsScrollSpeed(value, sheetPage);
     }, ^NSString *(double value) { return value == 1 ? @"Normal" : [NSString stringWithFormat:@"%.2g×", value]; });
     rows = [rows arrayByAddingObjectsFromArray:@[font, import, animation, fill, scroll, shader, intensity, speed]];
-    SGModRow *shareProfile = SGActionRow(@"Share effect profile", @"The lyrics effect, intensity and speed as a JSON file", ^{ [(SGRLyricsStyleSheet *)sheetPage shareEffectProfile]; });
-    SGModRow *importProfile = SGActionRow(@"Import effect profile", @"A lyrics-effect JSON file from Files", ^{ [(SGRLyricsStyleSheet *)sheetPage importEffectProfile]; });
+    SGModRow *shareProfile = SGActionRow(@"Share the effect", nil, ^{ [(SGRLyricsStyleSheet *)sheetPage shareEffectProfile]; });
+    SGModRow *importProfile = SGActionRow(@"Import an effect", @"One somebody shared from Vesper", ^{ [(SGRLyricsStyleSheet *)sheetPage importEffectProfile]; });
     SGModRow *reset = SGActionRow(@"Reset to default", @"Apple Music's look, the system font and its animation", ^{
         SGRResetLyricsLook(nil);   // the sheet and the page both read the look again
     });
-    NSString *footer = @"Blur is how much the lines away from the one sung soften. Glow and Wave are how strongly a held "
-                       @"word glows and its letters rise. 100% is Apple Music's. Font and Animation are for the lyrics only. Word fill lights each word all at once instead of sweeping through it; Line scroll is how fast the lines slide on. Wave, Glow, Bounce and Ripple move each letter as it is sung (Glow and Wave above set how much); Float lifts the whole word. Lyrics shader fills sung words with moving light: Neon color ribbons, Inferno flowing flames, Hologram prism scanlines, Chrome liquid reflections, and Blueprint a drafting grid. Classic keeps the original text. Effects stop while paused or out of view; Reduce Motion keeps their static colors. Intensity and speed affect these layers only.";
-    SGRLyricsStyleSheet *page = [[SGRLyricsStyleSheet alloc] initWithTitle:@"Lyrics Style" intro:nil
-                                                                 sections:@[SGNotedSection(nil, rows, footer), SGSection(@"Effect profiles", @[shareProfile, importProfile]),
+    SGRLyricsStyleSheet *page = [[SGRLyricsStyleSheet alloc] initWithTitle:@"Lyrics style" intro:nil
+                                                                 sections:@[SGSection(nil, rows), SGSection(@"Share this style", @[shareProfile, importProfile]),
                                                                            SGSection(nil, @[reset])] footer:nil];
     sheetPage = page;
     page.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose
@@ -210,6 +209,7 @@ static void presentStyleSheet(UIViewController *owner) {
     nav.view.backgroundColor = UIColor.clearColor;
     // Outside Spotify's own stacks the sheet would take the system's appearance, light in light mode.
     SGPresentDark(nav);
+    SGStyleSheetBar(nav);
     UISheetPresentationController *sheet = nav.sheetPresentationController;
     // As tall as the sliders, half the screen until they are measured, so the preview at the top of the page stays
     // in sight and undimmed, and its buttons live.
@@ -220,7 +220,6 @@ static void presentStyleSheet(UIViewController *owner) {
         return measured > 0 ? MIN(measured + 56, context.maximumDetentValue * 0.55) : context.maximumDetentValue * 0.5;
     }], UISheetPresentationControllerDetent.largeDetent];   // pull it up to reach Font, Animation and Reset
     sheet.largestUndimmedDetentIdentifier = fit;
-    sheet.prefersGrabberVisible = YES;
     sheet.prefersScrollingExpandsWhenScrolledToEdge = YES;
     [owner presentViewController:nav animated:YES completion:nil];
 }

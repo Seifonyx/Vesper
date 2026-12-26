@@ -86,7 +86,7 @@ NSString *SGROptionsSymbolFor(NSString *title) {
             // what is said first, whole
             @[@"^Automatic", @"arrow.triangle.branch"], @[@"^Imported LRC", @"doc.text"],
             @[@"^Blur", @"drop.halffull"], @[@"^Replace Video", @"arrow.triangle.2.circlepath"], @[@"^Remove Video", @"trash"],
-            @[@"^Still$", @"photo"], @[@"^Colors$", @"paintpalette"], @[@"^Fluid$", @"drop"], @[@"^Animated$", @"film"],
+            @[@"^Still$", @"photo"], @[@"^Colours$", @"paintpalette"], @[@"^Fluid$", @"drop"], @[@"^Animated$", @"film"],
             @[@"^Visualiser$", @"waveform"], @[@"^Fill$", @"square.fill"], @[@"^Shader$", @"circle.hexagongrid"],
             @[@"^Black$", @"circle.fill"], @[@"^Picture$", @"photo.on.rectangle"],
             // taken away

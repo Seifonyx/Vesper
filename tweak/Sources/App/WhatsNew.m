@@ -1,8 +1,8 @@
 #import "WhatsNew.h"
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
+#import "Settings/SGSheetStyle.h"
 #import "Settings/SGVesperArt.h"
-#import "Redesigned/Kit/SGRTokens.h"
 #import "App/About/About.h"
 
 #ifndef SG_VERSION
@@ -60,7 +60,7 @@ NSArray<NSString *> *SGWhatsNewHighlights(NSString *notes, NSUInteger count) {
     _version = [version copy];
     _notes = [notes copy];
     self.modalPresentationStyle = UIModalPresentationPageSheet;
-    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    SGStyleSheet(self);
     UISheetPresentationController *sheet = self.sheetPresentationController;
     // As tall as what it holds (the harness's screenshot of 13 December: at the medium height "See everything" fell
     // off the bottom), and the large height for a long note.
@@ -72,8 +72,6 @@ NSArray<NSString *> *SGWhatsNewHighlights(NSString *notes, NSUInteger count) {
             return MIN(context.maximumDetentValue, [me heightForWidth:width]);
         }];
     sheet.detents = @[fits, UISheetPresentationControllerDetent.largeDetent];
-    sheet.prefersGrabberVisible = YES;
-    sheet.preferredCornerRadius = 28;
     return self;
 }
 
@@ -87,20 +85,18 @@ static UILabel *label(UIFont *font, UIColor *color) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = [UIColor colorWithWhite:0.06 alpha:1];
+    self.view.backgroundColor = SGGraphite();
     _art = [[UIImageView alloc] initWithImage:SGVesperArtImage(SGVesperArtUpdate, 3)];
     _art.contentMode = UIViewContentModeCenter;
     _art.isAccessibilityElement = NO;
     _kicker = label([UIFont systemFontOfSize:15 weight:UIFontWeightSemibold], SGGrey());
     _kicker.text = [@"Vesper " stringByAppendingString:_version];
-    _title = label([SGRDisplayFont(UIFontTextStyleTitle1, UIFontWeightBold, UIContentSizeCategoryExtraLarge) fontWithSize:28], UIColor.whiteColor);
-    _title.text = @"What's new";
-    _title.accessibilityTraits = UIAccessibilityTraitHeader;
+    _title = SGSheetTitle(@"What's new");
     NSMutableArray<UIView *> *rows = [NSMutableArray array];
     for (NSString *line in SGWhatsNewHighlights(_notes, 3)) {
         UIView *row = [UIView new];
         UIView *dot = [UIView new];
-        dot.backgroundColor = [UIColor colorWithWhite:1 alpha:0.55];
+        dot.backgroundColor = SGStarlight();
         dot.layer.cornerRadius = 3;
         dot.tag = 1;
         UILabel *text = label([UIFont systemFontOfSize:16], UIColor.whiteColor);
@@ -113,16 +109,9 @@ static UILabel *label(UIFont *font, UIColor *color) {
         [rows addObject:row];
     }
     _rows = rows;
-    _done = [UIButton buttonWithType:UIButtonTypeCustom];
-    [_done setTitle:@"Continue" forState:UIControlStateNormal];
-    [_done setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
-    _done.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
-    _done.backgroundColor = UIColor.whiteColor;
+    _done = SGSheetMainButton(@"Continue");
     [_done addTarget:self action:@selector(close) forControlEvents:UIControlEventTouchUpInside];
-    _all = [UIButton buttonWithType:UIButtonTypeCustom];
-    [_all setTitle:@"See everything" forState:UIControlStateNormal];
-    [_all setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-    _all.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
+    _all = SGSheetPlainButton(@"See everything");
     [_all addTarget:self action:@selector(everything) forControlEvents:UIControlEventTouchUpInside];
     for (UIView *view in [@[_art, _kicker, _title] arrayByAddingObjectsFromArray:[_rows arrayByAddingObjectsFromArray:@[_done, _all]]])
         [self.view addSubview:view];
@@ -140,7 +129,7 @@ static UILabel *label(UIFont *font, UIColor *color) {
         y += ceil([text sizeThatFits:CGSizeMake(inner - 18, CGFLOAT_MAX)].height) + 12;
     }
     CGFloat bottom = self.view.window.safeAreaInsets.bottom > 0 ? self.view.window.safeAreaInsets.bottom : 34;
-    return y + 12 + 50 + 4 + 40 + bottom;
+    return y + 12 + 2 * SGSheetButtonHeight + 4 + bottom;
 }
 
 - (void)viewDidLayoutSubviews {
@@ -163,10 +152,9 @@ static UILabel *label(UIFont *font, UIColor *color) {
         y += textHeight + 12;
     }
     CGFloat bottom = self.view.safeAreaInsets.bottom > 0 ? self.view.safeAreaInsets.bottom : 16;
-    CGFloat buttonsTop = MAX(y + 12, self.view.bounds.size.height - bottom - 50 - 8 - 40);
-    _done.frame = CGRectMake(side, buttonsTop, inner, 50);
-    _done.layer.cornerRadius = 25;
-    _all.frame = CGRectMake(side, CGRectGetMaxY(_done.frame) + 4, inner, 40);
+    CGFloat buttonsTop = MAX(y + 12, self.view.bounds.size.height - bottom - 2 * SGSheetButtonHeight - 4);
+    _done.frame = CGRectMake(side, buttonsTop, inner, SGSheetButtonHeight);
+    _all.frame = CGRectMake(side, CGRectGetMaxY(_done.frame) + 4, inner, SGSheetButtonHeight);
 }
 
 - (void)close {
@@ -229,6 +217,24 @@ static void fetchNotes(NSString *version, void (^done)(NSString *notes)) {
         NSString *body = [json isKindOfClass:NSDictionary.class] && [json[@"body"] isKindOfClass:NSString.class] ? json[@"body"] : nil;
         dispatch_async(dispatch_get_main_queue(), ^{ done(body); });
     }] resume];
+}
+
+void SGShowWhatsNewAgain(void) {
+    NSString *version = @(SG_VERSION), *notes = storedNotes(version);
+    if (notes.length) {
+        SGShowWhatsNew(version, notes);
+        return;
+    }
+    fetchNotes(version, ^(NSString *fetched) {
+        if (fetched.length) {
+            SGShowWhatsNew(version, fetched);
+            return;
+        }
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"What's new is not here yet"
+            message:@"Vesper could not get this version's notes. Check your connection and try again." preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+        [SGTopController() presentViewController:alert animated:YES completion:nil];
+    });
 }
 
 static void showIfUpdated(void) {

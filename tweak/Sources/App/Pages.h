@@ -9,7 +9,7 @@ extern NSNotificationName const SGSidebarBadgeTextDidChangeNotification;
 void SGSetRedesignedUI(BOOL on);
 extern NSString *const SGRedesignedUIInfo;
 
-UIViewController *SGAppearanceSettingsPage(void);   // Colour & type for the selected look and the shared sidebar badge
+UIViewController *SGAppearanceSettingsPage(void);   // Font & icons for the look in use, and the sidebar badge
 SGModRow *SGLookRow(void);                          // the Redesigned UI switch, or "Needs iOS 26"
 UIViewController *SGPagesSettingsPage(void);        // the redesign's Playlists, Albums and Artists on one page
 UIViewController *SGPlayerSettingsPage(void);

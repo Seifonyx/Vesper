@@ -6,9 +6,9 @@
 #import "Settings/SGPage.h"
 #import "Settings/SGPageStyle.h"
 
-// Vesper's look: graphite, white text, and navy as its one colour; sky is the navy that reads on black.
-static UIColor *VSSky(void) { return [UIColor colorWithRed:0xA9 / 255.0 green:0xBF / 255.0 blue:0xF0 / 255.0 alpha:1]; }
-static UIColor *VSTile(void) { return [UIColor colorWithRed:0x1C / 255.0 green:0x24 / 255.0 blue:0x33 / 255.0 alpha:1]; }
+// Vesper's one set of colours (Settings/SGSheetStyle.h): starlight for what is on, graphite for a card or an empty cover.
+static UIColor *VSSky(void) { return SGStarlight(); }
+static UIColor *VSTile(void) { return SGGraphite(); }
 
 #pragma mark - covers
 
@@ -86,7 +86,7 @@ static NSString *vsClock(NSTimeInterval seconds) {
     _titleLabel.font = [UIFont systemFontOfSize:17];
     _titleLabel.textColor = UIColor.whiteColor;
     _detailLabel = [UILabel new];
-    _detailLabel.font = [UIFont systemFontOfSize:14];
+    _detailLabel.font = [UIFont systemFontOfSize:13];
     _detailLabel.textColor = SGGrey();
     _button = [UIButton buttonWithType:UIButtonTypeSystem];
     _button.tintColor = SGGrey();
@@ -151,7 +151,7 @@ static NSString *vsClock(NSTimeInterval seconds) {
     self.selectionStyle = UITableViewCellSelectionStyleNone;
     UIView *card = [UIView new];
     card.backgroundColor = VSTile();
-    card.layer.cornerRadius = 16;
+    card.layer.cornerRadius = SGCornerCard;
     card.layer.cornerCurve = kCACornerCurveContinuous;
     _cover = [UIImageView new];
     _cover.clipsToBounds = YES;
@@ -218,7 +218,7 @@ static NSString *vsClock(NSTimeInterval seconds) {
     _titleLabel.text = p.title;
     _detailLabel.text = p.subtitle;
     _back.hidden = _forward.hidden = p.live;
-    if (p.live) _timeLabel.text = @"LIVE";
+    if (p.live) _timeLabel.text = @"Live";
     else _timeLabel.text = p.duration > 0 ? [NSString stringWithFormat:@"%@ / %@", vsClock(p.position), vsClock(p.duration)] : vsClock(p.position);
     BOOL waiting = p.playing && p.loading;
     _play.alpha = waiting ? 0 : 1;
@@ -243,7 +243,8 @@ typedef NS_ENUM(NSInteger, VSKind) { VSKindStation, VSKindShow, VSKindEpisode };
 @interface VSListPage : SGPage <UITextFieldDelegate>
 @property (nonatomic, strong) UITextField *search;
 @property (nonatomic, copy) NSArray<NSDictionary *> *sections;   // title, items, kind (NSNumber VSKind)
-@property (nonatomic, copy) NSString *note;                     // shown when there are no rows: loading, empty, a problem
+@property (nonatomic, copy) NSString *note;                     // shown when there are no rows: loading, or a line on why
+@property (nonatomic, copy) NSString *empty;                    // what there is none of, over the note under Vesper's mark
 @property (nonatomic) BOOL wasActive;
 - (instancetype)initWithPlaceholder:(NSString *)placeholder;
 - (void)rebuild;                    // subclasses: set sections and note
@@ -263,7 +264,8 @@ typedef NS_ENUM(NSInteger, VSKind) { VSKindStation, VSKindShow, VSKindEpisode };
 }
 
 - (instancetype)initWithPlaceholder:(NSString *)placeholder {
-    if (!(self = [super initWithStyle:UITableViewStylePlain])) return nil;
+    // Grouped: in a plain list a section's heading holds at the top and floats over the stations as they scroll.
+    if (!(self = [super initWithStyle:UITableViewStyleGrouped])) return nil;
     _placeholder = placeholder;
     _sections = @[];
     return self;
@@ -278,28 +280,25 @@ typedef NS_ENUM(NSInteger, VSKind) { VSKindStation, VSKindShow, VSKindEpisode };
     [table registerClass:VSRowCell.class forCellReuseIdentifier:@"row"];
     [table registerClass:VSNowCell.class forCellReuseIdentifier:@"now"];
     if (_placeholder) {
-        UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 60)];
-        _search = [[UITextField alloc] initWithFrame:CGRectMake(16, 8, 288, 44)];
-        _search.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-        _search.attributedPlaceholder = [[NSAttributedString alloc] initWithString:_placeholder
-                                                                       attributes:@{NSForegroundColorAttributeName: SGGrey()}];
-        _search.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
-        _search.textColor = UIColor.whiteColor;
-        _search.tintColor = VSSky();
+        UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, table.bounds.size.width, 60)];
+        _search = [UITextField new];
+        SGStyleField(_search, _placeholder, @"magnifyingglass");
+        _search.accessibilityIdentifier = @"vesper.listen.search";
         _search.returnKeyType = UIReturnKeySearch;
-        _search.clearButtonMode = UITextFieldViewModeWhileEditing;
         _search.autocorrectionType = UITextAutocorrectionTypeNo;
         _search.delegate = self;
-        _search.layer.cornerRadius = 10;
-        _search.layer.cornerCurve = kCACornerCurveContinuous;
-        UIImageView *glass = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"magnifyingglass"]];
-        glass.tintColor = SGGrey();
-        glass.contentMode = UIViewContentModeCenter;
-        glass.frame = CGRectMake(0, 0, 36, 44);
-        _search.leftView = glass;
-        _search.leftViewMode = UITextFieldViewModeAlways;
         [_search addTarget:self action:@selector(searchEdited) forControlEvents:UIControlEventEditingChanged];
         [header addSubview:_search];
+        // Held to the header's sides: with sizes worked out from the list's before it had its own, the field ran off
+        // the screen's right edge (the page tour of 26 December).
+        _search.translatesAutoresizingMaskIntoConstraints = NO;
+        NSLayoutConstraint *right = [_search.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-16];
+        right.priority = UILayoutPriorityRequired - 1;
+        [NSLayoutConstraint activateConstraints:@[
+            [_search.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:16], right,
+            [_search.topAnchor constraintEqualToAnchor:header.topAnchor constant:4],
+            [_search.heightAnchor constraintEqualToConstant:44],
+        ]];
         table.tableHeaderView = header;
     }
     _wasActive = VSStreamPlayer.shared.active;
@@ -372,12 +371,13 @@ typedef NS_ENUM(NSInteger, VSKind) { VSKindStation, VSKindShow, VSKindEpisode };
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
     NSInteger index = section - self.offset;
-    if (index < 0 || index >= (NSInteger)_sections.count) return 0;
-    return [_sections[(NSUInteger)index][@"title"] length] ? 44 : 0;
+    if (index < 0 || index >= (NSInteger)_sections.count) return CGFLOAT_MIN;
+    return [_sections[(NSUInteger)index][@"title"] length] ? SGSectionHeaderHeight : CGFLOAT_MIN;
 }
 
 - (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {
     if (section != self.offset || !_note.length) return nil;
+    if (_empty.length) return SGVesperEmptyState(_empty, _note, table.bounds.size.width);
     UILabel *label = [UILabel new];
     label.text = _note;
     label.numberOfLines = 0;
@@ -396,7 +396,8 @@ typedef NS_ENUM(NSInteger, VSKind) { VSKindStation, VSKindShow, VSKindEpisode };
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
-    return section == self.offset && _note.length ? 120 : 0;
+    if (section != self.offset || !_note.length) return CGFLOAT_MIN;
+    return _empty.length ? SGVesperEmptyState(_empty, _note, table.bounds.size.width).bounds.size.height : 120;
 }
 
 - (NSDictionary *)itemAt:(NSIndexPath *)path kind:(VSKind *)kind {
@@ -427,11 +428,7 @@ typedef NS_ENUM(NSInteger, VSKind) { VSKindStation, VSKindShow, VSKindEpisode };
     __weak VSListPage *weak = self;
     if (kind == VSKindStation) {
         cell.titleLabel.text = item[@"name"];
-        NSMutableArray *bits = [NSMutableArray array];
-        if ([item[@"country"] length]) [bits addObject:item[@"country"]];
-        if ([item[@"codec"] length]) [bits addObject:[item[@"bitrate"] integerValue] > 0
-            ? [NSString stringWithFormat:@"%@ %ld kbps", item[@"codec"], (long)[item[@"bitrate"] integerValue]] : item[@"codec"]];
-        cell.detailLabel.text = [bits componentsJoinedByString:@" · "];
+        cell.detailLabel.text = [item[@"country"] length] ? item[@"country"] : @"Live radio";
         loadImage(item[@"favicon"], cell.cover, @"dot.radiowaves.left.and.right");
         BOOL favourite = VSIsFavouriteStation(item);
         [cell setButtonSymbol:favourite ? @"star.fill" : @"star" tint:favourite ? VSSky() : SGGrey()
@@ -541,12 +538,16 @@ typedef NS_ENUM(NSInteger, VSKind) { VSKindStation, VSKindShow, VSKindEpisode };
     NSMutableArray *sections = [NSMutableArray array];
     if (_query) {
         if (_results.count) [sections addObject:@{@"title": @"Stations", @"items": _results, @"kind": @(VSKindStation)}];
-        self.note = _loading ? @"Searching…" : _problem ?: (_results && !_results.count ? [NSString stringWithFormat:@"No stations called \"%@\".", _query] : nil);
+        BOOL none = !_loading && !_results.count;
+        self.empty = !none ? nil : _problem ? @"Couldn't search" : @"No stations found";
+        self.note = _loading ? @"Searching…" : none ? _problem ?: [NSString stringWithFormat:@"Nothing is called \u201c%@\u201d. Try another name.", _query] : nil;
     } else {
         NSArray *favourites = VSFavouriteStations();
         if (favourites.count) [sections addObject:@{@"title": @"Favourites", @"items": favourites, @"kind": @(VSKindStation)}];
         if (_popular.count) [sections addObject:@{@"title": @"Popular", @"items": _popular, @"kind": @(VSKindStation)}];
-        self.note = _loading && !favourites.count ? @"Loading stations…" : (!_popular.count && !favourites.count ? (_problem ?: @"No stations.") : nil);
+        BOOL none = !_loading && !_popular.count && !favourites.count;
+        self.empty = none ? @"No stations" : nil;
+        self.note = _loading && !favourites.count ? @"Loading stations…" : none ? _problem ?: @"Search for one by name." : nil;
     }
     self.sections = sections;
 }
@@ -576,27 +577,28 @@ typedef NS_ENUM(NSInteger, VSKind) { VSKindStation, VSKindShow, VSKindEpisode };
 
 - (void)viewDidLoad {
     self.title = _show[@"title"];
+    self.hidesBigTitle = YES;   // its header has the name beside the cover
     [super viewDidLoad];
     // The show's cover, name and maker, and Follow.
     UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 132)];
     UIImageView *cover = [UIImageView new];
     cover.clipsToBounds = YES;
-    cover.layer.cornerRadius = 10;
+    cover.layer.cornerRadius = SGCornerField;
     cover.backgroundColor = VSTile();
     cover.tintColor = VSSky();
     loadImage(_show[@"artwork"], cover, @"mic.fill");
     UILabel *title = [UILabel new];
     title.text = _show[@"title"];
-    title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
+    title.font = SGDisplayFont(SGEmptyTitleSize);
     title.textColor = UIColor.whiteColor;
     title.numberOfLines = 2;
     UILabel *author = [UILabel new];
     author.text = _show[@"author"];
-    author.font = [UIFont systemFontOfSize:14];
+    author.font = [UIFont systemFontOfSize:15];
     author.textColor = SGGrey();
     _follow = [UIButton buttonWithType:UIButtonTypeSystem];
-    _follow.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
-    _follow.layer.cornerRadius = 15;
+    _follow.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    _follow.layer.cornerRadius = 15;   // style: a capsule, half its height
     [_follow addTarget:self action:@selector(toggleFollow) forControlEvents:UIControlEventTouchUpInside];
     for (UIView *v in @[cover, title, author, _follow]) { v.translatesAutoresizingMaskIntoConstraints = NO; [header addSubview:v]; }
     [NSLayoutConstraint activateConstraints:@[
@@ -631,11 +633,9 @@ typedef NS_ENUM(NSInteger, VSKind) { VSKindStation, VSKindShow, VSKindEpisode };
 - (void)styleFollow {
     BOOL following = VSIsFollowedShow(_show);
     [_follow setTitle:following ? @"Following" : @"Follow" forState:UIControlStateNormal];
-    // Selected is white with dark text; otherwise an outline.
-    [_follow setTitleColor:following ? UIColor.blackColor : UIColor.whiteColor forState:UIControlStateNormal];
-    _follow.backgroundColor = following ? UIColor.whiteColor : UIColor.clearColor;
-    _follow.layer.borderWidth = following ? 0 : 1;
-    _follow.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.4].CGColor;
+    // To do is starlight, as every main button; done is graphite.
+    [_follow setTitleColor:following ? UIColor.whiteColor : SGOnStarlight() forState:UIControlStateNormal];
+    _follow.backgroundColor = following ? SGGraphiteRaised() : SGStarlight();
 }
 
 - (void)toggleFollow {
@@ -647,7 +647,9 @@ typedef NS_ENUM(NSInteger, VSKind) { VSKindStation, VSKindShow, VSKindEpisode };
 
 - (void)rebuild {
     self.sections = _episodes.count ? @[@{@"title": @"Episodes", @"items": _episodes, @"kind": @(VSKindEpisode)}] : @[];
-    self.note = _loading ? @"Loading episodes…" : (_episodes.count ? nil : _problem);
+    BOOL none = !_loading && !_episodes.count;
+    self.empty = none ? @"No episodes" : nil;
+    self.note = _loading ? @"Loading episodes…" : none ? _problem ?: @"This show has none to play." : nil;
 }
 
 - (void)open:(NSDictionary *)item kind:(VSKind)kind {
@@ -697,10 +699,13 @@ typedef NS_ENUM(NSInteger, VSKind) { VSKindStation, VSKindShow, VSKindEpisode };
     NSMutableArray *sections = [NSMutableArray array];
     if (_query) {
         if (_results.count) [sections addObject:@{@"title": @"Shows", @"items": _results, @"kind": @(VSKindShow)}];
-        self.note = _loading ? @"Searching…" : _problem ?: (_results && !_results.count ? [NSString stringWithFormat:@"No shows called \"%@\".", _query] : nil);
+        BOOL none = !_loading && !_results.count;
+        self.empty = !none ? nil : _problem ? @"Couldn't search" : @"No shows found";
+        self.note = _loading ? @"Searching…" : none ? _problem ?: [NSString stringWithFormat:@"Nothing is called \u201c%@\u201d. Try another name.", _query] : nil;
     } else {
         NSArray *follows = VSFollowedShows();
         if (follows.count) [sections addObject:@{@"title": @"Following", @"items": follows, @"kind": @(VSKindShow)}];
+        self.empty = follows.count ? nil : @"No shows yet";
         self.note = follows.count ? nil : @"Search for any show. Follow it and it stays here.";
     }
     self.sections = sections;

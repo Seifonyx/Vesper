@@ -5,6 +5,7 @@
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
+#import "Settings/SGVesperArt.h"
 #import "ListeningStats.h"
 #import "SGPlayLog.h"
 #import "Recap.h"
@@ -35,16 +36,20 @@ static SGModSection *topSection(NSString *title, NSArray<SGStatEntry *> *entries
         row.subtitle = entry.detail;
         [rows addObject:row];
     }];
-    if (!rows.count) [rows addObject:SGStatRow(@"Nothing yet", nil)];
     return SGSection(title, rows);
 }
 
 // Added up once, as the page opens: the rows hand back what was worked out then.
 static UIViewController *periodPage(NSString *title, int64_t since) {
     SGStats *stats = SGStatsSince(SGListeningLog().plays, since, 25);
+    if (!stats.plays) {   // one page saying so, rather than three empty lists and a recap of nothing
+        SGModPage *none = [[SGModPage alloc] initWithTitle:title intro:nil sections:@[] footer:nil];
+        none.footerView = SGVesperEmptyState(@"Nothing played yet", @"Songs count once they have run for 30 seconds.", UIScreen.mainScreen.bounds.size.width);
+        return none;
+    }
     NSString *time = duration(stats.ms), *plays = playsText(stats.plays);
-    SGModRow *playRecap = SGWithSymbol(SGActionRow(@"Play as recap", @"Watch this period as a shareable story", ^{
-        SGPolarPresentRecapForRange([NSString stringWithFormat:@"%@ Recap", title], title, since, 0);
+    SGModRow *playRecap = SGWithSymbol(SGActionRow(@"Play as recap", @"A story you can share", ^{
+        SGPolarPresentRecapForRange([NSString stringWithFormat:@"%@", title], title, since, 0);
     }), @"play.rectangle.fill");
     return [[SGModPage alloc] initWithTitle:title intro:nil sections:@[
         SGSection(nil, @[
@@ -52,7 +57,7 @@ static UIViewController *periodPage(NSString *title, int64_t since) {
             SGStatRow(@"Listening time", ^NSString *{ return time; }),
             SGStatRow(@"Plays", ^NSString *{ return plays; }),
         ]),
-        topSection(@"Top tracks", stats.tracks),
+        topSection(@"Top songs", stats.tracks),
         topSection(@"Top artists", stats.artists),
         topSection(@"Top albums", stats.albums),
     ] footer:nil];
@@ -100,7 +105,7 @@ static BOOL sg_importing;
             sg_importing = NO;
             [page.tableView reloadData];
             if (!files) {
-                showAlert(@"No listening history found", @"Pick the StreamingHistory_music or Streaming_History_Audio files of Spotify's data export, or the zip they came in.");
+                showAlert(@"No listening history found", @"Pick the zip Spotify sent you, or the StreamingHistory files in it.");
                 return;
             }
             NSUInteger added = [SGListeningLog() merge:plays];
@@ -127,7 +132,7 @@ static void pickExport(UITableViewController *page) {
 
 static void confirmErase(UITableViewController *page) {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Erase listening history?"
-                                                                  message:@"Every play recorded on this phone and every one imported is deleted. Spotify's own history is untouched."
+                                                                  message:@"Every play counted on this iPhone and every one imported is deleted. Spotify's own history is untouched."
                                                            preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"Erase" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
         [SGListeningLog() erase];
@@ -156,21 +161,20 @@ UIViewController *SGListeningStatsPage(void) {
                                                     ^NSString *{ return sg_importing ? @"Importing…" : nil; }, nil), @"square.and.arrow.down");
     SGModRow *erase = SGWithSymbol(SGActionRow(@"Erase listening history", nil, nil), @"trash");
     erase.color = SGRed();
-    SGModRow *playAsRecap = SGWithSymbol(SGActionRow(@"Play as recap", @"Watch your listening history as a story", ^{
-        SGPolarPresentRecapForRange(@"Monthly Recap", @"Past 30 days", (int64_t)time(NULL) - 30 * kDay, 0);
+    SGModRow *playAsRecap = SGWithSymbol(SGActionRow(@"Play as recap", @"Your past 30 days as a story", ^{
+        SGPolarPresentRecapForRange(@"Monthly recap", @"Past 30 days", (int64_t)time(NULL) - 30 * kDay, 0);
     }), @"play.rectangle.fill");
-    SGModRow *allRecaps = SGWithSymbol(SGPageRow(@"All recaps", ^UIViewController *{ return SGAllRecapsPage(); }), @"sparkles.rectangle.stack");
-    SGModRow *announceRecaps = SGSwitchRow(@"Announce recaps", @"Show when a new weekly, monthly or yearly recap is ready", SGKeyRecapAnnounce);
+    SGModRow *allRecaps = SGWithSymbol(SGPageRow(@"All recaps", ^UIViewController *{ return SGAllRecapsPage(); }), @"rectangle.stack");
+    SGModRow *announceRecaps = SGSwitchRow(@"Announce recaps", @"When a new one is ready", SGKeyRecapAnnounce);
     SGModPage *page = [[SGModPage alloc] initWithTitle:@"Listening stats" intro:nil sections:@[
-        SGNotedSection(nil, @[SGSwitchRow(@"Record plays", @"Counts what you play, on this iPhone only", SGKeyListeningStats)],
-                       @"A play counts once it has run 30 seconds, or half of a shorter track. Everything stays on this phone."),
-        SGSection(nil, periods),
-        SGNotedSection(@"Recaps", @[playAsRecap, allRecaps, announceRecaps],
-                       @"Weekly, monthly and yearly recaps play your listening as a story you can share."),
-        SGNotedSection(nil, @[
+        SGNotedSection(nil, @[SGSwitchRow(@"Count what I play", @"Kept on this iPhone only", SGKeyListeningStats)],
+                       @"A song counts once it has run for 30 seconds, or half of a shorter one."),
+        SGSection(@"What you played", periods),
+        SGSection(@"Recaps", @[playAsRecap, allRecaps, announceRecaps]),
+        SGNotedSection(@"Your history", @[
             SGStatRow(@"Plays", ^NSString *{ return [NSString stringWithFormat:@"%lu", (unsigned long)SGListeningLog().plays.count]; }),
             import,
-        ], @"In Spotify's account privacy settings, ask for your data: the account data's StreamingHistory_music files, or the extended streaming history's Streaming_History_Audio files. Pick the JSON files or the zip they came in. Plays already here are skipped."),
+        ], @"Ask Spotify for your data in your account's privacy settings. When it arrives, pick the zip here. Plays already counted are skipped."),
         SGSection(nil, @[erase]),
     ] footer:nil];
     __weak SGModPage *weakPage = page;

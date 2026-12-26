@@ -146,8 +146,13 @@ static NSString *trimmed(NSString *text) {
     return self;
 }
 
+- (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath {
+    cell.backgroundColor = SGCardBackground();
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
+    self.tableView.backgroundColor = SGPageBackground();
     _coverCell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
     _coverCell.selectionStyle = UITableViewCellSelectionStyleNone;
     UIButtonConfiguration *change = [UIButtonConfiguration plainButtonConfiguration];
@@ -157,7 +162,7 @@ static NSString *trimmed(NSString *text) {
     _coverButton.accessibilityLabel = @"Change cover";
     _coverCell.accessoryView = _coverButton;
     _coverAlbumCell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
-    _coverAlbumCell.textLabel.text = @"Apply next cover to entire album";
+    _coverAlbumCell.textLabel.text = @"Use it for the whole album";
     _coverAlbumSwitch = [UISwitch new];
     _coverAlbumSwitch.on = _coverAlbumWide;
     _coverAlbumSwitch.enabled = _albumURI.length > 0;
@@ -168,10 +173,10 @@ static NSString *trimmed(NSString *text) {
     _motionCell.selectionStyle = UITableViewCellSelectionStyleNone;
     _motionButton = [UIButton buttonWithConfiguration:change primaryAction:nil];
     _motionButton.showsMenuAsPrimaryAction = YES;
-    _motionButton.accessibilityLabel = @"Change animated artwork";
+    _motionButton.accessibilityLabel = @"Change moving cover";
     _motionCell.accessoryView = _motionButton;
     _motionAlbumCell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
-    _motionAlbumCell.textLabel.text = @"Apply next animation to entire album";
+    _motionAlbumCell.textLabel.text = @"Use it for the whole album";
     _motionAlbumSwitch = [UISwitch new];
     _motionAlbumSwitch.on = _motionAlbumWide;
     _motionAlbumSwitch.enabled = _albumURI.length > 0;
@@ -259,7 +264,7 @@ static NSString *trimmed(NSString *text) {
     self.modalInPresentation = dirty;
     BOOL restorable = self.differsFromFile || _hasStoredCover || _hasStoredMotion;
     UIListContentConfiguration *content = [UIListContentConfiguration cellConfiguration];
-    content.text = @"Restore file's info";
+    content.text = @"Put everything back";
     content.textProperties.color = restorable ? UIColor.systemRedColor : UIColor.tertiaryLabelColor;
     _restoreCell.contentConfiguration = content;
     _restoreCell.userInteractionEnabled = restorable && !_motionPreparing;
@@ -269,7 +274,7 @@ static NSString *trimmed(NSString *text) {
 - (void)showCover {
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
     content.text = @"Cover";
-    content.secondaryText = !_cover ? @"Spotify's original" : _coverChange == SGCoverPicked ? @"New picture" : @"Custom picture";
+    content.secondaryText = !_cover ? @"Spotify's original" : _coverChange == SGCoverPicked ? @"New picture" : @"Your picture";
     content.secondaryTextProperties.color = UIColor.secondaryLabelColor;
     content.image = _cover ?: [UIImage systemImageNamed:@"music.note"];
     content.imageProperties.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithTextStyle:UIFontTextStyleTitle2];
@@ -309,9 +314,9 @@ static NSString *trimmed(NSString *text) {
 }
 
 - (void)showMotion {
-    _motionCell.textLabel.text = @"Animated artwork";
+    _motionCell.textLabel.text = @"Moving cover";
     _motionCell.detailTextLabel.text = !_motion ? @"Spotify's Canvas" :
-        _motionChange == SGMotionPicked ? @"New custom video" : @"Custom video";
+        _motionChange == SGMotionPicked ? @"New video" : @"Your video";
     __weak typeof(self) weakSelf = self;
     NSMutableArray<UIMenuElement *> *items = [NSMutableArray arrayWithArray:@[
         [UIAction actionWithTitle:@"Choose video or GIF from Files" image:[UIImage systemImageNamed:@"folder"] identifier:nil handler:^(UIAction *action) {
@@ -322,7 +327,7 @@ static NSString *trimmed(NSString *text) {
         }],
     ]];
     if (_motion) {
-        UIAction *remove = [UIAction actionWithTitle:@"Remove custom artwork" image:[UIImage systemImageNamed:@"trash"] identifier:nil handler:^(UIAction *action) {
+        UIAction *remove = [UIAction actionWithTitle:@"Remove it" image:[UIImage systemImageNamed:@"trash"] identifier:nil handler:^(UIAction *action) {
             [weakSelf useMotion:nil];
         }];
         remove.attributes = UIMenuElementAttributesDestructive;
@@ -342,7 +347,7 @@ static NSString *trimmed(NSString *text) {
 - (void)showFind {
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
     content.text = _finding ? @"Looking it up…" : @"Find info online";
-    content.secondaryText = @"Names and a full-size cover from Apple Music's catalog, matched to this file's length";
+    content.secondaryText = @"Names and a full-size cover from Apple Music, matched to this song's length";
     content.secondaryTextProperties.color = UIColor.secondaryLabelColor;
     content.image = [UIImage systemImageNamed:@"magnifyingglass"];
     content.textProperties.color = self.view.tintColor ?: UIColor.systemBlueColor;
@@ -449,7 +454,7 @@ static NSString *lengthText(NSInteger seconds) {
             editor->_motionPreparing = NO;
             if (!prepared) {
                 [editor changed];
-                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't use animated artwork"
+                UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't use that one"
                     message:error.localizedDescription ?: @"The selected video could not be prepared." preferredStyle:UIAlertControllerStyleAlert];
                 [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
                 [editor presentViewController:alert animated:YES completion:nil];
@@ -494,7 +499,7 @@ static NSString *lengthText(NSInteger seconds) {
         _coverChange == SGCoverPicked ? _cover : nil, _coverChange != SGCoverKept, _coverAlbumWide,
         _motionChange == SGMotionPicked ? _motion : nil, _motionChange != SGMotionKept, _motionAlbumWide, &error);
     if (!saved) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't save edit"
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't save it"
             message:error.localizedDescription ?: @"The changes could not be saved." preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];
@@ -621,8 +626,8 @@ static NSString *lengthText(NSInteger seconds) {
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
-    if (section == 0) return @"Saved by Vesper for this song. Spotify's original file or catalog entry is not changed.";
-    if (section == 1 || section == 2) return @"Each switch controls whether the next custom upload applies to this song or every song on its Spotify album.";
+    if (section == 0) return @"Vesper keeps this for the song. The song itself is not changed.";
+    if (section == 1 || section == 2) return section == 1 ? @"On, the next cover you choose goes on every song of the album." : @"On, the next one you choose goes on every song of the album.";
     return nil;
 }
 
@@ -670,9 +675,8 @@ static void presentEditor(UIViewController *presenter, NSString *uri, NSString *
     // Outside Spotify's navigation stacks a sheet takes the system's appearance, light in light mode.
     SGPresentDark(navigation);
     navigation.presentationController.delegate = editor;
-    UISheetPresentationController *sheet = navigation.sheetPresentationController;
-    sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
-    sheet.prefersGrabberVisible = YES;
+    SGStyleSheetBar(navigation);
+    navigation.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
     [topOf(presenter) presentViewController:navigation animated:YES completion:nil];
 }
 

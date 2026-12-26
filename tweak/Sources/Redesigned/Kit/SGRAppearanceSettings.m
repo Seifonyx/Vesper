@@ -36,20 +36,20 @@ static void chooseAccent(void) {
 
 // The redesign's rows of the Appearance card (App/Pages.m). AMOLED has no row: the redesign is always black.
 NSArray<SGModRow *> *SGRAppearanceRows(void) {
-    SGModRow *profile = SGSwitchRow(@"Show profile photo", @"Show the profile photo at the top left",
+    SGModRow *profile = SGSwitchRow(@"Profile photo", @"At the top left of each tab",
                                     SGRKeyNavbarProfilePhoto);
     profile.changed = ^(BOOL on) {
         SGRNavbarRefreshProfilePhotos();
         SGRHomeProfilePhotoPreferenceChanged();
     };
-    SGModRow *gradient = SGSwitchRow(@"Bottom navbar gradient", @"Show the black fade behind the bottom of the glass tab bar",
+    SGModRow *gradient = SGSwitchRow(@"Fade behind the tab bar", @"Darkens the page under the glass",
                                      SGRKeyNavbarBottomGradient);
     gradient.changed = ^(BOOL on) { SGRSetTabBarGradientVisible(on); };
     SGModRow *autoAccent = SGOptionRow(@"Automatic accent colour", @"Follows the page or song cover", SGRKeyAccentAuto);
-    SGModRow *playingSign = SGSwitchRow(@"Vesper's playing sign", @"Vesper's mark, its wave moving, beside what's playing",
+    SGModRow *playingSign = SGSwitchRow(@"Vesper's playing sign", @"Its wave moves beside the song that's on",
                                         @"spotifyglass.redesign.playingsign");
     SGModRow *prettier = SGSwitchRow(@"Prettier icons", @"Apple Music style explicit badge", SGRKeyPrettierIcons);
-    SGModRow *explicitMark = SGHideRow(@"Explicit mark", @"The E badge next to explicit tracks", SGKeyHideExplicit);
+    SGModRow *explicitMark = SGHideRow(@"Explicit mark", @"The E beside explicit songs", SGKeyHideExplicit);
     return @[
         profile,
         gradient,

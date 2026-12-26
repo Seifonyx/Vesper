@@ -126,7 +126,9 @@ void SGMotionPoster(NSURL *file, void (^done)(UIImage *poster));
 
 // Settings: what the lock screen shows, the lyrics' style and Low Data Mode; below iOS 26 the one row
 // SGLockScreenArtworkNeedsRow, which says the setting needs iOS 26 and, tapped, why.
-NSArray *SGLockScreenMotionRows(void);
+NSArray *SGLockScreenMotionRows(void);        // what fills the lock screen
+NSArray *SGLockScreenMovingRows(void);        // where moving artwork comes from; the player takes it from the same
+NSArray *SGLockScreenLyricsViewRows(void);    // the lyrics on it
 SGModRow *SGLockScreenArtworkNeedsRow(void);
 SGModRow *SGLockScreenStarViewsRow(void);
 

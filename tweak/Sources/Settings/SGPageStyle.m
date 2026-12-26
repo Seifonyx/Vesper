@@ -1,4 +1,5 @@
 #import "SGPageStyle.h"
+#import "SGSheetStyle.h"
 #import "SGRestartBar.h"
 #import "Core/SGCore.h"
 
@@ -6,7 +7,7 @@ static UIFont *sg_titleFont, *sg_subtitleFont;
 
 // TaurusX's look: the system's own type at reading sizes (rows 16, notes 13), quiet greys, monochrome line icons.
 // Spotify's 13pt list fonts are no longer taken over (SGAdoptFonts only notes them).
-UIColor *SGGrey(void) { return [UIColor colorWithRed:0x8E / 255.0 green:0x8E / 255.0 blue:0x96 / 255.0 alpha:1]; }
+UIColor *SGGrey(void) { return SGQuietGrey(); }
 UIColor *SGIconColor(void) { return [UIColor colorWithRed:0xD1 / 255.0 green:0xD1 / 255.0 blue:0xD6 / 255.0 alpha:1]; }
 UIColor *SGChevronColor(void) { return [UIColor colorWithRed:0x5A / 255.0 green:0x5A / 255.0 blue:0x62 / 255.0 alpha:1]; }
 UIFont *SGTitleFont(void) { return [UIFont systemFontOfSize:16 weight:UIFontWeightMedium]; }
@@ -63,12 +64,14 @@ CGFloat SGBarsHeight(UIView *view) {
 }
 
 void SGInsetForBars(UITableView *table) {
+    // Called at every layout of a page, so at every frame of a scroll: the bars don't move under the finger.
+    if (table.dragging || table.decelerating) return;
     CGFloat bottom = MAX(0, barsHeight(table) - table.safeAreaInsets.bottom) + SGRestartBarRoom();
     if (table.contentInset.bottom == bottom) return;
     UIEdgeInsets inset = table.contentInset;
     inset.bottom = bottom;
     table.contentInset = inset;
-    table.verticalScrollIndicatorInsets = inset;
+    table.verticalScrollIndicatorInsets = UIEdgeInsetsMake(0, 0, bottom, 0);
 }
 
 static NSString *const kAmoledKey = @"spotifyglass.amoled";
@@ -87,16 +90,17 @@ UIColor *SGOnAccent(void) {
     CGFloat r, g, b, a;
     if (![SGGreen() getRed:&r green:&g blue:&b alpha:&a]) return UIColor.whiteColor;
     CGFloat luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    return luma > 0.6 ? UIColor.blackColor : UIColor.whiteColor;
+    return luma > 0.45 ? SGOnStarlight() : UIColor.whiteColor;
 }
 UIColor *SGRed(void) { return [UIColor colorWithRed:0xF1 / 255.0 green:0x5E / 255.0 blue:0x6B / 255.0 alpha:1]; }
-UIColor *SGDiscordColor(void) { return [UIColor colorWithRed:0x58 / 255.0 green:0x65 / 255.0 blue:0xF2 / 255.0 alpha:1]; }
-// A near black page (true black with AMOLED on) and one card grey, a touch cool, on both.
+// A near black page (true black with AMOLED on). SGRAmoled.x paints every grey this dark black in the redesign.
 UIColor *SGPageBackground(void) {
     return SGFlag(kAmoledKey, NO) ? UIColor.blackColor
                                   : [UIColor colorWithRed:0x0B / 255.0 green:0x0B / 255.0 blue:0x0E / 255.0 alpha:1];
 }
-UIColor *SGCardBackground(void) { return [UIColor colorWithRed:0x17 / 255.0 green:0x17 / 255.0 blue:0x1C / 255.0 alpha:1]; }
+// Graphite, the same card in both looks. It was #17171C, which SGRAmoled.x takes for one of Spotify's near blacks and
+// paints black: in the redesign no card of Vesper's settings showed, only its rows (the page tour of 26 December).
+UIColor *SGCardBackground(void) { return SGGraphite(); }
 
 static UIImage *drawTile(NSString *symbol);
 
@@ -160,16 +164,33 @@ void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UICo
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
 }
 
+// A heading is laid out by hand, so it says its own height: a page that leaves the height to the table got a heading
+// of none, over its first row ("Asked in this order", "Files", "More fonts": the page tour of 26 December).
+@interface SGHeadingView : UIView
+@end
+
+@implementation SGHeadingView
+- (CGSize)systemLayoutSizeFittingSize:(CGSize)size withHorizontalFittingPriority:(UILayoutPriority)horizontal verticalFittingPriority:(UILayoutPriority)vertical {
+    return CGSizeMake(size.width, SGSectionHeaderHeight);
+}
+- (CGSize)systemLayoutSizeFittingSize:(CGSize)size {
+    return CGSizeMake(size.width, SGSectionHeaderHeight);
+}
+- (CGSize)sizeThatFits:(CGSize)size {
+    return CGSizeMake(size.width, SGSectionHeaderHeight);
+}
+@end
+
 UIView *SGSectionHeader(UITableView *table, NSString *title) {
     UILabel *label = [UILabel new];
     label.text = title;
     label.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
     label.textColor = SGGrey();
     // Over the card's text, which an inset grouped table starts at its layout margin plus the cell's 16.
-    CGFloat inset = (table.style == UITableViewStyleInsetGrouped ? table.layoutMargins.left : 0) + 4;
+    CGFloat inset = (table.style == UITableViewStyleInsetGrouped ? table.layoutMargins.left : 16) + 4;
     label.frame = CGRectMake(inset, 22, table.bounds.size.width - 2 * inset, 16);
     label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, table.bounds.size.width, SGSectionHeaderHeight)];
+    UIView *header = [[SGHeadingView alloc] initWithFrame:CGRectMake(0, 0, table.bounds.size.width, SGSectionHeaderHeight)];
     [header addSubview:label];
     return header;
 }
@@ -206,6 +227,25 @@ CGFloat SGSectionFooterHeight(UITableView *table, NSString *text) {
 UITableViewCell *SGDequeueCell(UITableView *table, NSString *identifier) {
     return [table dequeueReusableCellWithIdentifier:identifier]
         ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:identifier];
+}
+
+void SGStyleField(UITextField *field, NSString *placeholder, NSString *symbol) {
+    field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:placeholder ?: @""
+                                                                  attributes:@{NSForegroundColorAttributeName: SGQuietGrey()}];
+    field.font = [UIFont systemFontOfSize:17];
+    field.textColor = UIColor.whiteColor;
+    field.tintColor = SGStarlight();
+    field.backgroundColor = SGGraphite();
+    field.layer.cornerRadius = SGCornerField;
+    field.layer.cornerCurve = kCACornerCurveContinuous;
+    field.clearButtonMode = UITextFieldViewModeWhileEditing;
+    UIImageView *mark = [[UIImageView alloc] initWithImage:symbol ? [UIImage systemImageNamed:symbol] : nil];
+    mark.tintColor = SGQuietGrey();
+    mark.contentMode = UIViewContentModeCenter;
+    [mark.widthAnchor constraintEqualToConstant:symbol ? 40 : 14].active = YES;
+    [mark.heightAnchor constraintEqualToConstant:44].active = YES;
+    field.leftView = mark;
+    field.leftViewMode = UITextFieldViewModeAlways;
 }
 
 static CGFloat brightness(UIColor *color) {

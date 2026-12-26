@@ -226,15 +226,9 @@ static NSString *formatRecapMinutes(int64_t ms) {
 - (void)showSlide:(NSInteger)index animated:(BOOL)animated {
     _slideIndex = index;
     _slideProgress = 0;
-    NSArray<NSArray *> *palettes = @[
-        @[(id)[UIColor colorWithRed:0.18 green:0.10 blue:0.42 alpha:1].CGColor, (id)[UIColor colorWithRed:0.05 green:0.05 blue:0.12 alpha:1].CGColor],
-        @[(id)[UIColor colorWithRed:0.45 green:0.12 blue:0.28 alpha:1].CGColor, (id)[UIColor colorWithRed:0.08 green:0.04 blue:0.08 alpha:1].CGColor],
-        @[(id)[UIColor colorWithRed:0.10 green:0.36 blue:0.32 alpha:1].CGColor, (id)[UIColor colorWithRed:0.04 green:0.09 blue:0.09 alpha:1].CGColor],
-        @[(id)[UIColor colorWithRed:0.44 green:0.24 blue:0.08 alpha:1].CGColor, (id)[UIColor colorWithRed:0.09 green:0.06 blue:0.03 alpha:1].CGColor],
-        @[(id)[UIColor colorWithRed:0.12 green:0.24 blue:0.48 alpha:1].CGColor, (id)[UIColor colorWithRed:0.04 green:0.07 blue:0.14 alpha:1].CGColor],
-        @[(id)[UIColor colorWithRed:0.22 green:0.14 blue:0.38 alpha:1].CGColor, (id)[UIColor colorWithRed:0.05 green:0.04 blue:0.09 alpha:1].CGColor],
-    ];
-    _bgGradient.colors = palettes[(NSUInteger)(index % palettes.count)];
+    // One navy into Vesper's black, on every slide.
+    _bgGradient.colors = @[(id)[UIColor colorWithRed:0x1A / 255.0 green:0x26 / 255.0 blue:0x4A / 255.0 alpha:1].CGColor,
+                           (id)[UIColor colorWithRed:0x0B / 255.0 green:0x0D / 255.0 blue:0x14 / 255.0 alpha:1].CGColor];
     [self rebuildSlideContent];
     [self layoutProgress];
 }
@@ -242,7 +236,8 @@ static NSString *formatRecapMinutes(int64_t ms) {
 static UILabel *makeLabel(NSString *text, CGFloat size, UIFontWeight weight, UIColor *color, CGRect frame) {
     UILabel *l = [[UILabel alloc] initWithFrame:frame];
     l.text = text;
-    l.font = [UIFont systemFontOfSize:size weight:weight];
+    // The slides' titles are in Vesper's lettering, the figures and names in the system's.
+    l.font = weight == UIFontWeightHeavy ? SGDisplayFont(size) : [UIFont systemFontOfSize:size weight:weight];
     l.textColor = color;
     l.numberOfLines = 0;
     return l;
@@ -253,14 +248,14 @@ static UILabel *makeLabel(NSString *text, CGFloat size, UIFontWeight weight, UIC
     CGFloat w = _cardContainer.bounds.size.width;
     if (w <= 0) return;
 
-    [_cardContainer addSubview:makeLabel(_recap.title.uppercaseString, 13, UIFontWeightBold, [UIColor colorWithWhite:1 alpha:0.65], CGRectMake(0, 0, w, 18))];
+    [_cardContainer addSubview:makeLabel(_recap.title, 15, UIFontWeightBold, [UIColor colorWithWhite:1 alpha:0.65], CGRectMake(0, 0, w, 18))];
     if (_recap.subtitle.length) {
         [_cardContainer addSubview:makeLabel(_recap.subtitle, 15, UIFontWeightMedium, [UIColor colorWithWhite:1 alpha:0.5], CGRectMake(0, 20, w, 20))];
     }
 
     if (_slideIndex == 0) {
-        [_cardContainer addSubview:makeLabel(@"Your Listening Recap", 34, UIFontWeightHeavy, UIColor.whiteColor, CGRectMake(0, 60, w, 84))];
-        [_cardContainer addSubview:makeLabel(formatRecapMinutes(_recap.totalMs), 44, UIFontWeightBlack, SGGreen(), CGRectMake(0, 170, w, 54))];
+        [_cardContainer addSubview:makeLabel(@"What you listened to", 34, UIFontWeightHeavy, UIColor.whiteColor, CGRectMake(0, 60, w, 84))];
+        [_cardContainer addSubview:makeLabel(formatRecapMinutes(_recap.totalMs), 44, UIFontWeightBlack, SGStarlight(), CGRectMake(0, 170, w, 54))];
         [_cardContainer addSubview:makeLabel(@"Total listening time", 16, UIFontWeightMedium, [UIColor colorWithWhite:1 alpha:0.7], CGRectMake(0, 226, w, 22))];
 
         NSString *summary = [NSString stringWithFormat:@"%lu plays  •  %lu songs  •  %lu artists  •  %lu active days",
@@ -269,20 +264,20 @@ static UILabel *makeLabel(NSString *text, CGFloat size, UIFontWeight weight, UIC
         [_cardContainer addSubview:makeLabel(summary, 16, UIFontWeightSemibold, [UIColor colorWithWhite:1 alpha:0.88], CGRectMake(0, 280, w, 50))];
     } else if (_slideIndex == 1) {
         SGStatEntry *top = _recap.topTracks.firstObject;
-        [_cardContainer addSubview:makeLabel(@"Your #1 Song", 28, UIFontWeightBold, [UIColor colorWithWhite:1 alpha:0.8], CGRectMake(0, 60, w, 36))];
+        [_cardContainer addSubview:makeLabel(@"Your top song", 28, UIFontWeightBold, [UIColor colorWithWhite:1 alpha:0.8], CGRectMake(0, 60, w, 36))];
         [_cardContainer addSubview:makeLabel(top.name ?: @"No songs yet", 36, UIFontWeightHeavy, UIColor.whiteColor, CGRectMake(0, 120, w, 96))];
         [_cardContainer addSubview:makeLabel(top.detail ?: @"", 22, UIFontWeightSemibold, [UIColor colorWithWhite:1 alpha:0.75], CGRectMake(0, 224, w, 32))];
         if (top) {
             NSString *stat = [NSString stringWithFormat:@"%lu plays  •  %@", (unsigned long)top.plays, formatRecapMinutes(top.ms)];
-            [_cardContainer addSubview:makeLabel(stat, 18, UIFontWeightBold, SGGreen(), CGRectMake(0, 272, w, 28))];
+            [_cardContainer addSubview:makeLabel(stat, 18, UIFontWeightBold, SGStarlight(), CGRectMake(0, 272, w, 28))];
         }
     } else if (_slideIndex == 2) {
-        [_cardContainer addSubview:makeLabel(@"Top Songs", 30, UIFontWeightHeavy, UIColor.whiteColor, CGRectMake(0, 54, w, 40))];
+        [_cardContainer addSubview:makeLabel(@"Top songs", 30, UIFontWeightHeavy, UIColor.whiteColor, CGRectMake(0, 54, w, 40))];
         CGFloat y = 112;
         NSUInteger count = MIN((NSUInteger)5, _recap.topTracks.count);
         for (NSUInteger i = 0; i < count; i++) {
             SGStatEntry *entry = _recap.topTracks[i];
-            [_cardContainer addSubview:makeLabel([NSString stringWithFormat:@"%lu", (unsigned long)i + 1], 22, UIFontWeightBlack, SGGreen(), CGRectMake(0, y, 28, 28))];
+            [_cardContainer addSubview:makeLabel([NSString stringWithFormat:@"%lu", (unsigned long)i + 1], 22, UIFontWeightBlack, SGStarlight(), CGRectMake(0, y, 28, 28))];
             [_cardContainer addSubview:makeLabel(entry.name, 18, UIFontWeightBold, UIColor.whiteColor, CGRectMake(34, y, w - 110, 24))];
             [_cardContainer addSubview:makeLabel(entry.detail ?: @"", 14, UIFontWeightMedium, [UIColor colorWithWhite:1 alpha:0.65], CGRectMake(34, y + 24, w - 110, 18))];
             UILabel *pl = makeLabel([NSString stringWithFormat:@"%lu", (unsigned long)entry.plays], 16, UIFontWeightBold, [UIColor colorWithWhite:1 alpha:0.8], CGRectMake(w - 70, y + 8, 70, 22));
@@ -291,12 +286,12 @@ static UILabel *makeLabel(NSString *text, CGFloat size, UIFontWeight weight, UIC
             y += 58;
         }
     } else if (_slideIndex == 3) {
-        [_cardContainer addSubview:makeLabel(@"Top Artists", 30, UIFontWeightHeavy, UIColor.whiteColor, CGRectMake(0, 54, w, 40))];
+        [_cardContainer addSubview:makeLabel(@"Top artists", 30, UIFontWeightHeavy, UIColor.whiteColor, CGRectMake(0, 54, w, 40))];
         CGFloat y = 112;
         NSUInteger count = MIN((NSUInteger)5, _recap.topArtists.count);
         for (NSUInteger i = 0; i < count; i++) {
             SGStatEntry *entry = _recap.topArtists[i];
-            [_cardContainer addSubview:makeLabel([NSString stringWithFormat:@"%lu", (unsigned long)i + 1], 22, UIFontWeightBlack, SGGreen(), CGRectMake(0, y, 28, 28))];
+            [_cardContainer addSubview:makeLabel([NSString stringWithFormat:@"%lu", (unsigned long)i + 1], 22, UIFontWeightBlack, SGStarlight(), CGRectMake(0, y, 28, 28))];
             [_cardContainer addSubview:makeLabel(entry.name, 20, UIFontWeightBold, UIColor.whiteColor, CGRectMake(34, y, w - 120, 26))];
             [_cardContainer addSubview:makeLabel(formatRecapMinutes(entry.ms), 14, UIFontWeightMedium, [UIColor colorWithWhite:1 alpha:0.65], CGRectMake(34, y + 26, w - 120, 18))];
             UILabel *pl = makeLabel([NSString stringWithFormat:@"%lu plays", (unsigned long)entry.plays], 15, UIFontWeightSemibold, [UIColor colorWithWhite:1 alpha:0.8], CGRectMake(w - 86, y + 8, 86, 22));
@@ -305,12 +300,12 @@ static UILabel *makeLabel(NSString *text, CGFloat size, UIFontWeight weight, UIC
             y += 58;
         }
     } else if (_slideIndex == 4) {
-        [_cardContainer addSubview:makeLabel(@"When You Listen", 30, UIFontWeightHeavy, UIColor.whiteColor, CGRectMake(0, 54, w, 40))];
+        [_cardContainer addSubview:makeLabel(@"When you listen", 30, UIFontWeightHeavy, UIColor.whiteColor, CGRectMake(0, 54, w, 40))];
         NSArray *slots = @[
             @[@"Morning (5am–12pm)", @(_recap.morningPlays)],
             @[@"Afternoon (12pm–5pm)", @(_recap.afternoonPlays)],
             @[@"Evening (5pm–10pm)", @(_recap.eveningPlays)],
-            @[@"Late Night (10pm–5am)", @(_recap.nightPlays)],
+            @[@"Late night (10pm–5am)", @(_recap.nightPlays)],
         ];
         NSUInteger maxSlot = MAX(1u, MAX(MAX(_recap.morningPlays, _recap.afternoonPlays), MAX(_recap.eveningPlays, _recap.nightPlays)));
         CGFloat y = 120;
@@ -322,18 +317,18 @@ static UILabel *makeLabel(NSString *text, CGFloat size, UIFontWeight weight, UIC
             cnt.textAlignment = NSTextAlignmentRight;
             [_cardContainer addSubview:cnt];
             UIView *bar = [[UIView alloc] initWithFrame:CGRectMake(0, y + 28, MAX(8, (w - 16) * ((CGFloat)val / maxSlot)), 10)];
-            bar.backgroundColor = SGGreen();
+            bar.backgroundColor = SGStarlight();
             bar.layer.cornerRadius = 5;
             [_cardContainer addSubview:bar];
             y += 60;
         }
     } else {
-        [_cardContainer addSubview:makeLabel(@"Recap Summary", 28, UIFontWeightHeavy, UIColor.whiteColor, CGRectMake(0, 50, w, 36))];
+        [_cardContainer addSubview:makeLabel(@"All of it", 28, UIFontWeightHeavy, UIColor.whiteColor, CGRectMake(0, 50, w, 36))];
         [_cardContainer addSubview:makeLabel([NSString stringWithFormat:@"%@  •  %lu plays", formatRecapMinutes(_recap.totalMs), (unsigned long)_recap.plays],
-                                             18, UIFontWeightBold, SGGreen(), CGRectMake(0, 90, w, 24))];
+                                             18, UIFontWeightBold, SGStarlight(), CGRectMake(0, 90, w, 24))];
         CGFloat colW = (w - 16) / 2.0;
-        [_cardContainer addSubview:makeLabel(@"TOP SONGS", 12, UIFontWeightBold, [UIColor colorWithWhite:1 alpha:0.6], CGRectMake(0, 132, colW, 16))];
-        [_cardContainer addSubview:makeLabel(@"TOP ARTISTS", 12, UIFontWeightBold, [UIColor colorWithWhite:1 alpha:0.6], CGRectMake(colW + 16, 132, colW, 16))];
+        [_cardContainer addSubview:makeLabel(@"Top songs", 12, UIFontWeightBold, [UIColor colorWithWhite:1 alpha:0.6], CGRectMake(0, 132, colW, 16))];
+        [_cardContainer addSubview:makeLabel(@"Top artists", 12, UIFontWeightBold, [UIColor colorWithWhite:1 alpha:0.6], CGRectMake(colW + 16, 132, colW, 16))];
         for (NSUInteger i = 0; i < 5; i++) {
             if (i < _recap.topTracks.count) {
                 NSString *line = [NSString stringWithFormat:@"%lu. %@", (unsigned long)i + 1, _recap.topTracks[i].name];
@@ -353,7 +348,7 @@ void SGPolarPresentRecapForRange(NSString *title, NSString *subtitle, int64_t si
     SGRecapData *data = buildRecapData(title, subtitle, since, until);
     if (data.plays < 1) {
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Recap"
-                                                                       message:@"No plays recorded in this period yet. Keep listening, or import your Spotify data export on the Listening stats page."
+                                                                       message:@"Nothing played in this time yet. Keep listening, or import your history on the Listening stats page."
                                                                 preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
         [SGTopController() presentViewController:alert animated:YES completion:nil];
@@ -367,21 +362,21 @@ UIViewController *SGAllRecapsPage(void) {
     int64_t now = (int64_t)time(NULL);
     int64_t kDay = 86400;
     NSArray<SGModRow *> *quick = @[
-        SGWithSymbol(SGActionRow(@"Weekly Recap", @"Your past 7 days as an interactive story", ^{
-            SGPolarPresentRecapForRange(@"Weekly Recap", @"Past 7 days", now - 7 * kDay, 0);
+        SGWithSymbol(SGActionRow(@"Weekly recap", @"Your past 7 days", ^{
+            SGPolarPresentRecapForRange(@"Weekly recap", @"Past 7 days", now - 7 * kDay, 0);
         }), @"calendar"),
-        SGWithSymbol(SGActionRow(@"Monthly Recap", @"Your past 30 days as an interactive story", ^{
-            SGPolarPresentRecapForRange(@"Monthly Recap", @"Past 30 days", now - 30 * kDay, 0);
+        SGWithSymbol(SGActionRow(@"Monthly recap", @"Your past 30 days", ^{
+            SGPolarPresentRecapForRange(@"Monthly recap", @"Past 30 days", now - 30 * kDay, 0);
         }), @"calendar.badge.clock"),
-        SGWithSymbol(SGActionRow(@"Yearly Recap", @"Your past 365 days as an interactive story", ^{
-            SGPolarPresentRecapForRange(@"Yearly Recap", @"Past 365 days", now - 365 * kDay, 0);
+        SGWithSymbol(SGActionRow(@"Yearly recap", @"Your past 365 days", ^{
+            SGPolarPresentRecapForRange(@"Yearly recap", @"Past 365 days", now - 365 * kDay, 0);
         }), @"calendar"),
-        SGWithSymbol(SGActionRow(@"All-Time Recap", @"Every play in your listening history", ^{
-            SGPolarPresentRecapForRange(@"All-Time Recap", @"All recorded history", 0, 0);
+        SGWithSymbol(SGActionRow(@"All-time recap", @"Everything counted so far", ^{
+            SGPolarPresentRecapForRange(@"All-time recap", @"All time", 0, 0);
         }), @"infinity"),
     ];
     return [[SGModPage alloc] initWithTitle:@"All recaps"
-                                      intro:@"Weekly, monthly, yearly and all-time recaps are all unlocked and generated locally on your phone."
-                                   sections:@[SGSection(@"Stories", quick)]
+                                      intro:nil
+                                   sections:@[SGSection(nil, quick)]
                                      footer:nil];
 }

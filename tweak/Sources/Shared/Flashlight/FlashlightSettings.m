@@ -5,20 +5,20 @@
 #include <math.h>
 
 UIViewController *SGFlashlightSettingsPage(void) {
-    SGModRow *enabled = SGOptionRow(@"Flashlight sync", @"Pulse the rear flashlight in sync with music playback", SGKeyFlashlight);
+    SGModRow *enabled = SGOptionRow(@"Flash with the beat", @"The torch pulses while music plays", SGKeyFlashlight);
     enabled.changed = ^(BOOL on) { SGFlashlightSettingsChanged(); };
 
-    SGModRow *mode = SGChoiceRow(@"Sync style", nil, SGKeyFlashlightMode,
+    SGModRow *mode = SGChoiceRow(@"Style", nil, SGKeyFlashlightMode,
                                  @[@"Beat pulse", @"Strobe", @"Soft glow"], 0);
     mode.choiceNotes = @[
-        @"Short rhythmic pulses timed to the selected rate or beat trigger.",
-        @"Quick sharp flashes for high-energy tracks.",
-        @"Steady low-to-medium glow while music is playing."
+        @"Short pulses on the beat",
+        @"Quick, sharp flashes",
+        @"A steady light while music plays"
     ];
     mode.waitsOn = SGKeyFlashlight;
     mode.chosen = ^(NSInteger index) { SGFlashlightSettingsChanged(); };
 
-    SGModRow *intensity = SGSliderRow(@"Brightness", @"Maximum flashlight level while syncing",
+    SGModRow *intensity = SGSliderRow(@"Brightness", @"How bright the torch gets",
                                       10, 100, 5,
                                       ^double { return SGFlashlightIntensity() * 100.0; },
                                       ^(double value) {
@@ -30,7 +30,7 @@ UIViewController *SGFlashlightSettingsPage(void) {
     });
     intensity.waitsOn = SGKeyFlashlight;
 
-    SGModRow *rate = SGSliderRow(@"Pulse rate", @"Tempo speed when beat events are not provided",
+    SGModRow *rate = SGSliderRow(@"Pulse rate", @"For songs whose beat isn't known",
                                  60, 180, 5,
                                  ^double { return (double)SGFlashlightRateBPM(); },
                                  ^(double value) {
@@ -42,7 +42,7 @@ UIViewController *SGFlashlightSettingsPage(void) {
     });
     rate.waitsOn = SGKeyFlashlight;
 
-    SGModRow *backgroundRow = SGSwitchRow(@"Keep active in background", @"Allow flashlight sync while Spotify is backgrounded",
+    SGModRow *backgroundRow = SGSwitchRow(@"Keep going in the background", @"With Spotify off the screen",
                                           SGKeyFlashlightKeepInBackground);
     backgroundRow.defaultOn = NO;
     backgroundRow.waitsOn = SGKeyFlashlight;
@@ -51,16 +51,15 @@ UIViewController *SGFlashlightSettingsPage(void) {
     SGModRow *statusRow = SGStatRow(@"Status", ^NSString *{ return SGFlashlightStatus(); });
     statusRow.refreshOn = SGFlashlightStatusDidChangeNotification;
 
-    SGModRow *stopRow = SGActionRow(@"Turn off flashlight now", @"Immediately switch the torch off", ^{
+    SGModRow *stopRow = SGActionRow(@"Turn the torch off now", nil, ^{
         SGFlashlightStop();
     });
 
-    return [[SGModPage alloc] initWithTitle:@"Flashlight Sync"
-                                      intro:@"Controls the rear flashlight during playback on its own page. Turning off playback or disabling the toggle turns the flashlight off automatically."
+    return [[SGModPage alloc] initWithTitle:@"Flashlight sync"
+                                      intro:nil
                                    sections:@[
         SGSection(nil, @[enabled, mode]),
-        SGSection(@"Timing & Level", @[intensity, rate]),
-        SGSection(@"Behavior", @[backgroundRow, stopRow]),
-        SGSection(@"Status", @[statusRow]),
-    ] footer:@"Flashlight use increases battery drain and camera/LED heat during long sessions."];
+        SGSection(@"Light", @[intensity, rate]),
+        SGSection(nil, @[backgroundRow, statusRow, stopRow]),
+    ] footer:@"The torch uses more battery and warms the iPhone. It goes off when the music stops."];
 }

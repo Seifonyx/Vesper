@@ -1,5 +1,6 @@
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
+#import "Settings/SGVesperArt.h"
 #import "Library.h"
 #import "LibraryHide.h"
 
@@ -16,15 +17,19 @@ static UIViewController *hiddenItemsPage(void) {
         };
         [rows addObject:row];
     }
-    if (!rows.count) [rows addObject:SGStatRow(@"Open Your Library first", nil)];
+    if (!rows.count) {
+        SGModPage *none = [[SGModPage alloc] initWithTitle:@"Hidden items" intro:nil sections:@[] footer:nil];
+        none.footerView = SGVesperEmptyState(@"Nothing to hide yet", @"Open Your Library once. What it shows is listed here.", UIScreen.mainScreen.bounds.size.width);
+        return none;
+    }
     return [[SGModPage alloc] initWithTitle:@"Hidden items"
-                                      intro:@"Switch an item on to hide it from Your Library: Liked Songs, Local Files, a playlist or an artist. Nothing is removed or unfollowed, and switching it off brings it back."
+                                      intro:@"Switch one on to hide it from Your Library. Nothing is deleted."
                                    sections:@[SGSection(nil, rows)]
-                                     footer:@"Items are listed once Your Library has shown them. Hiding works in the list view."];
+                                     footer:@"Works when Your Library is a list, not a grid."];
 }
 
 UIViewController *SGRLibrarySettingsPage(void) {
-    SGModRow *chips = SGOptionRow(@"Hide filter chips", @"Playlists, Podcasts, Albums and Artists under the title", SGRKeyLibraryHideChips);
+    SGModRow *chips = SGOptionRow(@"Hide the filters", @"Playlists, Podcasts, Albums and Artists under the title", SGRKeyLibraryHideChips);
     SGModRow *items = SGWithSymbol(SGPageRow(@"Hidden items", ^UIViewController *{ return hiddenItemsPage(); }), @"eye.slash");
     items.value = ^NSString *{
         NSUInteger count = 0;

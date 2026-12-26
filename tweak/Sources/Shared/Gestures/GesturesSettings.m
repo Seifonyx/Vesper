@@ -9,7 +9,8 @@ static const CGFloat kPreviewRatio = 0.46;   // a phone, standing
 static NSString *cellLabel(SGGestureAction action) {
     if (action == SGGestureSeekBack) return [NSString stringWithFormat:@"−%gs", SGGestureStep()];
     if (action == SGGestureSeekForward) return [NSString stringWithFormat:@"+%gs", SGGestureStep()];
-    NSArray<NSString *> *names = SGGestureActionNames();
+    // A word each, whole in a third of the picture's width ("Play or pause" was cut to "Play or p…").
+    NSArray<NSString *> *names = @[@"–", @"", @"", @"Play", @"Next", @"Back", @"Shuffle", @"Repeat", @"Like"];
     return action >= 0 && action < (NSInteger)names.count ? names[(NSUInteger)action] : @"";
 }
 
@@ -29,7 +30,7 @@ static NSString *cellLabel(SGGestureAction action) {
     if (!(self = [super initWithFrame:frame])) return nil;
     _labels = [NSMutableArray array];
     _frame = [[UIView alloc] initWithFrame:CGRectZero];
-    _frame.layer.cornerRadius = 18;
+    _frame.layer.cornerRadius = SGCornerCard;
     _frame.layer.cornerCurve = kCACornerCurveContinuous;
     _frame.layer.borderWidth = 1;
     _frame.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.22].CGColor;
@@ -53,7 +54,10 @@ static NSString *cellLabel(SGGestureAction action) {
         label.font = SGSubtitleFont();
         label.textColor = UIColor.whiteColor;
         label.textAlignment = NSTextAlignmentCenter;
-        label.numberOfLines = 2;
+        label.adjustsFontSizeToFitWidth = YES;
+        label.minimumScaleFactor = 0.6;
+        label.baselineAdjustment = UIBaselineAdjustmentAlignCenters;
+        label.accessibilityIdentifier = @"vesper.gestures.zone";
         label.layer.borderWidth = 0.5;
         label.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.18].CGColor;
         [_frame addSubview:label];
@@ -187,7 +191,7 @@ static NSString *cellLabel(SGGestureAction action) {
         case 0: {
             SGFillCell(cell, @"Double tap the player", @"Tap a cell to set it", nil, nil);
             UISwitch *toggle = [UISwitch new];
-            toggle.onTintColor = SGGreen();
+            toggle.onTintColor = SGStarlight();
             toggle.on = SGFlag(SGKeyGestures, NO);
             [toggle addTarget:self action:@selector(toggled:) forControlEvents:UIControlEventValueChanged];
             cell.accessoryView = toggle;
@@ -202,7 +206,7 @@ static NSString *cellLabel(SGGestureAction action) {
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             if (path.row == (split ? SGGestureSplit() : SGGestureStepChoice())) {
                 UIImageView *tick = SGSymbolView(@"checkmark", 13, UIImageSymbolWeightSemibold, 16);
-                tick.tintColor = SGGreen();
+                tick.tintColor = SGStarlight();
                 cell.accessoryView = tick;
             }
             break;
@@ -215,7 +219,7 @@ static NSString *cellLabel(SGGestureAction action) {
             NSString *holdTitle = [NSString stringWithFormat:@"Hold edge for %g×", SGGestureHoldSpeed()];
             SGFillCell(cell, holdTitle, @"Hold either side of the cover to play faster", nil, nil);
             UISwitch *toggle = [UISwitch new];
-            toggle.onTintColor = SGGreen();
+            toggle.onTintColor = SGStarlight();
             toggle.on = SGGestureHoldOn();
             [toggle addTarget:self action:@selector(holdToggled:) forControlEvents:UIControlEventValueChanged];
             cell.accessoryView = toggle;
@@ -227,7 +231,7 @@ static NSString *cellLabel(SGGestureAction action) {
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             if (path.row == SGGestureHoldSpeedChoice()) {
                 UIImageView *tick = SGSymbolView(@"checkmark", 13, UIImageSymbolWeightSemibold, 16);
-                tick.tintColor = SGGreen();
+                tick.tintColor = SGStarlight();
                 cell.accessoryView = tick;
             }
             break;

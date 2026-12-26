@@ -442,11 +442,11 @@ static void setKey(NSString *key) {
 }
 
 static void askForKey(NSString *problem) {
-    NSString *how = @"Sign up at Spicy Lyrics for Developers, create an application, turn on client access with "
+    NSString *how = @"Sign up on their website, create an application, turn on client access with "
                     @"No origin header allowed, and paste its publishable key (sl_pk_). The key stays on this iPhone.";
     NSString *refused = SGSpicyLyricsKeySet() ? SGSpicyLyricsStatus() : nil;
     NSString *lead = problem ?: refused ? [refused stringByAppendingString:@"."] : nil;
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Spicy Lyrics Key"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Spicy Lyrics key"
         message:lead ? [NSString stringWithFormat:@"%@\n\n%@", lead, how] : how
         preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
@@ -465,7 +465,7 @@ static void askForKey(NSString *problem) {
         else setKey(key);
     }];
     [alert addAction:save];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Open Dashboard" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:@"Open the website" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [UIApplication.sharedApplication openURL:[NSURL URLWithString:kDashboard] options:@{} completionHandler:nil];
     }]];
     if (SGSpicyLyricsKeySet()) {
@@ -480,5 +480,5 @@ static void askForKey(NSString *problem) {
 
 SGModRow *SGSpicyLyricsKeyRow(void) {
     return SGStatActionRow(@"Spicy Lyrics key", @"Community word syncs, with your own key",
-                           ^NSString *{ return !SGSpicyLyricsKeySet() ? @"Off" : sg_refused ? @"Rejected" : @"Set"; }, ^{ askForKey(nil); });
+                           ^NSString *{ return !SGSpicyLyricsKeySet() ? @"Not set" : sg_refused ? @"Rejected" : @"Set"; }, ^{ askForKey(nil); });
 }

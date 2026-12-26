@@ -6,7 +6,6 @@
 
 @class SGModRow;
 
-UIViewController *SGRNowPlayingBarSettingsPage(void);
 NSArray<SGModRow *> *SGRNowPlayingBarRows(void);   // the Mini player section on the redesign's Player page
 
 CGRect SGRNowPlayingCardFrameIn(UIView *host, CGFloat *radius);

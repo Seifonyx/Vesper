@@ -111,8 +111,8 @@ static NSString *placeLine(SGConcert *concert) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.view.backgroundColor = SGRNeutralField();
-    self.tableView.backgroundColor = SGRNeutralField();
+    self.view.backgroundColor = SGPageBackground();
+    self.tableView.backgroundColor = SGPageBackground();
     self.tableView.separatorColor = SGRHairline();
     UIBarButtonItem *close = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"xmark"] style:UIBarButtonItemStylePlain
                                                               target:self action:@selector(sgr_close)];
@@ -141,7 +141,7 @@ static NSString *placeLine(SGConcert *concert) {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:kReuse] ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:kReuse];
     SGConcert *concert = _months[indexPath.section][indexPath.row];
     for (UIView *old in [cell.contentView.subviews copy]) [old removeFromSuperview];
-    cell.backgroundColor = SGRElevated(SGRNeutralField());
+    cell.backgroundColor = SGCardBackground();
     SGRConcertRow *row = [[SGRConcertRow alloc] initWithConcert:concert];
     row.frame = CGRectInset(cell.contentView.bounds, 16, 0);
     row.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -173,11 +173,10 @@ static void presentList(NSArray<SGConcert *> *concerts) {
     UIViewController *top = SGTopController();
     if (!top) return;
     UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:[[SGRConcertsListController alloc] initWithConcerts:concerts]];
-    navigation.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     navigation.modalPresentationStyle = UIModalPresentationPageSheet;
+    SGStyleSheetBar(navigation);
     UISheetPresentationController *sheet = navigation.sheetPresentationController;
     sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
-    sheet.prefersGrabberVisible = YES;
     [top presentViewController:navigation animated:YES completion:nil];
 }
 

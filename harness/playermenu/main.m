@@ -63,7 +63,7 @@ void SGLockScreenCanvasLyricsSetEnabled(BOOL enabled) {
 }
 static SGRPlayerBackgroundKind sg_background = SGRPlayerBackgroundStill;
 SGRPlayerBackgroundKind SGRPlayerBackground(void) { return sg_background; }
-NSArray<NSString *> *SGRPlayerBackgroundNames(void) { return @[@"Still", @"Colors", @"Fluid", @"Animated", @"Visualiser"]; }
+NSArray<NSString *> *SGRPlayerBackgroundNames(void) { return @[@"Still", @"Colours", @"Fluid", @"Animated", @"Visualiser"]; }
 void SGRPlayerMenuSetBackground(SGRPlayerBackgroundKind kind) {
     sg_background = kind;
     NSLog(@"[harness] Background Style %@", SGRPlayerBackgroundNames()[(NSUInteger)kind]);

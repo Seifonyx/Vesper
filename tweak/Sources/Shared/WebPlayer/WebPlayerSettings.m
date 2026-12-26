@@ -47,7 +47,7 @@ static UIImage *WebPlayerQRCode(NSString *text) {
     self.backgroundColor = UIColor.clearColor;
     _card = [UIView new];
     _card.backgroundColor = UIColor.whiteColor;
-    _card.layer.cornerRadius = 18;
+    _card.layer.cornerRadius = SGCornerCard;
     _card.layer.masksToBounds = YES;
     [self addSubview:_card];
     _code = [[UIImageView alloc] initWithImage:WebPlayerQRCode(url)];

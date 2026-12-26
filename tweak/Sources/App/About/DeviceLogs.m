@@ -108,7 +108,7 @@
 @end
 
 UIViewController *SGDeviceLogsPage(void) {
-    return [[SGDeviceLogsPageController alloc] initWithTitle:@"Device Logs" source:^NSString *{ return SGLogContents(); }];
+    return [[SGDeviceLogsPageController alloc] initWithTitle:@"Device logs" source:^NSString *{ return SGLogContents(); }];
 }
 
 UIViewController *SGTextLogPage(NSString *title, NSString *(^source)(void)) {

@@ -4,4 +4,4 @@
 # pixel player (see main.m).
 . "$(dirname "$0")/../common.sh"
 build_app IdentityHarness pw.taurus.identityharness "Redesigned/Kit/SGRLoadingMark.x Redesigned/Kit/SGRWords.x" \
-    "Settings/SGVesperArt.m App/LaunchMark.m Redesigned/Kit/SGRSaveCheck.m Redesigned/Kit/SGRTabular.m Redesigned/Kit/SGRControlSymbols.m Shared/Haptics/SGFeedback.m"
+    "Settings/SGVesperArt.m Settings/SGSheetStyle.m App/LaunchMark.m Redesigned/Kit/SGRSaveCheck.m Redesigned/Kit/SGRTabular.m Redesigned/Kit/SGRControlSymbols.m Shared/Haptics/SGFeedback.m"

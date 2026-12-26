@@ -299,8 +299,8 @@ static NSAttributedString *symbolText(NSString *name, UIFont *font, UIColor *col
 // then each section's mark and name and its items as bullets that wrap under their own text.
 NSAttributedString *SGUpdateNotesText(NSArray<NSDictionary *> *history, UIColor *accent) {
     NSMutableAttributedString *text = [NSMutableAttributedString new];
-    UIFont *versionFont = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold], *dayFont = [UIFont systemFontOfSize:14];
-    UIFont *sectionFont = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold], *itemFont = [UIFont systemFontOfSize:15];
+    UIFont *versionFont = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold], *dayFont = [UIFont systemFontOfSize:13];
+    UIFont *sectionFont = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold], *itemFont = [UIFont systemFontOfSize:15];
     UIColor *itemColor = [UIColor colorWithWhite:1 alpha:0.86];
     NSUInteger shown = MIN(history.count, (NSUInteger)4);
     for (NSUInteger v = 0; v < shown; v++) {
@@ -354,7 +354,7 @@ NSAttributedString *SGUpdateNotesText(NSArray<NSDictionary *> *history, UIColor 
 
 // An update the way the best apps show one (asked on 2 December: "make the update log professional like top apps"):
 // the app's mark, its name and the new version with a Test build badge, its size and the version in use; then What's
-// New, every version since that one; Update and Not Now held at the bottom while the notes scroll.
+// new, every version since that one; Update and Not now held at the bottom while the notes scroll.
 @interface SGUpdateSheet : UIViewController
 - (void)installedPaths:(NSArray<NSString *> *)paths insideTheApp:(BOOL)inside;
 @end
@@ -391,8 +391,8 @@ static UILabel *sheetLabel(UIFont *font, UIColor *color) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    UIColor *accent = SGGreen();
-    self.view.backgroundColor = SGCardBackground();
+    UIColor *accent = SGStarlight();
+    self.view.backgroundColor = SGGraphite();
     _scroll = [UIScrollView new];
     _scroll.alwaysBounceVertical = YES;
     [self.view addSubview:_scroll];
@@ -405,7 +405,7 @@ static UILabel *sheetLabel(UIFont *font, UIColor *color) {
     SGLog(@"identity: the update sheet shows Vesper's pixel player, %.0fx%.0f pt", art.image.size.width, art.image.size.height);
     _kicker = sheetLabel([UIFont systemFontOfSize:13 weight:UIFontWeightSemibold], accent);
     _kicker.text = @"Update available";
-    _name = sheetLabel([UIFont systemFontOfSize:22 weight:UIFontWeightBold], UIColor.whiteColor);
+    _name = sheetLabel(SGDisplayFont(SGSheetTitleSize), UIColor.whiteColor);
     _name.numberOfLines = 1;
     _name.adjustsFontSizeToFitWidth = YES;
     _name.minimumScaleFactor = 0.8;
@@ -425,8 +425,8 @@ static UILabel *sheetLabel(UIFont *font, UIColor *color) {
     _meta.text = [meta componentsJoinedByString:@"  ·  "];
     _rule = [UIView new];
     _rule.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
-    _whatsNew = sheetLabel([UIFont systemFontOfSize:20 weight:UIFontWeightBold], UIColor.whiteColor);
-    _whatsNew.text = @"What's New";
+    _whatsNew = sheetLabel(SGDisplayFont(SGEmptyTitleSize), UIColor.whiteColor);
+    _whatsNew.text = @"What's new";
     _whatsNew.accessibilityTraits = UIAccessibilityTraitHeader;
     _notes = sheetLabel([UIFont systemFontOfSize:15], UIColor.whiteColor);
     _notes.attributedText = SGUpdateNotesText(_release.history.count ? _release.history
@@ -446,18 +446,9 @@ static UILabel *sheetLabel(UIFont *font, UIColor *color) {
     _bar.trackTintColor = [UIColor colorWithWhite:1 alpha:0.1];
     _bar.hidden = YES;
     _status.hidden = YES;
-    _install = [UIButton buttonWithType:UIButtonTypeSystem];
-    _install.backgroundColor = accent;
-    _install.layer.cornerRadius = 14;
-    _install.layer.cornerCurve = kCACornerCurveContinuous;
-    _install.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
-    [_install setTitleColor:SGOnAccent() forState:UIControlStateNormal];
-    [_install setTitle:@"Update" forState:UIControlStateNormal];
+    _install = SGSheetMainButton(@"Update");
     [_install addTarget:self action:@selector(installTapped) forControlEvents:UIControlEventTouchUpInside];
-    _later = [UIButton buttonWithType:UIButtonTypeSystem];
-    _later.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
-    [_later setTitleColor:[UIColor colorWithWhite:1 alpha:0.9] forState:UIControlStateNormal];
-    [_later setTitle:@"Not Now" forState:UIControlStateNormal];
+    _later = SGSheetPlainButton(@"Not now");
     [_later addTarget:self action:@selector(laterTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_dock];
     for (UIView *view in @[_dockRule, _status, _bar, _install, _later]) [_dock.contentView addSubview:view];
@@ -474,8 +465,8 @@ static UILabel *sheetLabel(UIFont *font, UIColor *color) {
         _bar.frame = CGRectMake(side, dockY + 22, inner, 6);
         dockY += 22 + 6 + 14;
     }
-    _install.frame = CGRectMake(side, dockY, inner, 52);
-    dockY += 52 + 4;
+    _install.frame = CGRectMake(side, dockY, inner, SGSheetButtonHeight);
+    dockY += SGSheetButtonHeight + 4;
     _later.frame = CGRectMake(side, dockY, inner, 44);
     dockY += 44 + MAX(self.view.safeAreaInsets.bottom, 8);
     _dock.frame = CGRectMake(0, height - dockY, width, dockY);
@@ -488,8 +479,8 @@ static UILabel *sheetLabel(UIFont *font, UIColor *color) {
     CGFloat textX = CGRectGetMaxX(_mark.frame) + 12, textWidth = width - side - textX;
     _kicker.frame = CGRectMake(textX, y + 4, textWidth, 16);
     CGFloat badgeWidth = _badge.hidden ? 0 : ceil([_badge sizeThatFits:CGSizeMake(200, 20)].width) + 16;
-    CGFloat nameWidth = MIN(ceil([_name sizeThatFits:CGSizeMake(CGFLOAT_MAX, 28)].width), textWidth - (badgeWidth ? badgeWidth + 8 : 0));
-    _name.frame = CGRectMake(textX, y + 22, nameWidth, 28);
+    CGFloat nameWidth = MIN(ceil([_name sizeThatFits:CGSizeMake(CGFLOAT_MAX, 32)].width), textWidth - (badgeWidth ? badgeWidth + 8 : 0));
+    _name.frame = CGRectMake(textX, y + 20, nameWidth, 32);
     _badge.frame = CGRectMake(CGRectGetMaxX(_name.frame) + 8, y + 26, badgeWidth, 20);
     _meta.frame = CGRectMake(textX, y + 52, textWidth, 16);
     y += 72 + 24;
@@ -529,7 +520,7 @@ static UILabel *sheetLabel(UIFont *font, UIColor *color) {
     _status.textColor = SGRed();
     [self showStatus:why progress:0];
     _install.enabled = YES;
-    [_install setTitle:@"Try again" forState:UIControlStateNormal];
+    SGSheetSetTitle(_install, @"Try again");
 }
 
 - (void)installTapped {
@@ -618,7 +609,7 @@ static UILabel *sheetLabel(UIFont *font, UIColor *color) {
     if (SGCanRelaunch()) {
         [self showStatus:@"Installed. Signing…" progress:1];
         _install.enabled = NO;
-        [_install setTitle:@"Signing…" forState:UIControlStateNormal];
+        SGSheetSetTitle(_install, @"Signing…");
         __weak SGUpdateSheet *weakSelf = self;
         SGSignForLiveContainer(_signPaths ?: @[], ^(BOOL ok, NSString *why) {
             SGUpdateSheet *sheet = weakSelf;
@@ -628,7 +619,7 @@ static UILabel *sheetLabel(UIFont *font, UIColor *color) {
                       (unsigned long)sheet->_signPaths.count, sheet->_signNote ? @"inside the app" : @"in the Tweaks folder",
                       SGRelaunchURL().absoluteString);
                 [sheet showStatus:@"Installed. Restarting…" progress:1];
-                [sheet->_install setTitle:@"Restarting…" forState:UIControlStateNormal];
+                SGSheetSetTitle(sheet->_install, @"Restarting…");
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                     if (SGRelaunch()) return;
                     SGLog(@"update: LiveContainer did not restart the app");
@@ -644,7 +635,7 @@ static UILabel *sheetLabel(UIFont *font, UIColor *color) {
     }
     [self showStatus:@"Installed. It takes effect when the app opens again." progress:1];
     _install.enabled = YES;
-    [_install setTitle:@"Close" forState:UIControlStateNormal];
+    SGSheetSetTitle(_install, @"Close");
 }
 
 // For the harness: as an install of paths finishes.
@@ -667,7 +658,7 @@ static NSString *appName(void) {
     [self showStatus:[NSString stringWithFormat:@"Installed, but it could not be signed here (%@). In LiveContainer, Force Sign %@, then open it.",
                       why ?: @"no reason given", appName()] progress:1];
     _install.enabled = YES;
-    [_install setTitle:@"Open LiveContainer" forState:UIControlStateNormal];
+    SGSheetSetTitle(_install, @"Open LiveContainer");
 }
 
 // Opened from LiveContainer's list, Spotify has its new libraries signed on the way in.
@@ -675,7 +666,7 @@ static NSString *appName(void) {
     _toList = YES;
     [self showStatus:@"Installed. Open Spotify from LiveContainer's list to finish: it signs the update there." progress:1];
     _install.enabled = YES;
-    [_install setTitle:@"Open LiveContainer" forState:UIControlStateNormal];
+    SGSheetSetTitle(_install, @"Open LiveContainer");
 }
 @end
 
@@ -689,10 +680,8 @@ void SGUpdateInstall(void) {
     if (!release.version.length) return;
     SGUpdateSheet *sheet = [[SGUpdateSheet alloc] initWithRelease:release];
     sheet.modalPresentationStyle = UIModalPresentationPageSheet;
-    UISheetPresentationController *presentation = sheet.sheetPresentationController;
-    presentation.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
-    presentation.prefersGrabberVisible = YES;
-    presentation.preferredCornerRadius = 28;
+    SGStyleSheet(sheet);
+    sheet.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
     [SGTopController() presentViewController:sheet animated:YES completion:nil];
 }
 

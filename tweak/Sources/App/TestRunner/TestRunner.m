@@ -572,7 +572,7 @@ static NSArray<NSString *> *ask(NSDictionary *step) {
 static NSUInteger sg_recordings;
 static NSArray<NSString *> *ownRecording(NSDictionary *step) {
     NSString *text = [step[@"text"] isKindOfClass:NSString.class] ? step[@"text"]
-                   : @"Start a screen recording in Control Center, do what the test asks, then stop it and come back";
+                   : @"Start a screen recording in Control Centre, do what the test asks, then stop it and come back";
     NSString *then = [step[@"then"] isKindOfClass:NSString.class] ? step[@"then"]
                    : @"Recording. When you're done, stop the recording and come back to Spotify";
     NSTimeInterval limit = step[@"s"] ? MAX([step[@"s"] doubleValue], 10) : 600;

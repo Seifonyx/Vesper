@@ -22,69 +22,75 @@ static BOOL starViewOrderContains(NSString *key) {
 NSArray *SGLockScreenMotionRows(void) {
     if (@available(iOS 26.0, *)) {
         SGLockScreenArtwork();
-        SGModRow *lyrics = SGSwitchRow(@"Show lock-screen lyrics",
-            @"Allow the Lyrics view on the lock screen; turning this off keeps artwork and in-app lyrics",
-            SGKeyLockScreenLyricsView);
-        lyrics.changed = ^(BOOL on) {
-            SGLockScreenStarEnsureView();
-            SGLockScreenLyricsExclusivityChanged(SGEnabled(SGKeyLockScreenExclusiveLyrics));
-        };
-        SGModRow *style = SGChoiceRow(@"Lyrics style", @"Still draws each line once; Animated sweeps the words and breathes the cover",
-                                      SGKeyLockScreenLyricsStyle, @[@"Still", @"Animated"], SGLyricsClipAnimated);
-        style.visible = ^BOOL { return SGLockScreenLyricsViewEnabled() && starViewOrderContains(kStarLyrics); };
-        SGModRow *look = SGChoiceRow(@"Lyrics look", @"Where the words sit: Full screen renders Beautiful Lyrics with word sweep; "
-                                     @"Choose how the artwork and words are composed",
-                                     SGKeyLockScreenLyricsLook, SGLyricsClipCompositionNames(), SGLyricsClipWords);
-        look.visible = style.visible;
-        SGModRow *exclusiveLyrics = SGSwitchRow(@"Automatically switch lyric styles",
-            @"Turn off artist-name lyrics while lock-screen Lyrics is selected, and restore them when it is not",
-            SGKeyLockScreenExclusiveLyrics);
-        exclusiveLyrics.changed = ^(BOOL on) { SGLockScreenLyricsExclusivityChanged(on); };
-        exclusiveLyrics.visible = ^BOOL { return SGLockScreenLyricsViewEnabled(); };
-        SGModRow *star = SGOptionRow(@"Switch with the star", @"Cycle through the ordered lock-screen artwork views",
-                                     SGKeyLockScreenStar);
+        SGModRow *star = SGWithSymbol(SGOptionRow(@"Change it with the star", @"Each tap of the star shows the next view",
+                                                  SGKeyLockScreenStar), @"star");
         star.changed = ^(BOOL on) {
             if (!on) SGLockScreenStarEnsureView();
         };
-        SGModRow *starViews = SGLockScreenStarViewsRow();
-        SGModRow *lowData = SGOptionRow(@"Download in Low Data Mode", @"Moving artwork, up to about 7 MB a song", SGKeyMotionLowData);
-        lowData.visible = ^BOOL { return starViewOrderContains(kStarCanvas); };
-        SGModRow *coverSize = SGSliderRow(@"Fallback album art size",
-            @"Every song's colourful cover-and-blur treatment, even when Canvas or animated covers are available",
+        SGModRow *coverSize = SGSliderRow(@"Cover size", @"In the Colourful view",
             0.25, 0.85, 0.05,
             ^double { return SGLockScreenCoverArtworkScale(); },
             ^(double value) { SGSetInt(SGKeyLockScreenCoverArtworkScale, (NSInteger)lround(value * 100)); },
             ^NSString *(double value) { return [NSString stringWithFormat:@"%.0f%%", value * 100]; });
         coverSize.visible = ^BOOL { return starViewOrderContains(kStarColorful); };
-        SGModRow *sources = SGMotionSourcesRow();
-        sources.visible = lowData.visible;
-        return @[
-            starViews,
-            lyrics,
-            style,
-            look,
-            exclusiveLyrics,
-            star,
-            sources,
-            lowData,
-            coverSize,
-        ];
+        return @[SGLockScreenStarViewsRow(), star, coverSize];
     }
     return @[SGLockScreenArtworkNeedsRow()];
 }
 
+NSArray *SGLockScreenMovingRows(void) {
+    return @[SGMotionSourcesRow(),
+             SGOptionRow(@"Download in Low Data Mode", @"Up to about 7 MB a song", SGKeyMotionLowData)];
+}
+
+// A line under each look, in SGLyricsClipCompositionNames' order.
+static NSArray<NSString *> *lookNotes(void) {
+    return @[
+        @"The words large over the whole artwork, each lit as it is sung",
+        @"The cover, sharp and rounded, with the line under it",
+        @"The cover as a spinning record, the line under it",
+        @"The line in a chat bubble beside the cover",
+        @"The cover as a tilted instant print, the line written on it",
+        @"The cover as a cut-out sticker, the line on a label",
+        @"The cover in two tones, the line over it",
+    ];
+}
+
+NSArray *SGLockScreenLyricsViewRows(void) {
+    if (@available(iOS 26.0, *)) {
+        SGModRow *lyrics = SGWithSymbol(SGSwitchRow(@"Lyrics view", @"The words over the artwork, one of the views to show",
+            SGKeyLockScreenLyricsView), @"quote.bubble");
+        lyrics.changed = ^(BOOL on) {
+            SGLockScreenStarEnsureView();
+            SGLockScreenLyricsExclusivityChanged(SGEnabled(SGKeyLockScreenExclusiveLyrics));
+        };
+        SGModRow *style = SGChoiceRow(@"Movement", nil, SGKeyLockScreenLyricsStyle, @[@"Still", @"Animated"], SGLyricsClipAnimated);
+        style.choiceNotes = @[@"Each line drawn once", @"Words light up as they are sung and the cover moves gently"];
+        style.visible = ^BOOL { return SGLockScreenLyricsViewEnabled() && starViewOrderContains(kStarLyrics); };
+        SGModRow *look = SGChoiceRow(@"Look", nil, SGKeyLockScreenLyricsLook, SGLyricsClipCompositionNames(), SGLyricsClipWords);
+        look.choiceNotes = lookNotes();
+        look.visible = style.visible;
+        SGModRow *exclusiveLyrics = SGSwitchRow(@"Never show both", @"The line under the title rests while the Lyrics view shows",
+            SGKeyLockScreenExclusiveLyrics);
+        exclusiveLyrics.changed = ^(BOOL on) { SGLockScreenLyricsExclusivityChanged(on); };
+        exclusiveLyrics.visible = ^BOOL { return SGLockScreenLyricsViewEnabled(); };
+        return @[lyrics, style, look, exclusiveLyrics];
+    }
+    return @[];
+}
+
 SGModRow *SGLockScreenStarViewsRow(void) {
-    SGModRow *row = SGPageRow(@"Full-screen artwork", ^UIViewController *{
+    SGModRow *row = SGPageRow(@"Views to show", ^UIViewController *{
         NSArray<SGSource *> *views = @[
-            [SGSource sourceWithKey:kStarCanvas name:@"Canvas" detail:@"The track's Canvas or its Apple Music animated cover"],
+            [SGSource sourceWithKey:kStarCanvas name:@"Canvas" detail:@"The song's own clip, or the album's moving cover"],
             [SGSource sourceWithKey:kStarLyrics name:@"Lyrics" detail:SGLockScreenLyricsViewEnabled()
-                ? @"Synced lyrics over the blurred album artwork" : @"Turn on Show lock-screen lyrics to use this view"],
-            [SGSource sourceWithKey:kStarFill name:@"Fill" detail:@"The cover fading into progressively blurred artwork"],
-            [SGSource sourceWithKey:kStarColorful name:@"Colourful" detail:@"Every Song: the custom moving-cover look, without source animations"],
-            [SGSource sourceWithKey:kStarDefault name:@"Default" detail:@"iOS's full album artwork without an animated layer"],
+                ? @"The words over the blurred cover" : @"Turn on Lyrics view first"],
+            [SGSource sourceWithKey:kStarFill name:@"Fill" detail:@"The cover, fading into a blur of itself"],
+            [SGSource sourceWithKey:kStarColorful name:@"Colourful" detail:@"The cover over its own moving colours, for every song"],
+            [SGSource sourceWithKey:kStarDefault name:@"Default" detail:@"The album cover as iOS shows it"],
         ];
-        return SGSourcesPageMakeWithMinimumOnCount(@"Full-screen artwork",
-            @"Drag to choose the order. The first available view is used when star cycling is off. Move a view below the line to disable it; keep at least one enabled.",
+        return SGSourcesPageMakeWithMinimumOnCount(@"Views to show",
+            @"The first one a song has is shown. Drag to change the order, or below the line to leave one out.",
             views, ^NSArray<NSString *> *{ return SGLockScreenStarViewOrder(); },
             ^(NSArray<NSString *> *keys) {
                 NSArray<NSString *> *order = keys.count ? keys : @[kStarDefault];
@@ -105,7 +111,7 @@ SGModRow *SGLockScreenStarViewsRow(void) {
         NSString *first = SGLockScreenStarViewName(current.firstObject);
         return current.count == 1 ? first : [NSString stringWithFormat:@"%@ +%lu", first, (unsigned long)current.count - 1];
     };
-    return SGWithSymbol(row, @"arrow.trianglehead.2.clockwise.rotate.90");
+    return SGWithSymbol(row, @"rectangle.on.rectangle");
 }
 
 // Below iOS 26 the section stays, with one row that says why there is nothing to pick.

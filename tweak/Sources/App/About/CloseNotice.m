@@ -2,6 +2,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import "Core/SGLog.h"
 #import "Settings/SGPageStyle.h"
+#import "Settings/SGSheetStyle.h"
 #import "Settings/SGVesperArt.h"
 
 // The notice after an unexpected close: Vesper's pixel player unplugged, what happened, and the log to share. A
@@ -20,7 +21,7 @@ static const CGFloat kTop = 28;
     _reason = reason;
     _share = [share copy];
     self.modalPresentationStyle = UIModalPresentationPageSheet;
-    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    SGStyleSheet(self);
     // As tall as what it holds, whatever the phone's size and text size.
     __weak typeof(self) weakSelf = self;
     UISheetPresentationController *sheet = self.sheetPresentationController;
@@ -28,39 +29,26 @@ static const CGFloat kTop = 28;
         resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> context) {
             return MIN([weakSelf fittedHeight], context.maximumDetentValue);
         }]];
-    sheet.prefersGrabberVisible = YES;
     return self;
 }
 
 - (UIButton *)button:(NSString *)title filled:(BOOL)filled action:(SEL)action {
-    UIButtonConfiguration *config = filled ? UIButtonConfiguration.filledButtonConfiguration : UIButtonConfiguration.grayButtonConfiguration;
-    config.title = title;
-    config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-    config.buttonSize = UIButtonConfigurationSizeLarge;
-    if (filled) {
-        config.baseBackgroundColor = UIColor.whiteColor;
-        config.baseForegroundColor = UIColor.blackColor;
-    }
-    UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:nil];
+    UIButton *button = filled ? SGSheetMainButton(title) : SGSheetPlainButton(title);
     [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
     return button;
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = [UIColor colorWithRed:0x1B / 255.0 green:0x1D / 255.0 blue:0x22 / 255.0 alpha:1];
+    self.view.backgroundColor = SGGraphite();
     UIImageView *art = [[UIImageView alloc] initWithImage:SGVesperArtImage(SGVesperArtUnplugged, 2)];
     art.layer.magnificationFilter = kCAFilterNearest;
     art.contentMode = UIViewContentModeCenter;
     art.accessibilityIdentifier = @"vesper.art.unplugged";
-    UILabel *title = [UILabel new];
-    title.text = @"Vesper closed unexpectedly";
-    title.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
-    title.textColor = UIColor.whiteColor;
+    UILabel *title = SGSheetTitle(@"Vesper closed unexpectedly");
     title.textAlignment = NSTextAlignmentCenter;
-    title.numberOfLines = 0;
     UILabel *detail = [UILabel new];
-    detail.text = [NSString stringWithFormat:@"%@.\nThe log from just before is kept under Mod > Last unexpected close.", _reason];
+    detail.text = [NSString stringWithFormat:@"%@.\nThe log from just before is kept in About Vesper, under Advanced.", _reason];
     detail.font = [UIFont systemFontOfSize:15];
     detail.textColor = SGGrey();
     detail.textAlignment = NSTextAlignmentCenter;
@@ -70,7 +58,7 @@ static const CGFloat kTop = 28;
         [self button:@"Not now" filled:NO action:@selector(close)],
     ]];
     buttons.axis = UILayoutConstraintAxisVertical;
-    buttons.spacing = 10;
+    buttons.spacing = 4;
     UIStackView *column = [[UIStackView alloc] initWithArrangedSubviews:@[art, title, detail, buttons]];
     column.axis = UILayoutConstraintAxisVertical;
     column.spacing = 10;

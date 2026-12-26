@@ -29,16 +29,22 @@ UIViewController *SGHomeGradientPage(void) {
 }
 
 static UIViewController *libraryPage(void) {
+    // Spotify's own unfinished settings: a line each on what turning one on does.
+    SGModRow *(^flag)(NSString *, NSString *, NSString *) = ^SGModRow *(NSString *title, NSString *subtitle, NSString *key) {
+        SGModRow *row = SGFlagRow(title, key);
+        row.subtitle = subtitle;
+        return row;
+    };
     return [[SGModPage alloc] initWithTitle:@"Library" intro:nil sections:@[
-        SGSection(@"Library", @[
-            SGFlagRow(@"Denser rows", @"ios-feature-yourlibaryx.denser_rows_enabled"),
-            SGFlagRow(@"Sort playlists by recently updated", @"ios-feature-yourlibaryx.recently_updated_playlists_sort_enabled"),
-            SGFlagRow(@"Sort artists by recently updated", @"ios-feature-yourlibaryx.recently_updated_artists_sort_enabled"),
-            SGFlagRow(@"Recents", @"ios-feature-yourlibaryx.recents_enabled"),
-            SGFlagRow(@"Recents sort order", @"ios-feature-yourlibaryx.recents_sort_order_enabled"),
-            SGFlagRow(@"Library settings", @"ios-feature-yourlibaryx.library_settings_enabled"),
-            SGFlagRow(@"Library Pro", @"ios-feature-yourlibaryx.your_library_pro_enabled"),
-        ]),
+        SGNotedSection(nil, @[
+            flag(@"Denser rows", @"More of your library on the screen", @"ios-feature-yourlibaryx.denser_rows_enabled"),
+            flag(@"Sort playlists by last change", nil, @"ios-feature-yourlibaryx.recently_updated_playlists_sort_enabled"),
+            flag(@"Sort artists by last release", nil, @"ios-feature-yourlibaryx.recently_updated_artists_sort_enabled"),
+            flag(@"Recents", @"What you played last, at the top", @"ios-feature-yourlibaryx.recents_enabled"),
+            flag(@"Sort Recents", @"Choose the order Recents is in", @"ios-feature-yourlibaryx.recents_sort_order_enabled"),
+            flag(@"Library settings", @"Spotify's own page for how it looks", @"ios-feature-yourlibaryx.library_settings_enabled"),
+            flag(@"Library Pro", @"Spotify's newer, still unfinished library", @"ios-feature-yourlibaryx.your_library_pro_enabled"),
+        ], @"Spotify is still working on these: some may do nothing in this version."),
     ] footer:nil];
 }
 
@@ -62,7 +68,7 @@ UIViewController *SGHomeSettingsPage(void) {
             SGFlagRow(@"Pull to refresh", @"ios-home-evopage-impl.pull_to_refresh_enabled"),
         ]),
         SGSection(@"Hide on Home", @[
-            SGHideRow(@"Filter pills", @"Music, Podcasts and the other chips at the top", SGHideHomePills),
+            SGHideRow(@"Filters", @"Music, Podcasts and the other chips at the top", SGHideHomePills),
             SGHideRow(@"Shortcuts grid", @"The grid of recent playlists", SGHideHomeShortcuts),
             SGHideRow(@"Promo cards", @"Spotify's ads for its own features", SGHideHomePromo),
             SGHideRow(@"Preview cards", @"The cards that play a clip as you scroll", SGHideHomePreviews),

@@ -1,5 +1,6 @@
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
+#import "Settings/SGSheetStyle.h"
 #import "Home.h"
 #import "HomeListening.h"
 
@@ -36,7 +37,7 @@ UIViewController *SGRHomeSettingsPage(void) {
             homeScreen(s);
             CGFloat y = 0.14;
             if (!on) {
-                SGPreviewFillColor(SGPreviewRect(s, 0.08, y, 0.84, 0.16), [UIColor colorWithRed:0.25 green:0.35 blue:0.6 alpha:1], 3);
+                SGPreviewFillColor(SGPreviewRect(s, 0.08, y, 0.84, 0.16), [SGStarlight() colorWithAlphaComponent:0.5], 3);
                 SGPreviewFill(SGPreviewRect(s, 0.14, y + 0.05, 0.2, 0.03), 0.9, 1);
                 y += 0.2;
             }

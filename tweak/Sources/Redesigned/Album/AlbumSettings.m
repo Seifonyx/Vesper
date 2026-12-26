@@ -14,14 +14,21 @@ UIViewController *SGRAlbumSettingsPage(void) {
         SGPreviewFill(SGPreviewRect(s, 0.1, 0.42, 0.55, 0.035), 0.9, 1.5);
         for (int i = 0; i < 4; i++) SGPreviewLines(SGPreviewRect(s, 0.1, 0.56 + i * 0.1, 0.7, 0.05), 2, 0.25);
     });
-    SGModRow *notesPlace = SGChoiceRow(@"Album notes", @"Where Apple Music's editorial notes appear", SGRKeyAlbumNotesPlace,
-                                       @[@"Under the buttons", @"Below tracks", @"Off"], 0);
+    SGModRow *notesPlace = SGChoiceRow(@"Album notes", @"What Apple Music's editors say about it", SGRKeyAlbumNotesPlace,
+                                       @[@"Under the buttons", @"Below the tracks", @"Off"], 0);
+    // Off here was a second switch of the same name too (until 26 December): one that was on reads as Off, and choosing
+    // a place puts it away.
+    NSArray<NSString *> *places = @[@"Under the buttons", @"Below the tracks", @"Off"];
+    if (SGHidden(SGRKeyAlbumHideNotes)) notesPlace.value = ^NSString *{
+        NSInteger index = SGHidden(SGRKeyAlbumHideNotes) ? 2 : SGInt(SGRKeyAlbumNotesPlace, 0);
+        return places[(NSUInteger)MAX(0, MIN(2, index))];
+    };
+    notesPlace.chosen = ^(NSInteger index) { [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyAlbumHideNotes]; };
     NSArray<SGModSection *> *sections = @[
         SGNotedSection(@"Header", @[
             fullCover,
             SGSwitchRow(@"Animated cover", @"Apple Music's, where the album has one", SGRKeyAnimatedCovers),
             notesPlace,
-            SGHideRow(@"Album notes", @"Apple Music's editorial notes under the buttons", SGRKeyAlbumHideNotes),
         ], @"Apple Music gets only the artist and album name. Nothing is downloaded in Low Data or Low Power Mode."),
         SGNotedSection(@"Track list", @[
             SGHideRow(@"Hide album artists", @"Featured artists stay visible", SGRKeyHideAlbumArtists),

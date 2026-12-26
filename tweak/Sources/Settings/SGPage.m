@@ -5,8 +5,12 @@
 
 
 static BOOL sg_pagesConform;
+static const CGFloat kTitleRoom = 46, kTitleHeight = 40;
 
-@implementation SGPage
+@implementation SGPage {
+    UILabel *_bigTitle, *_smallTitle;
+    BOOL _appeared, _smallShows;
+}
 
 // Inset grouped cards on Spotify's dark grey, a hairline between the rows of a card.
 - (void)viewDidLoad {
@@ -15,11 +19,70 @@ static BOOL sg_pagesConform;
     self.tableView.backgroundColor = SGPageBackground();
     self.tableView.separatorColor = [UIColor colorWithWhite:1 alpha:0.07];
     self.tableView.sectionHeaderTopPadding = 0;
+    [self addBigTitle];
+}
+
+- (UILabel *)bigTitle {
+    return _bigTitle;
+}
+
+- (void)setTitle:(NSString *)title {
+    [super setTitle:title];
+    if (!self.isViewLoaded) return;
+    if (!_bigTitle) [self addBigTitle];
+    _bigTitle.text = title;
+    _smallTitle.text = title;
+    [_smallTitle sizeToFit];
+}
+
+// The title sits in room of its own above the list's first point, as a pulled-down spinner does, so a page keeps its
+// header view, its sections and its heights as they are.
+- (void)addBigTitle {
+    if (_bigTitle || self.hidesBigTitle || !self.title.length) return;
+    _bigTitle = [UILabel new];
+    _bigTitle.text = self.title;
+    _bigTitle.font = SGDisplayFont(SGPageTitleSize);
+    _bigTitle.textColor = UIColor.whiteColor;
+    _bigTitle.adjustsFontSizeToFitWidth = YES;
+    _bigTitle.minimumScaleFactor = 0.7;
+    _bigTitle.accessibilityTraits = UIAccessibilityTraitHeader;
+    _bigTitle.accessibilityIdentifier = @"vesper.page.title";
+    [self.tableView addSubview:_bigTitle];
+    UIEdgeInsets inset = self.tableView.contentInset;
+    inset.top += kTitleRoom;
+    self.tableView.contentInset = inset;
+    if (self.navigationItem.titleView) return;
+    _smallTitle = [UILabel new];
+    _smallTitle.text = self.title;
+    _smallTitle.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    _smallTitle.textColor = UIColor.whiteColor;
+    [_smallTitle sizeToFit];
+    _smallTitle.alpha = 0;
+    _smallTitle.accessibilityElementsHidden = YES;
+    self.navigationItem.titleView = _smallTitle;
+}
+
+// Laid out at every frame of a scroll, as the page's view is its list.
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    if (!_bigTitle) return;
+    UITableView *table = self.tableView;
+    CGFloat side = (table.style == UITableViewStyleInsetGrouped ? table.layoutMargins.left : 16) + 4;
+    CGRect frame = CGRectMake(side, -kTitleRoom, table.bounds.size.width - 2 * side, kTitleHeight);
+    if (!CGRectEqualToRect(_bigTitle.frame, frame)) _bigTitle.frame = frame;
+    CGFloat top = -table.adjustedContentInset.top;
+    // Until it shows, the list starts at its title (its room was added once the list had its place).
+    if (!_appeared && table.contentOffset.y > top && table.contentOffset.y <= top + kTitleRoom + 1) table.contentOffset = CGPointMake(0, top);
+    BOOL small = table.contentOffset.y - top >= kTitleHeight - 6;
+    if (small == _smallShows) return;
+    _smallShows = small;
+    [UIView animateWithDuration:0.18 animations:^{ self->_smallTitle.alpha = small ? 1 : 0; }];
 }
 
 // The restart bar follows the pages: it shows over the one in front while changes wait for a restart.
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
+    _appeared = YES;
     SGRestartBarPageAppeared(self);
 }
 

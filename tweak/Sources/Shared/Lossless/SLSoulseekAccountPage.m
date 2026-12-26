@@ -282,7 +282,7 @@ NSString *SLSoulseekSavedPassword(void) {
         attributes:@{NSForegroundColorAttributeName: SGGrey()}];
     field.secureTextEntry = secure;
     field.textColor = UIColor.whiteColor;
-    field.tintColor = SGGreen();
+    field.tintColor = SGStarlight();
     field.autocorrectionType = UITextAutocorrectionTypeNo;
     field.autocapitalizationType = UITextAutocapitalizationTypeNone;
     field.clearButtonMode = UITextFieldViewModeWhileEditing;
@@ -318,11 +318,11 @@ NSString *SLSoulseekSavedPassword(void) {
     cell.textLabel.textAlignment = NSTextAlignmentCenter;
     if (indexPath.row == 0) {
         cell.textLabel.text = self.connecting ? @"Connecting…" : @"Connect to Soulseek";
-        cell.textLabel.textColor = self.connecting ? SGGrey() : SGGreen();
+        cell.textLabel.textColor = self.connecting ? SGGrey() : SGStarlight();
         cell.textLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
     } else {
         cell.textLabel.text = @"Forget saved credentials";
-        cell.textLabel.textColor = UIColor.systemRedColor;
+        cell.textLabel.textColor = SGRed();
     }
     return cell;
 }
@@ -482,7 +482,7 @@ NSString *SLSoulseekSavedPassword(void) {
 
 - (void)showStatus:(NSString *)message success:(BOOL)success {
     self.statusLabel.text = message;
-    self.statusLabel.textColor = success ? SGGreen() : SGGrey();
+    self.statusLabel.textColor = success ? SGStarlight() : SGGrey();
     [self.view setNeedsLayout];
 }
 

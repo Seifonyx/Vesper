@@ -1,12 +1,19 @@
 #import "SGRShaders.h"
 #import "SGRShaderLibrary.h"
+#import "Core/SGCore.h"
 #import "Settings/SGPage.h"
+#import "Settings/SGPageStyle.h"
+#import "Settings/SGVesperArt.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 static NSString *boundedError(NSError *error) {
-    NSString *message = error.localizedDescription ?: @"The shader could not be saved.";
+    NSString *message = error.localizedDescription ?: @"It could not be saved.";
     return [message substringToIndex:MIN(message.length, 1200)];
 }
+// Section headings, notes and their heights the way every page of Vesper's has them.
+static CGFloat headingHeight(NSString *title) { return title ? SGSectionHeaderHeight : SGSectionGap; }
+static CGFloat noteHeight(UITableView *table, NSString *text) { return text ? SGSectionFooterHeight(table, text) : CGFLOAT_MIN; }
+
 static void alert(UIViewController *owner, NSString *title, NSString *message) {
     UIAlertController *sheet = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
     [sheet addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
@@ -16,7 +23,7 @@ static void exportProfile(UIViewController *owner, NSDictionary *profile) {
     NSError *error;
     NSData *data = [NSJSONSerialization dataWithJSONObject:profile options:NSJSONWritingPrettyPrinted error:&error];
     NSURL *url = [[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES] URLByAppendingPathComponent:[NSString stringWithFormat:@"shader-%@.json", NSUUID.UUID.UUIDString]];
-    if (!data || ![data writeToURL:url options:NSDataWritingAtomic error:&error]) { alert(owner, @"Export failed", boundedError(error)); return; }
+    if (!data || ![data writeToURL:url options:NSDataWritingAtomic error:&error]) { alert(owner, @"Couldn't share it", boundedError(error)); return; }
     UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[url] applicationActivities:nil];
     share.popoverPresentationController.sourceView = owner.view;
     share.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(owner.view.bounds), CGRectGetMidY(owner.view.bounds), 1, 1);
@@ -39,16 +46,17 @@ static void exportProfile(UIViewController *owner, NSDictionary *profile) {
 - (instancetype)initWithProfile:(NSDictionary *)profile {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
     _profile = profile;
-    self.title = @"Shader source";
+    self.title = @"Edit background";
     return self;
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
     _name = [UITextField new];
     _name.text = _profile[@"name"];
-    _name.placeholder = @"Shader name";
-    _name.accessibilityLabel = @"Shader name";
-    _name.textColor = UIColor.labelColor;
+    _name.placeholder = @"Name";
+    _name.accessibilityLabel = @"Name";
+    _name.textColor = UIColor.whiteColor;
+    _name.tintColor = SGStarlight();
     _name.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     _name.adjustsFontForContentSizeCategory = YES;
     _name.clearButtonMode = UITextFieldViewModeWhileEditing;
@@ -56,7 +64,8 @@ static void exportProfile(UIViewController *owner, NSDictionary *profile) {
     _source.text = _profile[@"source"];
     _source.font = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleBody] scaledFontForFont:[UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightRegular]];
     _source.adjustsFontForContentSizeCategory = YES;
-    _source.textColor = UIColor.labelColor;
+    _source.textColor = UIColor.whiteColor;
+    _source.tintColor = SGStarlight();
     _source.backgroundColor = UIColor.clearColor;
     _source.accessibilityLabel = @"Metal shader source";
     _source.keyboardAppearance = UIKeyboardAppearanceDark;
@@ -71,11 +80,11 @@ static void exportProfile(UIViewController *owner, NSDictionary *profile) {
     _status.numberOfLines = 0;
     _status.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     _status.adjustsFontForContentSizeCategory = YES;
-    _status.textColor = UIColor.secondaryLabelColor;
+    _status.textColor = SGGrey();
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Compile & save" style:UIBarButtonItemStyleDone target:self action:@selector(save)];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Save" style:UIBarButtonItemStyleDone target:self action:@selector(save)];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(keyboardChanged:) name:UIKeyboardWillChangeFrameNotification object:nil];
-    [self updateStatus:@"Edit Metal source, then compile and save. The saved shader runs only when selected in the library."];
+    [self updateStatus:@"Written in Metal. Save checks it first; then choose it in the list to see it."];
 }
 - (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; }
 - (void)keyboardChanged:(NSNotification *)note {
@@ -92,16 +101,22 @@ static void exportProfile(UIViewController *owner, NSDictionary *profile) {
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)table { return 3; }
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section { return 1; }
-- (NSString *)tableView:(UITableView *)table titleForHeaderInSection:(NSInteger)section { return @[@"Name", @"Metal source", @"Compiler"] [section]; }
-- (NSString *)tableView:(UITableView *)table titleForFooterInSection:(NSInteger)section {
-    if (section != 1) return nil;
-    return @"The template supplies vertex vert, fragment frag, and Uniforms at buffer(0): misc = time/bass/beat/energy; tilt = gravity; opts.x = selected style; tints[2] = cover colors; spectrum[6] = 24 low-to-high bands. Keep the struct and function signatures unchanged. Profiles use 30 fps and half native scale by default; limits are 60 fps, half scale and 1280 pixels.";
+- (NSString *)headingOf:(NSInteger)section { return @[@"Name", @"Code", @"Check"][(NSUInteger)section]; }
+- (NSString *)noteOf:(NSInteger)section {
+    return section == 1 ? @"Keep the struct and the function names as they are. misc is time, bass, beat and energy; tilt is how the iPhone is held; tints are the cover's colours; spectrum is 24 bands, low to high." : nil;
 }
+- (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section { return SGSectionHeader(table, [self headingOf:section]); }
+- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section { return SGSectionHeaderHeight; }
+- (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {
+    return [self noteOf:section] ? SGSectionFooter(table, [self noteOf:section]) : nil;
+}
+- (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section { return noteHeight(table, [self noteOf:section]); }
 - (CGFloat)tableView:(UITableView *)table heightForRowAtIndexPath:(NSIndexPath *)path {
     return path.section == 1 ? MAX(240, self.view.bounds.size.height * 0.5) : UITableViewAutomaticDimension;
 }
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    cell.backgroundColor = SGCardBackground();
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
     UIView *content = path.section == 0 ? _name : path.section == 1 ? _source : _status;
     content.translatesAutoresizingMaskIntoConstraints = NO;
@@ -118,7 +133,7 @@ static void exportProfile(UIViewController *owner, NSDictionary *profile) {
 - (BOOL)textView:(UITextView *)view shouldChangeTextInRange:(NSRange)range replacementText:(NSString *)text {
     NSString *candidate = [view.text stringByReplacingCharactersInRange:range withString:text];
     if ([candidate lengthOfBytesUsingEncoding:NSUTF8StringEncoding] <= SGRShaderSourceLimit) return YES;
-    [self updateStatus:@"Source is limited to 64 KiB. The extra text was not inserted."];
+    [self updateStatus:@"That is as long as the code can be. The rest was left out."];
     return NO;
 }
 - (void)save {
@@ -133,7 +148,7 @@ static void exportProfile(UIViewController *owner, NSDictionary *profile) {
     _name.enabled = NO;
     _source.editable = NO;
     self.navigationItem.rightBarButtonItem.enabled = NO;
-    [self updateStatus:@"Compiling…"];
+    [self updateStatus:@"Checking…"];
     SGRShaderValidateSource(valid[@"source"], ^(NSError *compileError) {
         if (compileError) { [self finishedSave:nil error:compileError]; return; }
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
@@ -149,7 +164,7 @@ static void exportProfile(UIViewController *owner, NSDictionary *profile) {
     _source.editable = YES;
     self.navigationItem.rightBarButtonItem.enabled = YES;
     if (profile) { _profile = profile; SGRShaderLibraryDidChange(); }
-    [self updateStatus:profile ? @"Compiled and saved. Choose this shader in the library to use it." : boundedError(error)];
+    [self updateStatus:profile ? @"Saved. Choose it in the list to use it." : boundedError(error)];
     UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, _status.text);
 }
 @end
@@ -159,38 +174,52 @@ static void exportProfile(UIViewController *owner, NSDictionary *profile) {
 @implementation SGRShaderLibraryPage
 - (instancetype)init {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = @"Shader library";
+    self.title = @"Your backgrounds";
     return self;
 }
-- (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self.tableView reloadData]; }
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    SGInsetForBars(self.tableView);
+}
+- (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self refresh]; }
+- (void)refresh {
+    [self.tableView reloadData];
+    SGVesperShowEmpty(self.tableView, !SGRShaderLibrary().profiles.count, @"None of your own yet", @"Make one from the sample, or import one somebody shared.");
+}
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)table { return 2; }
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section { return section == 0 ? 3 : SGRShaderLibrary().profiles.count; }
-- (NSString *)tableView:(UITableView *)table titleForHeaderInSection:(NSInteger)section { return section ? @"Your shaders" : @"Local shaders"; }
-- (NSString *)tableView:(UITableView *)table titleForFooterInSection:(NSInteger)section {
-    if (section) return SGRShaderLibrary().loadError ?: @"Tap a shader for its source, selection and export. Files stay on this device until you share them. Up to 16 shaders, 64 KiB of Metal source each. Imported code runs on your GPU; frame and resolution limits cannot bound an arbitrary shader's execution time.";
-    return @"Create from the original built-in Metal template or import a shader profile JSON file. Source is compiled before saving. The Shader player background must be selected to see it.";
+- (NSString *)headingOf:(NSInteger)section { return section && SGRShaderLibrary().profiles.count ? @"Yours" : nil; }
+- (NSString *)noteOf:(NSInteger)section {
+    if (!section) return nil;
+    if (SGRShaderLibrary().loadError) return SGRShaderLibrary().loadError;
+    return SGRShaderLibrary().profiles.count ? @"Up to 16. They stay on this iPhone until you share them. Only use ones from people you trust: a bad one can slow Spotify down." : nil;
 }
+- (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
+    return [self headingOf:section] ? SGSectionHeader(table, [self headingOf:section]) : nil;
+}
+- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section { return section ? headingHeight([self headingOf:section]) : CGFLOAT_MIN; }
+- (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {
+    return [self noteOf:section] ? SGSectionFooter(table, [self noteOf:section]) : nil;
+}
+- (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section { return noteHeight(table, [self noteOf:section]); }
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
-    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
-    cell.textLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
-    cell.textLabel.adjustsFontForContentSizeCategory = YES;
-    cell.textLabel.numberOfLines = 0;
-    cell.detailTextLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
-    cell.detailTextLabel.adjustsFontForContentSizeCategory = YES;
-    cell.detailTextLabel.numberOfLines = 0;
-    cell.accessibilityTraits |= UIAccessibilityTraitButton;
-    if (path.section == 0) cell.textLabel.text = @[@"Create shader", @"Import shader profile", @"Export Metal template"][path.row];
-    else {
-        NSDictionary *profile = SGRShaderLibrary().profiles[path.row];
-        cell.textLabel.text = profile[@"name"];
+    UITableViewCell *cell = SGDequeueCell(table, @"shader");
+    if (path.section == 0) {
+        SGFillCell(cell, @[@"Make one", @"Import one", @"Share the sample"][(NSUInteger)path.row], nil, nil,
+                   @[@"plus", @"square.and.arrow.down", @"square.and.arrow.up"][(NSUInteger)path.row]);
+        cell.accessoryType = UITableViewCellAccessoryNone;
+    } else {
+        NSDictionary *profile = SGRShaderLibrary().profiles[(NSUInteger)path.row];
         BOOL held = [SGRShaderLibrary() isQuarantined:profile[@"id"]];
-        cell.detailTextLabel.text = held ? @"Previous session ended unexpectedly · tap to edit or retry" : [NSString stringWithFormat:@"%@ fps · %.0f%% native scale", profile[@"fps"], [profile[@"scale"] doubleValue] * 100];
-        cell.accessoryType = SGRShaderIndex() == 8 + path.row ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryDisclosureIndicator;
+        SGFillCell(cell, profile[@"name"], held ? @"Spotify closed while it was on. Tap to edit it or try again." : nil, nil, nil);
+        cell.accessoryType = SGRShaderIndex() == 8 + path.row ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+        cell.tintColor = SGStarlight();
     }
+    cell.accessibilityTraits = UIAccessibilityTraitButton;
     return cell;
 }
 - (NSDictionary *)templateProfile {
-    return @{@"version": @1, @"id": NSUUID.UUID.UUIDString, @"name": @"My shader", @"source": SGRShaderTemplateSource(), @"fps": @30, @"scale": @0.5};
+    return @{@"version": @1, @"id": NSUUID.UUID.UUIDString, @"name": @"My background", @"source": SGRShaderTemplateSource(), @"fps": @30, @"scale": @0.5};
 }
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
     [table deselectRowAtIndexPath:path animated:YES];
@@ -207,18 +236,18 @@ static void exportProfile(UIViewController *owner, NSDictionary *profile) {
     NSDictionary *profile = SGRShaderLibrary().profiles[path.row];
     UIAlertController *sheet = [UIAlertController alertControllerWithTitle:profile[@"name"] message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     BOOL held = [SGRShaderLibrary() isQuarantined:profile[@"id"]];
-    [sheet addAction:[UIAlertAction actionWithTitle:held ? @"Retry shader" : @"Use shader" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [sheet addAction:[UIAlertAction actionWithTitle:held ? @"Try it again" : @"Use it" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [SGRShaderLibrary() retryProfile:profile[@"id"]];
         SGRSetShaderIndex(8 + path.row);
-        [self.tableView reloadData];
+        [self refresh];
     }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Edit source" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { SGShowPage(self, [[SGRShaderEditor alloc] initWithProfile:profile]); }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Export profile" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { exportProfile(self, profile); }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Delete shader" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Edit" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { SGShowPage(self, [[SGRShaderEditor alloc] initWithProfile:profile]); }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Share" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { exportProfile(self, profile); }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
         NSError *error;
-        if (![SGRShaderLibrary() deleteProfile:profile[@"id"] error:&error]) alert(self, @"Delete failed", boundedError(error));
+        if (![SGRShaderLibrary() deleteProfile:profile[@"id"] error:&error]) alert(self, @"Couldn't delete it", boundedError(error));
         else SGRShaderLibraryDidChange();
-        [self.tableView reloadData];
+        [self refresh];
     }]];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     sheet.popoverPresentationController.sourceView = [table cellForRowAtIndexPath:path];
@@ -241,7 +270,7 @@ static void exportProfile(UIViewController *owner, NSDictionary *profile) {
         if (scoped) [url stopAccessingSecurityScopedResource];
         dispatch_async(dispatch_get_main_queue(), ^{
             if (profile) SGShowPage(self, [[SGRShaderEditor alloc] initWithProfile:profile]);
-            else alert(self, @"Import failed", error ? boundedError(error) : @"Choose a shader profile JSON file smaller than 512 KiB.");
+            else alert(self, @"Couldn't import it", error ? boundedError(error) : @"This file is not a background shared from Vesper, or it is too large.");
         });
     });
 }

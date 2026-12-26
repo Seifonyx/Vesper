@@ -532,34 +532,39 @@ static double drawnShown(SGVesperMarkView *mark) {
     NSString *follow = SGRSymbolForControl(@"Follow", @"Components.UI.FollowButton");
     check(!wrong.count && !follow, [NSString stringWithFormat:@"icons: %lu buttons, wrong: %@; Follow gives %@ (keeps Spotify's)",
                                                               (unsigned long)cases.count, wrong.count ? [wrong componentsJoinedByString:@", "] : @"none", follow]);
-    [self checkEmptyArt];
+    [self checkEmptyPage];
 }
 
 #pragma mark - 8 empty lists
 
-- (void)checkEmptyArt {
+- (void)checkEmptyPage {
     UITableView *table = [[UITableView alloc] initWithFrame:CGRectMake(0, 470, 390, 300) style:UITableViewStyleInsetGrouped];
     table.backgroundColor = UIColor.clearColor;
     [_root addSubview:table];
     UITableView *own = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 390, 300) style:UITableViewStylePlain];
-    UIView *ownHeader = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 390, 60)];
-    own.tableHeaderView = ownHeader;
-    SGVesperShowEmptyArt(table, YES, @"The harness's list");
-    SGVesperShowEmptyArt(own, YES, @"A page with its own header");
+    UIView *ownFooter = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 390, 60)];
+    [ownFooter addSubview:[UILabel new]];
+    own.tableFooterView = ownFooter;
+    SGVesperShowEmpty(table, YES, @"Nothing here yet", @"Add one and it shows here.");
+    SGVesperShowEmpty(own, YES, @"Nothing here yet", @"Add one and it shows here.");
     dispatch_async(dispatch_get_main_queue(), ^{
-        UIView *header = table.tableHeaderView;
-        BOOL shown = [header.subviews.firstObject.accessibilityIdentifier isEqualToString:@"vesper.art"];
-        UIView *art = header.subviews.firstObject;
-        BOOL centred = fabs(CGRectGetMidX(art.frame) - 195) <= 1;
-        BOOL ownKept = own.tableHeaderView == ownHeader;
-        SGVesperShowEmptyArt(table, NO, @"The harness's list");
+        UIView *empty = table.tableFooterView;
+        BOOL shown = [empty.accessibilityIdentifier isEqualToString:@"vesper.empty"] && empty.bounds.size.height > 100;
+        BOOL centred = YES, words = NO;
+        for (UIView *part in empty.subviews) {
+            centred &= fabs(CGRectGetMidX(part.frame) - empty.bounds.size.width / 2) <= 1;
+            if ([part isKindOfClass:UILabel.class] && [((UILabel *)part).text isEqualToString:@"Nothing here yet"]) words = part.bounds.size.height > 20;
+        }
+        BOOL ownKept = own.tableFooterView == ownFooter;
+        SGVesperShowEmpty(table, NO, nil, nil);
         dispatch_async(dispatch_get_main_queue(), ^{
-            BOOL goneWhenFilled = table.tableHeaderView == nil;
-            SGVesperShowEmptyArt(table, YES, @"The harness's list");
+            BOOL goneWhenFilled = ![table.tableFooterView.accessibilityIdentifier isEqualToString:@"vesper.empty"];
+            SGVesperShowEmpty(table, YES, @"Nothing here yet", @"Add one and it shows here.");
             dispatch_async(dispatch_get_main_queue(), ^{
-                check(shown && centred && ownKept && goneWhenFilled && table.tableHeaderView,
-                      [NSString stringWithFormat:@"empty list: pixel player shown %d centred %d, gone once filled %d, a page's own header kept %d",
-                                                 shown, centred, goneWhenFilled, ownKept]);
+                BOOL back = [table.tableFooterView.accessibilityIdentifier isEqualToString:@"vesper.empty"];
+                check(shown && centred && words && ownKept && goneWhenFilled && back,
+                      [NSString stringWithFormat:@"empty page: mark and words shown %d, centred %d, titled %d, gone once filled %d, back %d, a page's own footer kept %d",
+                                                 shown, centred, words, goneWhenFilled, back, ownKept]);
                 [self checkFigures];
             });
         });

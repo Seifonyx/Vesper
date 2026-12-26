@@ -2,7 +2,6 @@
 #import <QuartzCore/QuartzCore.h>
 #import "SGModPage.h"
 #import "SGPageStyle.h"
-#import "SGGlowSwitch.h"
 #import "Core/SGCore.h"
 #import <objc/runtime.h>
 
@@ -172,7 +171,7 @@ SGModRow *SGPageRow(NSString *title, UIViewController *(^page)(void)) {
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     if (path.row == SGInt(_key, _fallback)) {
         UIImageView *tick = SGSymbolView(@"checkmark", 13, UIImageSymbolWeightSemibold, 16);
-        tick.tintColor = SGGreen();
+        tick.tintColor = SGStarlight();
         cell.accessoryView = tick;
     }
     return cell;
@@ -351,7 +350,7 @@ static UIFont *tabular(UIFont *font) {
 @end
 
 @interface SGModSliderCell : UITableViewCell
-+ (CGFloat)heightFor:(SGModRow *)row;
++ (CGFloat)heightFor:(SGModRow *)row width:(CGFloat)width;
 - (void)showRow:(SGModRow *)row;
 @end
 
@@ -363,10 +362,17 @@ static UIFont *tabular(UIFont *font) {
     BOOL _detents;   // few enough steps that the thumb jumps between them as it is dragged
 }
 
-static const CGFloat kSliderTop = 12, kSliderLine = 18, kSliderSubtitle = 14, kSliderGap = 6, kSliderHeight = 28, kSliderBottom = 10;
+static const CGFloat kSliderTop = 12, kSliderLine = 20, kSliderGap = 6, kSliderHeight = 28, kSliderBottom = 10;
 
-+ (CGFloat)heightFor:(SGModRow *)row {
-    return kSliderTop + kSliderLine + (row.subtitle ? kSliderSubtitle : 0) + kSliderGap + kSliderHeight + kSliderBottom;
+// The line under a slider's name wraps, as every other row's does (it was cut off with "…").
+static CGFloat sliderSubtitleHeight(NSString *text, CGFloat width) {
+    if (!text.length) return 0;
+    return 2 + ceil([text boundingRectWithSize:CGSizeMake(MAX(width, 100), CGFLOAT_MAX) options:NSStringDrawingUsesLineFragmentOrigin
+                                attributes:@{NSFontAttributeName: SGSubtitleFont()} context:nil].size.height);
+}
+
++ (CGFloat)heightFor:(SGModRow *)row width:(CGFloat)width {
+    return kSliderTop + kSliderLine + sliderSubtitleHeight(row.subtitle, width - 32) + kSliderGap + kSliderHeight + kSliderBottom;
 }
 
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
@@ -378,6 +384,7 @@ static const CGFloat kSliderTop = 12, kSliderLine = 18, kSliderSubtitle = 14, kS
     _subtitle = [UILabel new];
     _subtitle.textColor = SGGrey();
     _subtitle.isAccessibilityElement = NO;
+    _subtitle.numberOfLines = 0;
     _value = [UILabel new];
     _value.textColor = SGGrey();
     _value.textAlignment = NSTextAlignmentRight;
@@ -400,7 +407,7 @@ static const CGFloat kSliderTop = 12, kSliderLine = 18, kSliderSubtitle = 14, kS
     _title.text = row.title;
     _subtitle.text = row.subtitle;
     _subtitle.hidden = !row.subtitle;
-    _slider.minimumTrackTintColor = SGGreen();
+    _slider.minimumTrackTintColor = SGStarlight();
     _slider.minimumValue = (float)row.minimum;
     _slider.maximumValue = (float)row.maximum;
     _slider.spokenStep = (float)(count > 0 && count <= 40 ? row.step : snapped(row, row.minimum + (row.maximum - row.minimum) / 20) - row.minimum);
@@ -426,8 +433,9 @@ static const CGFloat kSliderTop = 12, kSliderLine = 18, kSliderSubtitle = 14, kS
     _title.frame = CGRectMake(side, y, CGRectGetMinX(_value.frame) - side - 8, kSliderLine);
     y += kSliderLine;
     if (_row.subtitle) {
-        _subtitle.frame = CGRectMake(side, y, width - 2 * side, kSliderSubtitle);
-        y += kSliderSubtitle;
+        CGFloat height = sliderSubtitleHeight(_row.subtitle, width - 2 * side);
+        _subtitle.frame = CGRectMake(side, y + 2, width - 2 * side, height - 2);
+        y += height;
     }
     _slider.frame = CGRectMake(side, y + kSliderGap, width - 2 * side, kSliderHeight);
 }
@@ -462,7 +470,7 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
     if (!bar) {
         bar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
         bar.tag = kProgressTag;
-        bar.progressTintColor = SGGreen();
+        bar.progressTintColor = SGStarlight();
         bar.trackTintColor = [UIColor colorWithWhite:1 alpha:0.12];
         bar.userInteractionEnabled = NO;
         bar.isAccessibilityElement = NO;   // the row's value says the same
@@ -526,11 +534,9 @@ static BOOL SGModRowFixed(SGModRow *row) {
     return SGLookFixed(row.fixedBy) || SGLookFixed(row.key);
 }
 
-// A section all of whose rows are such: its title and note go with them.
-static BOOL fixedSection(SGModSection *section) {
-    if (!section.rows.count) return NO;
-    for (SGModRow *row in section.rows) if (!SGModRowFixed(row)) return NO;
-    return YES;
+// A section none of whose rows shows now: its title and note go with them.
+- (BOOL)emptyAt:(NSInteger)section {
+    return _sections[(NSUInteger)section].rows.count > 0 && _shown[(NSUInteger)section].count == 0;
 }
 
 SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
@@ -555,6 +561,14 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
 - (BOOL)showRowsThen:(void (^)(void))done {
     NSArray<NSArray<SGModRow *> *> *next = [self rowsToShow];
     if ([next isEqualToArray:_shown]) return NO;
+    // A section emptied or filled takes its title and note along, which only a fresh reading of the list does.
+    for (NSUInteger i = 0; i < next.count && i < _shown.count; i++) {
+        if ((next[i].count == 0) == (_shown[i].count == 0)) continue;
+        _shown = next;
+        [self.tableView reloadData];
+        if (done) done();
+        return YES;
+    }
     NSMutableArray<NSIndexPath *> *gone = [NSMutableArray array], *coming = [NSMutableArray array];
     [_sections enumerateObjectsUsingBlock:^(SGModSection *s, NSUInteger section, BOOL *stop) {
         NSArray<SGModRow *> *before = self->_shown[section], *after = next[section];
@@ -605,14 +619,20 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.tableView.tableHeaderView = self.headerView ?: _intro;
-    self.tableView.tableFooterView = _footer;
+    self.tableView.tableFooterView = self.footerView ?: _footer;
     if (self.spotifyStyle) self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
 }
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
     if (_intro && !self.headerView) SGFitNote(self.tableView, _intro, 24, 0);
-    if (_footer) SGFitNote(self.tableView, _footer, 16, 24);
+    if (_footer && !self.footerView) SGFitNote(self.tableView, _footer, 16, 24);
+}
+
+- (void)setFooterView:(UIView *)footerView {
+    if (_footerView == footerView) return;
+    _footerView = footerView;
+    if (self.isViewLoaded) self.tableView.tableFooterView = footerView ?: _footer;
 }
 
 - (void)viewDidLayoutSubviews {
@@ -685,29 +705,30 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
 - (CGFloat)tableView:(UITableView *)table heightForRowAtIndexPath:(NSIndexPath *)path {
     SGModRow *row = [self rowAt:path];
     if ([row isKindOfClass:SGModPreviewRow.class]) return SGPreviewPair.height;
-    return row.number ? [SGModSliderCell heightFor:row] : UITableViewAutomaticDimension;
+    CGFloat sides = table.style == UITableViewStyleInsetGrouped ? table.layoutMargins.left + table.layoutMargins.right : 0;
+    return row.number ? [SGModSliderCell heightFor:row width:table.bounds.size.width - sides] : UITableViewAutomaticDimension;
 }
 
 - (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
     NSString *title = _sections[(NSUInteger)section].title;
-    if (!title || fixedSection(_sections[(NSUInteger)section])) return nil;
+    if (!title || [self emptyAt:section]) return nil;
     return self.spotifyStyle ? SGSpotifySectionHeader(table, title) : SGSectionHeader(table, title);
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
-    if (fixedSection(_sections[(NSUInteger)section])) return CGFLOAT_MIN;
+    if ([self emptyAt:section]) return CGFLOAT_MIN;
     if (!_sections[(NSUInteger)section].title) return SGSectionGap;
     return self.spotifyStyle ? SGSpotifySectionHeaderHeight : SGSectionHeaderHeight;
 }
 
 - (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {
     NSString *footer = _sections[(NSUInteger)section].footer;
-    return footer && !fixedSection(_sections[(NSUInteger)section]) ? SGSectionFooter(table, footer) : nil;
+    return footer && ![self emptyAt:section] ? SGSectionFooter(table, footer) : nil;
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
     NSString *footer = _sections[(NSUInteger)section].footer;
-    return footer && !fixedSection(_sections[(NSUInteger)section]) ? SGSectionFooterHeight(table, footer) : CGFLOAT_MIN;
+    return footer && ![self emptyAt:section] ? SGSectionFooterHeight(table, footer) : CGFLOAT_MIN;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
@@ -762,18 +783,9 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
         if (locked) SGLockedFlagValue(row.key, &beats);
         BOOL showsLock = locked && (beats || !SGFlagOverride(row.key));
         BOOL on = row.flag ? (showsLock ? lockedRowOn(row) : flagRowOn(row)) : SGFlag(row.key, row.defaultOn);
-        UIControl *toggle;
-        if (row.glows) {
-            SGGlowSwitch *glow = [SGGlowSwitch new];
-            glow.on = on;
-            glow.accessibilityLabel = row.title;
-            toggle = glow;
-        } else {
-            UISwitch *plain = [UISwitch new];
-            plain.onTintColor = SGGreen();
-            plain.on = on;
-            toggle = plain;
-        }
+        UISwitch *toggle = [UISwitch new];
+        toggle.onTintColor = SGStarlight();
+        toggle.on = on;
         toggle.enabled = !locked;
         // A disabled switch would swallow the tap; letting it through is what gets the row asked.
         toggle.userInteractionEnabled = !locked;
@@ -886,9 +898,8 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
     [self presentViewController:alert animated:YES completion:nil];
 }
 
-// A UISwitch or an SGGlowSwitch, both answering isOn.
-- (void)toggled:(UIControl *)toggle {
-    BOOL on = [(UISwitch *)toggle isOn];
+- (void)toggled:(UISwitch *)toggle {
+    BOOL on = toggle.on;
     NSIndexPath *path = [self pathOf:toggle];
     if (!path) return;
     SGModRow *row = [self rowAt:path];
@@ -896,9 +907,8 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
     else SGSetEnabled(row.key, on);
     if (row.changed) row.changed(on);
     [self showPreviewOf:row];
-    NSTimeInterval wait = [toggle isKindOfClass:SGGlowSwitch.class] ? 0.45 : 0;
     void (^reload)(void) = ^{
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self.tableView reloadData]; });
+        dispatch_async(dispatch_get_main_queue(), ^{ [self.tableView reloadData]; });
     };
     BOOL moved = [self showRowsThen:row.changed ? reload : nil];
     if (row.changed && !moved) reload();

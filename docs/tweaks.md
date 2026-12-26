@@ -9,7 +9,8 @@
     tweak/Sources/Headers/      reverse-engineered Spotify classes, one header each, only the selectors used
     tweak/Sources/Settings/     the Mod Settings framework: SGPage (a page on Spotify's stack), SGModPage (sections
                                 of rows: switches, choices, sliders, links, and rows shown only while a switch
-                                is on), SGPageStyle (Spotify's list look), SGGlowSwitch, SGVesperArt (Vesper's
+                                is on), SGPageStyle (the pages' look), SGSheetStyle (the
+                                colours, corners, titles and buttons everything of Vesper's uses), SGVesperArt (Vesper's
                                 mark and pixel art, drawn from SGVesperArtData.h, which scripts/identity/ writes)
     tweak/Sources/Shared/       what works the same with either look, see Layers below
     tweak/Sources/Native/       tweaks on Spotify's own screens, running only while Redesigned UI is off
@@ -347,7 +348,7 @@ which makes every unset switch read off, so a reset is stock Spotify whatever sw
 A hook reads its switch when it runs (`SGEnabled`, `SGHidden`, `SGFlag` from Core/SGPrefs.h), so a
 change shows after Spotify restarts; the tab editor on the Navbar page is the exception and applies as soon as the bar lays
 out again, as are the Home gradient's colour, strength and height, but not the switch that turns it on, and Vibrations
-and Live Activity. The root page in `App/ModSettings.x` opens on the Now card (`App/NowCard.m`: the sound, the lyrics source, the lock screen and AutoMix, each line opening its page), then groups its pages as Listening, Screens (the look switch first, then Colour & type and the page of each part of Spotify, only the stored look's), Outside the app, Your music, Advanced (Labs holds Web Jam and Flashlight sync) and About (with the two switches that were the More page).
+and Live Activity. The root page in `App/ModSettings.x` shows the nine places (`App/Places.m`), see Mod Settings below.
 
 Settings changes that wait for a restart are counted by one glass bar at the bottom of the pages
 (`Settings/SGRestartBar.m`, fed by `SGWatchPrefChanges` in `Core/SGPrefs.m`): a key is pending while its stored value
@@ -409,14 +410,16 @@ Neither copies another app's logo or art. `harness/vesperart` checks them as dra
 
 ## Mod Settings
 
-Mod Settings, opened by holding Home on the tab bar or from the
-last row of Spotify's Settings, sorts every
-setting by the part of Spotify it changes, so a part's glass, its hide switches and its flags sit on
-one page, the mod's own rows first and Spotify's flags below them or on a sub page named after what
-they change. It opens on the Now card, and Screens starts with Redesigned UI; Colour & type holds the stored look's accent colour, and in the native
-look AMOLED (the redesign is always black); Spotify's green is offered from the colour row once a colour
-is set. Redesigned UI is the one switch between the two looks (see Layers): it glows
-(Settings/SGGlowSwitch), its ⓘ says what it changes, and flipping it offers to restart Spotify.
+Vesper's settings, opened by holding Home on the tab bar or from the last rows of Spotify's Settings, are nine
+places (`App/Places.m`): Sound, Player, Lyrics; Screens, Lock Screen; Your music, Listen together; Privacy & ads,
+About Vesper. Each opens a page of its own; labs, flags and the developer's tools are inside About Vesper.
+Every page and pop-up is drawn from one set (`Settings/SGSheetStyle.h`): titles in Vesper's serif, graphite cards,
+starlight for what is on or is the main button, one empty page (`SGVesperShowEmpty`). Rows take a line under them only
+when the title does not say enough. Words are plain, British and in sentence case; a feature's name keeps its capitals.
+`scripts/check-style.py` runs before every build and stops one that brings a colour, a text size, a corner or wording
+of its own; a line with a reason ends in `// style: why`.
+Redesigned UI is the first row of Screens, the one switch between the two looks (see Layers), and flipping it offers
+to restart Spotify.
 The pages show only what the stored look has: a page opened after flipping the switch already shows
 what the restart will bring. In the redesign Karaoke comes next, on a card of its own: Sing's switch and its
 voice model's download (Redesigned/Lyrics/SingSettings.m), with Off, On, No model or the download's percentage

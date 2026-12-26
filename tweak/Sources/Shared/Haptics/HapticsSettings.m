@@ -14,9 +14,9 @@
 #import "Haptics.h"
 #import "SGVibrationsPreview.h"
 
-static NSString *const kMusicInfo = @"The iPhone taps along with the drums and rumbles under the bass, worked out from the sound as Spotify plays it. Only while Spotify is open: iOS stops an app's own haptics in the background, and a song playing on another device through Connect has no sound here to follow.\n\nWith In the Background on too, iOS plays its own haptic track for the songs it has one for, and this waits, so the two never double up.";
+static NSString *const kMusicInfo = @"Your iPhone taps along with the drums and rumbles under the bass. It works while Spotify is open and the music plays on this iPhone.\n\nWith In the background on too, iOS takes over for the songs it knows, so you never feel both.";
 
-static NSString *const kBackgroundInfo = @"Keeps the vibrations going on the lock screen and in other apps, where iOS stops Spotify's own. The mod tells iOS which recording is playing, by its ISRC code from Apple Music's catalog (no sound leaves the phone), and iOS's own Music Haptics, the one Apple Music uses, plays Apple's haptic track for it.\n\nIt needs Settings > Accessibility > Music Haptics on, and only songs Apple has a haptic track for vibrate. While Spotify is open, Music Haptics above plays the others, if it is on.";
+static NSString *const kBackgroundInfo = @"Keeps the beat going on the Lock Screen and in other apps, with the same Music Haptics that Apple Music uses. Vesper tells iOS which song is playing; no sound leaves your iPhone.\n\nTurn on Settings > Accessibility > Music Haptics first. Only songs Apple has made vibrations for are felt.";
 
 NSNotificationName const SGMusicHapticsSwitchesChangedNotification = @"SGMusicHapticsSwitchesChangedNotification";
 NSNotificationName const SGSystemMusicHapticsChangedNotification = @"SGSystemMusicHapticsChangedNotification";
@@ -149,7 +149,7 @@ static NSArray<SGModSection *> *sections(SGVibrationsPreview *preview, void (^ex
     musicStrength.visible = hears;
     follows.visible = hears;
 
-    SGModRow *background = SGOptionRow(@"In the Background", @"Keeps the beat going with the screen off", SGKeyMusicHapticsBackground);
+    SGModRow *background = SGOptionRow(@"In the background", @"Keeps the beat going with the screen off", SGKeyMusicHapticsBackground);
     background.info = kBackgroundInfo;
     background.changed = switched;
     background.visible = ^BOOL { return backgroundAvailable(); };
@@ -157,9 +157,9 @@ static NSArray<SGModSection *> *sections(SGVibrationsPreview *preview, void (^ex
     SGModRow *status = SGStatRow(@"Status", ^NSString *{ return SGMusicHapticsStatus(); });
     status.visible = ^BOOL { return SGMusicHapticsInBackground() && SGSystemMusicHapticsOn(); };
     // Under In the Background while the install lacks the key iOS lists apps for Music Haptics by.
-    SGModRow *unlisted = SGWarningRow(@"In the Background is missing from this install", @"Tap for why", ^{
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"In the Background is missing"
-            message:@"iOS plays Music Haptics only for apps that say they support it. Taurus's IPA build adds that support to Spotify; injecting the .deb by itself does not, so the vibrations stop when Spotify leaves the screen. Music Haptics above still works while Spotify is open. Build the IPA with Taurus to get both."
+    SGModRow *unlisted = SGWarningRow(@"In the background can't work in this copy", @"Tap for why", ^{
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Not in this copy of Spotify"
+            message:@"iOS plays Music Haptics only for apps that say they support it, and this copy of Spotify does not. The vibrations stop when you leave Spotify. Music Haptics above still works while it is open."
             preferredStyle:UIAlertControllerStyleAlert];
         alert.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
         [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
@@ -226,9 +226,9 @@ static NSArray<SGModSection *> *sections(SGVibrationsPreview *preview, void (^ex
 - (void)explainBackground {
     // iOS opens no Settings page but an app's own from a third-party app (App-prefs: links fail on iOS 27), so the
     // message gives the path from there.
-    NSString *message = @"In the Background needs iOS's Music Haptics. Settings opens on Spotify's page: go back to Settings, then Accessibility > Music Haptics, and turn it on.";
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Turn On Music Haptics" message:message preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Not Now" style:UIAlertActionStyleCancel handler:nil]];
+    NSString *message = @"Settings opens on Spotify's page. Go back to Settings, then Accessibility > Music Haptics, and turn it on.";
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Turn on Music Haptics" message:message preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Not now" style:UIAlertActionStyleCancel handler:nil]];
     UIAlertAction *open = [UIAlertAction actionWithTitle:@"Open Settings" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [UIApplication.sharedApplication openURL:[NSURL URLWithString:UIApplicationOpenSettingsURLString] options:@{} completionHandler:nil];
     }];

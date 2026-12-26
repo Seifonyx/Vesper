@@ -101,5 +101,5 @@ void SGJamObserveError(NSURLSessionTask *task, NSError *error) {
             [mentions componentsJoinedByString:@", "], (unsigned long)body.length], YES);
         return;
     }
-    record([NSString stringWithFormat:@"%@; %lu reply bytes, no recognized reason", base, (unsigned long)body.length], YES);
+    record([NSString stringWithFormat:@"%@; %lu reply bytes, no reason given", base, (unsigned long)body.length], YES);
 }

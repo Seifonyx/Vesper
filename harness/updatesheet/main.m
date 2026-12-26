@@ -84,11 +84,11 @@ static NSString *const kEarlier = @"### New\n- Tests wait in a card at the top."
     for (NSString *text in shown) if ([text containsString:@"MB"] && [text containsString:@"You have 0.60.6.60"]) meta = YES;
     check([shown containsObject:@"Vesper 0.60.6.62"] && [shown containsObject:@"Test build"] && meta,
           [NSString stringWithFormat:@"name, Test build badge, size and the version in use: %@", oneLine(shown)]);
-    check([shown containsObject:@"What's New"] && [notes containsString:@"0.60.6.62"] && [notes containsString:@"Improved"] &&
+    check([shown containsObject:@"What's new"] && [notes containsString:@"0.60.6.62"] && [notes containsString:@"Improved"] &&
           [notes containsString:@"A redesigned update screen."] && [notes containsString:@"Tests wait in a card"] &&
           ![notes containsString:@"old"],
-          [NSString stringWithFormat:@"What's New, both newer versions with their sections: %@", oneLine(notes)]);
-    check([buttons containsObject:@"Update"] && [buttons containsObject:@"Not Now"], [NSString stringWithFormat:@"buttons: %@", oneLine(buttons)]);
+          [NSString stringWithFormat:@"What's new, both newer versions with their sections: %@", oneLine(notes)]);
+    check([buttons containsObject:@"Update"] && [buttons containsObject:@"Not now"], [NSString stringWithFormat:@"buttons: %@", oneLine(buttons)]);
     // Vesper's pixel player with its mark on the screen, where the plain square was: whole, on screen, the name beside
     // it, its screen's lit navy showing.
     __block UIImageView *art = nil;

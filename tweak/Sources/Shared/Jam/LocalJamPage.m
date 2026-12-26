@@ -3,6 +3,7 @@
 // visible blocks, which the page re-reads every second it is on screen.
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
+#import "Settings/SGVesperArt.h"
 #import "LocalJam.h"
 
 // The hand-on subpage: one tap per nearby host, fresh at open. The join list
@@ -16,19 +17,22 @@ static UIViewController *SGLocalJamJoinSubpage(void) {
                     @"They did not answer · open this page and try again"];
         }), @"person.2")];
     if (!rows.count)
-        [rows addObject:SGActionRow(@"Nobody is hosting right now",
-            @"Come back once someone has tapped Start hosting", nil)];
+        {
+            SGModPage *none = [[SGModPage alloc] initWithTitle:@"Join nearby" intro:nil sections:@[] footer:nil];
+            none.footerView = SGVesperEmptyState(@"Nobody is hosting", @"Come back once someone on this Wi-Fi has tapped Start hosting.",
+                                                 UIScreen.mainScreen.bounds.size.width);
+            return none;
+        }
     return [[SGModPage alloc] initWithTitle:@"Join nearby" intro:nil
         sections:@[SGSection(nil, rows)]
-        footer:@"Hosts appear while their Spotify is open with a Jam running. "
-               @"Both phones need the Local Network permission for this to work."];
+        footer:@"Both phones need to allow Local Network for Spotify."];
 }
 
 UIViewController *SGLocalJamPage(void) {
     SGLocalJamHub *at = SGLocalJamHubShared();
 
     SGModRow *master = SGWithSymbol(SGOptionRow(@"Local Jam",
-        @"Listen together over this Wi-Fi, no Spotify account needed for the link · restart required",
+        @"Listen together over this Wi-Fi",
         SGKeyLocalJam), @"person.2.wave.2");
 
     SGModRow *start = SGWithSymbol(SGActionRow(@"Start hosting", nil, ^{
@@ -70,7 +74,7 @@ UIViewController *SGLocalJamPage(void) {
             (unsigned long)at.queue.count, head.title, head.artist];
     });
     queue.refreshOn = SGLocalJamDidChangeNotification;
-    SGModRow *ping = SGStatRow(@"Round trip", ^NSString *{
+    SGModRow *ping = SGStatRow(@"Delay", ^NSString *{
         if (!at.joined || at.hosting || at.ping < 0) return @"";
         return [NSString stringWithFormat:@"%ld ms", (long)at.ping];
     });
@@ -79,13 +83,10 @@ UIViewController *SGLocalJamPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Local Jam"
         intro:nil
         sections:@[
-            SGNotedSection(@"Session", @[master, start, join, leave, aux], SGRestartNote),
+            SGNotedSection(nil, @[master, start, join, leave, aux], SGRestartNote),
             SGNotedSection(@"In the room", @[add, status, members, song, queue, ping],
-                @"The host's Spotify plays the room's radio: one song at a time from the "
-                @"shared queue, with everyone following. Keep both phones unlocked for "
-                @"the first seconds of a track while the positions line up."),
+                @"The host's Spotify plays the queue and everyone follows. Keep both phones "
+                @"unlocked for the first seconds of a song."),
         ]
-        footer:@"Spotify itself never learns about any of this: the room lives on "
-               @"your Wi-Fi. Guests who cannot reach a song keep following the "
-               @"moment they open it."];
+        footer:@"It all stays on your Wi-Fi. Spotify never sees it."];
 }

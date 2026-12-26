@@ -5,6 +5,7 @@
 #import "Core/SGCore.h"
 #import "Settings/SGPage.h"
 #import "Settings/SGPageStyle.h"
+#import "Settings/SGVesperArt.h"
 #import "Shared/Player/PlayerState.h"
 #import "LocalFiles.h"
 #import "LocalLyrics.h"
@@ -39,21 +40,27 @@ static NSString *playingLocalFile(void) {
 
 - (instancetype)init {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = @"Imported LRC files";
+    self.title = @"Lyrics files";
     return self;
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    _footer = SGNote(@"Import for current track links the file to the local file playing, whatever its tags say. "
-                      "Import LRC… keeps a file for any track whose title and artist match its [ti:] and [ar:] tags, "
-                      "or its name as \"Artist - Title\". Swipe left on a file to delete it.");
+    _footer = SGNote(@"A file shows for the song whose title and artist it carries, or whose file name reads \"Artist - Title\". "
+                      "Swipe left on a file to delete it.");
     self.tableView.tableFooterView = _footer;
 }
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
-    SGFitNote(self.tableView, _footer, 16, 24);
+    if (self.tableView.tableFooterView == _footer) SGFitNote(self.tableView, _footer, 16, 24);
+}
+
+// The note while there are files, Vesper's empty page while there are none.
+- (void)showEmpty {
+    UITableView *table = self.tableView;
+    table.tableFooterView = _files.count ? _footer
+        : SGVesperEmptyState(@"No lyrics files yet", @"Import an .lrc file for a song of your own that has no lyrics.", table.bounds.size.width);
 }
 
 - (void)viewDidLayoutSubviews {
@@ -65,6 +72,7 @@ static NSString *playingLocalFile(void) {
     [super viewWillAppear:animated];
     _files = SGImportedLRCFiles();
     [self.tableView reloadData];
+    [self showEmpty];
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)table {
@@ -72,15 +80,15 @@ static NSString *playingLocalFile(void) {
 }
 
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section {
-    return section == 0 ? MAX((NSInteger)_files.count, 1) : SGLRCImportRowCount;
+    return section == 0 ? (NSInteger)_files.count : SGLRCImportRowCount;
 }
 
 - (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
-    return section == 0 ? SGSectionHeader(table, @"Files") : nil;
+    return section == 0 && _files.count ? SGSectionHeader(table, @"Files") : nil;
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
-    return section == 0 ? UITableViewAutomaticDimension : SGSectionGap;
+    return section == 0 ? (_files.count ? SGSectionHeaderHeight : CGFLOAT_MIN) : SGSectionGap;
 }
 
 - (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {
@@ -95,11 +103,11 @@ static NSString *playingLocalFile(void) {
     if (path.section == 1) {
         UITableViewCell *cell = SGDequeueCell(table, @"import");
         if (path.row == SGLRCImportByName) {
-            SGFillCell(cell, @"Import LRC…", @"Matched by title and artist", nil, @"square.and.arrow.down");
+            SGFillCell(cell, @"Import a lyrics file…", @"Matched by title and artist", nil, @"square.and.arrow.down");
         } else {
             NSString *uri = playingLocalFile();
-            NSString *title = SGLocalFileInfo(uri)[@"title"] ?: @"The local file playing";
-            SGFillCell(cell, @"Import for current track…", uri ? title : @"Start playing a local track first",
+            NSString *title = SGLocalFileInfo(uri)[@"title"] ?: @"The song of yours playing";
+            SGFillCell(cell, @"Import for the song playing…", uri ? title : @"Play a song of your own first",
                        uri ? nil : SGGrey(), @"music.note");
         }
         BOOL enabled = path.row == SGLRCImportByName || playingLocalFile();
@@ -108,10 +116,6 @@ static NSString *playingLocalFile(void) {
         return cell;
     }
     UITableViewCell *cell = SGDequeueCell(table, @"file");
-    if (!_files.count) {
-        SGFillCell(cell, @"No imported files", nil, SGGrey(), nil);
-        return cell;
-    }
     SGFillCell(cell, _files[(NSUInteger)path.row], nil, nil, nil);
     return cell;
 }

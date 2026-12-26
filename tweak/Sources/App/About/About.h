@@ -41,7 +41,7 @@ void SGUpdateSheetInstalledForHarness(UIViewController *sheet, NSArray<NSString 
 // LiveContainer: the Tweaks folder's libraries signed here with its certificate, then Spotify opened again (Update.m).
 void SGSignTweaksAndRestart(NSArray<NSString *> *paths);
 void SGOfferTweakRepairOnce(void);   // at launch: offers it for a library of the folder that did not load
-UIViewController *SGLicensesPage(void); // Licenses.m: the mod's license and the third-party ones it ships
+UIViewController *SGLicensesPage(void); // Licenses.m: Vesper's licence and the ones of what it includes
 
 extern NSString *const SGSigningHelpURL;
 NSString *SGSigningAppIdentifier(void);      // App ID without the team prefix, nil if unreadable
@@ -58,11 +58,12 @@ void SGImportSettings(void);
 // AppIcon.m: the row that opens the list of app icons, nil in a build without them (scripts/app-icons.sh).
 SGModRow *SGAppIconRow(void);
 
-UIViewController *SGAboutPage(void);   // the Mod page
+UIViewController *SGAboutPage(void);   // About Vesper
 UIViewController *SGDeviceLogsPage(void);
 // The same page for other text: its title, and what it shows (read again on refresh).
 UIViewController *SGTextLogPage(NSString *title, NSString *(^source)(void));
 // CloseLog.m: after Vesper closed unexpectedly while on screen, offers that session's log once, a few seconds after
-// launch (About > Ask after an unexpected close); and About's rows for it and the stutter log.
+// launch (About > Ask after an unexpected close); and Advanced's rows for it, the stutter log and the warm-up.
 void SGOfferCloseLogOnce(void);
-NSArray<SGModRow *> *SGDiagnosticsRows(void);
+NSArray<SGModRow *> *SGCloseLogRows(void);    // the last unexpected close, for everyone
+NSArray<SGModRow *> *SGMeasuringRows(void);   // the stutter log and the warm-up, for the developer

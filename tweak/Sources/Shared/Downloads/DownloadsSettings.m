@@ -57,10 +57,10 @@ static char kCardGlassKey;
     _icon.contentMode = UIViewContentModeCenter;
     _icon.tintColor = UIColor.whiteColor;
     _title = [UILabel new];
-    _title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
+    _title.font = SGDisplayFont(SGEmptyTitleSize);
     _title.textColor = UIColor.whiteColor;
     _detail = [UILabel new];
-    _detail.font = [UIFont systemFontOfSize:14 weight:UIFontWeightRegular];
+    _detail.font = [UIFont systemFontOfSize:13];
     _detail.textColor = [UIColor colorWithWhite:1 alpha:0.72];
     _detail.numberOfLines = 3;
     _state = [UILabel new];
@@ -85,7 +85,7 @@ static char kCardGlassKey;
         _title.text = @"Downloads";
         _detail.text = summary;
     }
-    UIColor *tint = !_available ? UIColor.systemGrayColor : _active ? UIColor.systemOrangeColor : UIColor.systemGreenColor;
+    UIColor *tint = _available ? SGStarlight() : SGQuietGrey();
     _icon.image = [UIImage systemImageNamed:!_available ? @"icloud.slash.fill" : _active ? @"arrow.down.circle.fill" : @"checkmark.circle.fill"
                           withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:26 weight:UIImageSymbolWeightSemibold]];
     _icon.tintColor = tint;
@@ -101,7 +101,7 @@ static char kCardGlassKey;
     CGRect card = CGRectInset(self.bounds, 16, 6);
     UIVisualEffectView *glass = SGGlassFor(self, &kCardGlassKey);
     glass.frame = card;
-    SGShapeGlass(glass, 30, NO);
+    SGShapeGlass(glass, SGCornerCard, NO);
 
     CGFloat pad = 18, orb = 52;
     UIVisualEffectView *orbGlass = SGGlassAt(self, 1);
@@ -248,7 +248,7 @@ static void refreshQuotas(void) {
     setBusy(YES);
     [SGDownloadsCompanion() refreshCompatibility:^(NSDictionary *result) {
         setBusy(NO);
-        say(@"Quota and license check", [SGDownloadsCompanion() compatibilityText:result]);
+        say(@"Download check", [SGDownloadsCompanion() compatibilityText:result]);
     }];
 }
 
@@ -257,10 +257,10 @@ static void enableOffline(void) {
     setBusy(YES);
     [SGDownloadsCompanion() enableOffline:^(NSDictionary *result, NSString *error) {
         setBusy(NO);
-        if (error) { say(@"Registration not confirmed", error); return; }
+        if (error) { say(@"Spotify did not confirm it", error); return; }
         NSDictionary *licenses = result[@"sources"][@"licenses"];
-        say(@"Offline registration confirmed",
-            [NSString stringWithFormat:@"Spotify reports this copy as enabled for offline listening. Free device slots: %@ of %@.",
+        say(@"Offline listening is on",
+            [NSString stringWithFormat:@"Spotify says this iPhone can listen offline. Free device slots: %@ of %@.",
              licenses[@"free_licenses"] ?: @"?", licenses[@"max_licenses"] ?: @"?"]);
     }];
 }
@@ -321,18 +321,18 @@ static void manageSlots(void) {
 static void requestModeTapped(void) {
     NSDictionary *mode = keyMode();
     if (![mode[@"restore_zero_supported"] boolValue]) {
-        say(@"Request mode", mode[@"detail"] ?: @"Mode 0 is the one that lets Spotify issue offline licenses. Nothing needs restoring.");
+        say(@"Download setting", mode[@"detail"] ?: @"This is already right. Nothing needs changing.");
         return;
     }
-    UIAlertController *choice = [UIAlertController alertControllerWithTitle:@"Restore mode 0?"
-        message:@"The verified selector was observed returning 1. This only restores mode 0, after a fresh quota and license check. It does not guarantee that downloading will work."
+    UIAlertController *choice = [UIAlertController alertControllerWithTitle:@"Fix the download setting?"
+        message:@"Puts back the setting Spotify needs before it lets songs download. Downloads may still fail for another reason."
         preferredStyle:UIAlertControllerStyleAlert];
     [choice addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [choice addAction:[UIAlertAction actionWithTitle:@"Restore mode 0" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [choice addAction:[UIAlertAction actionWithTitle:@"Fix it" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         setBusy(YES);
         [SGDownloadsCompanion() restoreKeyMode:^(BOOL didChange, NSString *reason) {
             setBusy(NO);
-            say(didChange ? @"Mode 0 restored" : @"Mode unchanged", reason);
+            say(didChange ? @"Fixed" : @"Nothing changed", reason);
         }];
     }]];
     [SGTopController() presentViewController:choice animated:YES completion:nil];
@@ -342,58 +342,57 @@ static NSString *workingOr(NSString *(^value)(void)) { return busy ? @"Working�
 
 UIViewController *SGDownloadsSettingsPage(void) {
     if (!SGDownloadsAvailable()) {
-        SGModRow *why = SGWarningRow(@"Downloads are unavailable in this build", @"Tap to see why", ^{
+        SGModRow *why = SGWarningRow(@"Downloads can't work in this copy", @"Tap to see why", ^{
             say(@"Downloads", SGDownloadsUnavailableReason());
         });
         return [[SGDownloadsPage alloc] initWithTitle:@"Downloads" intro:nil sections:@[
             SGSection(nil, @[why]),
-            SGSection(@"About", @[symbolRow(SGLinkRow(@"Pixie Download Manager", @"Glongq/Vitrine-Pixie, where the downloads come from", kPixieURL), @"link", nil)]),
+            SGSection(@"About", @[symbolRow(SGLinkRow(@"Pixie Download Manager", @"By Glongq, behind downloads", kPixieURL), @"link", nil)]),
         ] footer:nil];
     }
     Class<SGDownloadsCompanion> companion = SGDownloadsCompanion();
     SGSetEnabled(SGKeyDownloadsDiagnostics, [companion diagnosticsEnabled]);
 
-    SGModRow *download = symbolRow(SGActionRow(@"Download current track", @"The song playing right now", ^{ [SGDownloadsCompanion() downloadTrack]; }),
+    SGModRow *download = symbolRow(SGActionRow(@"Download this song", @"The song playing right now", ^{ [SGDownloadsCompanion() downloadTrack]; }),
                                    @"arrow.down.circle.fill", nil);
     download.visible = ^BOOL { return !SGDownloadsActive(); };
-    SGModRow *status = symbolRow(SGActionRow(@"Track download status", @"A download is running", ^{ [SGDownloadsCompanion() downloadTrack]; }),
+    SGModRow *status = symbolRow(SGActionRow(@"Downloading", @"Tap to see how far it is", ^{ [SGDownloadsCompanion() downloadTrack]; }),
                                  @"arrow.down.circle.fill", nil);
     status.visible = ^BOOL { return SGDownloadsActive(); };
-    SGModRow *album = symbolRow(SGActionRow(@"Download current track's album", @"Every track on its album", ^{ [SGDownloadsCompanion() downloadAlbum]; }),
+    SGModRow *album = symbolRow(SGActionRow(@"Download its album", @"Every song on it", ^{ [SGDownloadsCompanion() downloadAlbum]; }),
                                 @"square.stack.fill", nil);
-    SGModRow *check = symbolRow(SGActionRow(@"Check current track", @"Is it saved for offline listening?", ^{ [SGDownloadsCompanion() checkTrack]; }),
+    SGModRow *check = symbolRow(SGActionRow(@"Is this song saved?", @"For offline listening", ^{ [SGDownloadsCompanion() checkTrack]; }),
                                 @"checkmark.circle.fill", nil);
     SGModRow *cancel = symbolRow(SGActionRow(@"Cancel download", nil, ^{ [SGDownloadsCompanion() cancelDownload]; changed(); }),
-                                 @"xmark.circle.fill", UIColor.systemOrangeColor);
+                                 @"xmark.circle.fill", nil);
     cancel.visible = ^BOOL { return SGDownloadsActive(); };
 
-    SGModRow *mode = symbolRow(SGStatActionRow(@"Configured request mode", @"Mode 0 lets Spotify issue offline licenses", ^NSString * {
+    SGModRow *mode = symbolRow(SGStatActionRow(@"Download setting", @"What Spotify needs before songs download", ^NSString * {
         NSInteger configured = [keyMode()[@"configured_mode"] respondsToSelector:@selector(integerValue)] ? [keyMode()[@"configured_mode"] integerValue] : -1;
-        return workingOr(^NSString * { return configured < 0 ? @"?" : configured == 0 ? @"0" : @"1"; });
+        return workingOr(^NSString * { return configured < 0 ? @"Unknown" : configured == 0 ? @"Good" : @"Needs a fix"; });
     }, ^{ if (!busy) requestModeTapped(); }), @"arrow.triangle.2.circlepath", nil);
     mode.refreshOn = SGDownloadsDidChangeNotification;
-    SGModRow *quotas = symbolRow(SGStatActionRow(@"Refresh quotas and licenses", @"Read only · nothing is reset", ^NSString * { return busy ? @"Working…" : @""; }, ^{ refreshQuotas(); }),
+    SGModRow *quotas = symbolRow(SGStatActionRow(@"Check what Spotify allows", @"Only looks; nothing is changed", ^NSString * { return busy ? @"Working…" : @""; }, ^{ refreshQuotas(); }),
                                  @"arrow.clockwise", nil);
     quotas.refreshOn = SGDownloadsDidChangeNotification;
-    SGModRow *slots = symbolRow(SGActionRow(@"Manage offline device slots", @"Troubleshooting only · may disable old copies' offline access", ^{ manageSlots(); }),
-                                @"externaldrive.badge.person.crop", UIColor.systemOrangeColor);
-    SGModRow *enable = symbolRow(SGActionRow(@"Enable offline listening on this copy", @"Uses one available device-license slot", ^{ enableOffline(); }),
+    SGModRow *slots = symbolRow(SGActionRow(@"Free a device slot", @"Old devices may lose their downloads", ^{ manageSlots(); }),
+                                @"externaldrive.badge.person.crop", nil);
+    SGModRow *enable = symbolRow(SGActionRow(@"Turn on offline listening here", @"Uses one device slot", ^{ enableOffline(); }),
                                  @"iphone.badge.play", nil);
 
     SGModRow *log = symbolRow(SGPageRow(@"Download status", ^UIViewController * { return [SGDownloadsDetailsPage new]; }), @"chart.bar.fill", nil);
-    SGModRow *diagnostics = SGWithSymbol(SGOptionRow(@"Diagnostics", @"Detailed passive events, off by default", SGKeyDownloadsDiagnostics), @"slider.horizontal.3");
+    SGModRow *diagnostics = SGWithSymbol(SGOptionRow(@"Detailed record", @"Keep a detailed record of downloads", SGKeyDownloadsDiagnostics), @"slider.horizontal.3");
     diagnostics.changed = ^(BOOL on) { [SGDownloadsCompanion() setDiagnosticsEnabled:on]; };
-    SGModRow *send = symbolRow(SGActionRow(@"Send log", @"One package: report, events and download history", ^{ [SGDownloadsCompanion() sendLog]; }),
+    SGModRow *send = symbolRow(SGActionRow(@"Send log", @"What happened, to share with the developer", ^{ [SGDownloadsCompanion() sendLog]; }),
                                @"square.and.arrow.up", nil);
 
     NSArray<SGModSection *> *sections = @[
-        SGNotedSection(@"Current track", @[download, status, album, check, cancel], @"Tracks are saved in Spotify for offline listening."),
-        SGNotedSection(@"Download compatibility", @[mode, quotas, slots, enable],
-                       @"5 licenses = up to 5 devices with offline music.\n\nOnly change settings in this menu if downloads are not working."),
-        SGSection(@"Status", @[log]),
-        SGNotedSection(@"Diagnostics", @[diagnostics, send], @"Enable Diagnostics for detailed passive events."),
-        SGNotedSection(@"About", @[symbolRow(SGLinkRow(@"Pixie Download Manager", @"Glongq/Vitrine-Pixie, the engine behind this page", kPixieURL), @"link", nil)],
-                       @"Spotify's own download buttons on playlists, albums and menus work too. Music stays in Spotify's offline storage."),
+        SGNotedSection(@"The song playing", @[download, status, album, check, cancel, log], @"Songs are saved in Spotify for offline listening."),
+        SGNotedSection(@"If downloads don't work", @[mode, quotas, slots, enable],
+                       @"Spotify allows offline music on 5 devices. Leave these alone while downloads work."),
+        SGSection(@"Record", @[diagnostics, send]),
+        SGNotedSection(@"About", @[symbolRow(SGLinkRow(@"Pixie Download Manager", @"By Glongq, behind this page", kPixieURL), @"link", nil)],
+                       @"Spotify's own download buttons work too."),
     ];
     return [[SGDownloadsPage alloc] initWithTitle:@"Downloads" intro:nil sections:sections footer:nil];
 }

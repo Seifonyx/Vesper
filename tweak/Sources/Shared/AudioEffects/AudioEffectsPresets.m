@@ -44,12 +44,12 @@ typedef struct {
 
 static const SGDSPPresetName kBuiltIn[] = {
     {@"Bass boost", @"Bass boost at 8 dB"},
-    {@"Vocal clarity", @"Equalizer on voices, a light compander"},
+    {@"Vocal clarity", @"Equaliser on voices, a light compander"},
     {@"Late night", @"Quiet and loud evened out, less bass"},
     {@"Concert", @"Live hall space and wider stereo stage"},
     {@"Concert hall", @"A large hall's reverb, a wider stage"},
     {@"Loud music", @"Punchy dynamics and presence for high volume"},
-    {@"Warm analog", @"Tube warmth, a warm equalizer"},
+    {@"Warm analog", @"Tube warmth, a warm equaliser"},
     {@"Headphone comfort", @"Crossfeed, a softer top"},
     {@"Wide stereo", @"Stereo widening"},
 };
@@ -287,7 +287,7 @@ BOOL SGDSPPresetFromFile(id file, NSString **name, NSDictionary<NSString *, id> 
     }
     if (![file[@"version"] isKindOfClass:NSNumber.class]
         || ![file[@"version"] isEqualToNumber:@(SGDSPPresetShareVersion)]) {
-        if (why) *why = [NSString stringWithFormat:@"A version %@ preset needs a newer or older copy of the mod.",
+        if (why) *why = [NSString stringWithFormat:@"A version %@ preset needs another version of Vesper.",
                          [file[@"version"] isKindOfClass:NSString.class] ? file[@"version"] : @"this file does not say"];
         return NO;
     }

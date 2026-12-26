@@ -187,7 +187,7 @@ SGModRow *SGMotionSourcesRow(void) {
         NSArray<NSString *> *order = SGMotionSourceOrder();
         if (!order.count) return @"Off";
         NSString *first = [order.firstObject isEqualToString:kCanvas] ? @"Canvas" : @"Apple Music";
-        return order.count == 1 ? first : [NSString stringWithFormat:@"%@ +%lu", first, (unsigned long)order.count - 1];
+        return order.count == 1 ? first : [NSString stringWithFormat:@"%lu sources", (unsigned long)order.count];
     };
     return SGWithSymbol(row, @"square.stack.3d.down.right");
 }

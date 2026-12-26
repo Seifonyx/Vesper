@@ -23,7 +23,7 @@
     UIView *card = [[UIView alloc] initWithFrame:CGRectZero];
     card.tag = 100;
     card.clipsToBounds = YES;
-    card.layer.cornerRadius = 22;
+    card.layer.cornerRadius = SGCornerCard;
     card.layer.cornerCurve = kCACornerCurveContinuous;
     [self addSubview:card];
 
@@ -38,12 +38,12 @@
     [card addSubview:_icon];
 
     _title = [UILabel new];
-    _title.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
+    _title.font = SGDisplayFont(SGEmptyTitleSize);
     _title.textColor = UIColor.whiteColor;
     [card addSubview:_title];
 
     _subtitle = [UILabel new];
-    _subtitle.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
+    _subtitle.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
     _subtitle.textColor = [UIColor colorWithWhite:1 alpha:0.78];
     _subtitle.numberOfLines = 2;
     [card addSubview:_subtitle];
@@ -51,7 +51,7 @@
     _playButton = [UIButton buttonWithType:UIButtonTypeSystem];
     _playButton.backgroundColor = [UIColor colorWithWhite:1 alpha:0.2];
     _playButton.tintColor = UIColor.whiteColor;
-    _playButton.layer.cornerRadius = 22;
+    _playButton.layer.cornerRadius = 22;   // style: round, half its height
     _playButton.layer.cornerCurve = kCACornerCurveContinuous;
     [_playButton addTarget:self action:@selector(togglePlay) forControlEvents:UIControlEventTouchUpInside];
     [card addSubview:_playButton];
@@ -69,8 +69,8 @@
         [pill setTitle:[NSString stringWithFormat:@"  %@", s.name] forState:UIControlStateNormal];
         UIImage *img = [UIImage systemImageNamed:s.symbol withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold]];
         [pill setImage:img forState:UIControlStateNormal];
-        pill.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
-        pill.layer.cornerRadius = 18;
+        pill.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+        pill.layer.cornerRadius = SGCornerCard;
         pill.layer.cornerCurve = kCACornerCurveContinuous;
         [pill addTarget:self action:@selector(scenePicked:) forControlEvents:UIControlEventTouchUpInside];
         [_sceneStrip addSubview:pill];
@@ -100,11 +100,11 @@
     BOOL playing = SGAmbientIsPlaying();
     BOOL enabled = SGAmbientIsEnabled();
     NSUInteger rgb = scene.tintRGB;
-    UIColor *top = [UIColor colorWithRed:((rgb >> 16) & 0xFF) / 255.0
+    UIColor *top = [UIColor colorWithRed:((rgb >> 16) & 0xFF) / 255.0   // style: the scene's own colour
                                    green:((rgb >> 8) & 0xFF) / 255.0
                                     blue:(rgb & 0xFF) / 255.0
                                    alpha:playing ? 0.85 : 0.42];
-    UIColor *bottom = [UIColor colorWithRed:0.06 green:0.07 blue:0.10 alpha:1.0];
+    UIColor *bottom = SGGraphite();
     _gradient.colors = @[(id)top.CGColor, (id)bottom.CGColor];
     _icon.image = [UIImage systemImageNamed:scene.symbol withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:28 weight:UIImageSymbolWeightSemibold]];
     _title.text = scene.name;
@@ -168,7 +168,7 @@ static NSArray<SGModSection *> *ambientSoundSections(void) {
         row.refreshOn = SGAmbientDidChangeNotification;
         [soundRows addObject:row];
     }
-    SGModRow *sleepTimer = SGMenuRow(@"Sleep timer fade", @[@"Off", @"15 minutes", @"30 minutes", @"60 minutes"],
+    SGModRow *sleepTimer = SGMenuRow(@"Sleep timer", @[@"Off", @"15 minutes", @"30 minutes", @"60 minutes"],
                                      ^NSString *{ return @"Set timer"; },
                                      ^(NSInteger index) {
                                          if (index == 0) SGAmbientStartSleepFade(0);
@@ -177,7 +177,7 @@ static NSArray<SGModSection *> *ambientSoundSections(void) {
                                          else if (index == 3) SGAmbientStartSleepFade(60 * 60);
                                      });
     return @[
-        SGSection(@"Master", @[master, sleepTimer]),
+        SGSection(nil, @[master, sleepTimer]),
         SGSection(@"Sounds", soundRows),
     ];
 }
@@ -213,7 +213,7 @@ UIViewController *SGAmbientMixerSheet(void) {
     SGAmbientPageController *page = [[SGAmbientPageController alloc] initWithTitle:@"Ambient"
                                                                              intro:nil
                                                                           sections:ambientSoundSections()
-                                                                            footer:@"Ambient mixes rain, fire, the sea and more into what you hear, beside your music or instead of it."];
+                                                                            footer:@"Play it beside your music or on its own."];
     return page;
 }
 
@@ -222,17 +222,11 @@ void SGAmbientPresentSheet(void) {
     if (!top) return;
     UIViewController *sheet = SGAmbientMixerSheet();
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:sheet];
-    nav.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     sheet.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
                                                                                             target:sheet
                                                                                             action:@selector(sg_dismissAmbientSheet)];
-    if (@available(iOS 15.0, *)) {
-        UISheetPresentationController *pres = nav.sheetPresentationController;
-        if (pres) {
-            pres.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
-            pres.prefersGrabberVisible = YES;
-        }
-    }
+    SGStyleSheetBar(nav);
+    nav.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
     [top presentViewController:nav animated:YES completion:nil];
 }
 
@@ -244,12 +238,12 @@ void SGAmbientPresentSheet(void) {
 
 UIViewController *SGAmbientSettingsPage(void) {
     NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithArray:ambientSoundSections()];
-    SGModRow *playerSwitch = SGOptionRow(@"Show switch in player", @"Quick Ambient pill in the player header", SGKeyAmbientPlayerSwitch);
-    SGModRow *homeCard = SGOptionRow(@"Home card", @"Show the Ambient bar at the top of Home", SGKeyAmbientHomeCard);
-    SGModRow *duck = SGSwitchRow(@"Lower during loud music", @"Softly lower Ambient volume while a song is playing", SGKeyAmbientDuck);
-    SGModRow *podcastPause = SGSwitchRow(@"Pause for podcasts", @"Automatically pause Ambient while listening to an episode", SGKeyAmbientPodcastPause);
-    SGModRow *timerFade = SGSwitchRow(@"Sleep timer fade", @"Fade Ambient out smoothly when the sleep timer ends", SGKeyAmbientTimerFade);
+    SGModRow *playerSwitch = SGOptionRow(@"Button in the player", @"An Ambient button at the top of the player", SGKeyAmbientPlayerSwitch);
+    SGModRow *homeCard = SGOptionRow(@"Card on Home", @"At the top of Home", SGKeyAmbientHomeCard);
+    SGModRow *duck = SGSwitchRow(@"Lower under music", @"Quieter while a song plays", SGKeyAmbientDuck);
+    SGModRow *podcastPause = SGSwitchRow(@"Pause for podcasts", @"While an episode plays", SGKeyAmbientPodcastPause);
+    SGModRow *timerFade = SGSwitchRow(@"Fade out at the end", @"When the sleep timer runs out", SGKeyAmbientTimerFade);
     [sections addObject:SGNotedSection(@"Options", @[playerSwitch, homeCard, duck, podcastPause, timerFade],
-                                       @"Ambient mixes rain, fire, the sea and more into what you hear, beside your music or instead of it, from the player, a card on Home, or right here.")];
+                                       @"Play it beside your music or on its own.")];
     return [[SGAmbientPageController alloc] initWithTitle:@"Ambient" intro:nil sections:sections footer:nil];
 }

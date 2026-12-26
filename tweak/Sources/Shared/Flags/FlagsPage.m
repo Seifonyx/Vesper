@@ -102,15 +102,16 @@ static NSString *flagState(const SGFlagDef *flag, id value) {
 
     SGFillCell(cell, [key substringFromIndex:dot + 1],
              [NSString stringWithFormat:@"%@ · %@", [key substringToIndex:dot], flagState(flag, value)],
-             value ? SGGreen() : nil, nil);
+             value ? SGStarlight() : nil, nil);
     cell.backgroundColor = UIColor.clearColor;
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
 
     if (flag->type == SGFlagBool) {
         UISegmentedControl *control = [[UISegmentedControl alloc] initWithItems:@[@"Auto", @"Off", @"On"]];
         control.selectedSegmentIndex = value ? ([value boolValue] ? 2 : 1) : 0;
-        control.selectedSegmentTintColor = SGGreen();
+        control.selectedSegmentTintColor = SGStarlight();
         [control setTitleTextAttributes:@{NSForegroundColorAttributeName: UIColor.whiteColor, NSFontAttributeName: SGSubtitleFont()} forState:UIControlStateNormal];
+        [control setTitleTextAttributes:@{NSForegroundColorAttributeName: SGOnStarlight(), NSFontAttributeName: SGSubtitleFont()} forState:UIControlStateSelected];
         control.tag = path.row;
         [control addTarget:self action:@selector(segmentChanged:) forControlEvents:UIControlEventValueChanged];
         [control sizeToFit];

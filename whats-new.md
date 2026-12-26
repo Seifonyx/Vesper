@@ -6,6 +6,19 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.63.0.8
+### New
+- Vesper's settings are nine places instead of a long list: Sound, Player, Lyrics, Screens, Lock Screen, Your music, Listen together, Privacy & ads and About Vesper. Everything that was there still is; labs and flags are inside About Vesper.
+### Improved
+- One look for every page of Vesper's: the same titles, cards, colours and text sizes.
+- One look for every pop-up: the update, Cut a part, Edit info, song meanings, concerts, AirPods gestures and the rest have the same title and buttons.
+- A page with nothing on it yet says what will show there and how to add it.
+- Lock Screen settings are on one page, and so are the mini player's.
+- 3D Themes, Radio and Podcasts are redrawn to match, and settings are worded plainly, the same way everywhere.
+### Fixed
+- Settings that were listed twice are in one place.
+- Cards that could not be seen on a black page now can.
+
 ## 0.63.0.7
 ### Fixed
 - A local song you renamed in Edit info now shows its new name in Local Files and in playlists, not only in the player. Its new artist shows there too.

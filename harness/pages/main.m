@@ -3,7 +3,8 @@
 // main() stores the look and the "already seen" marks of the tour and What's New, then loads Vesper (Frameworks/
 // spotifyglass.dylib, the whole tweak built for the simulator) the way the injector does before Spotify's main. The app
 // then opens Vesper's settings with SGOpenModSettings and walks them: each page is photographed screen by screen as it
-// scrolls (up to four screens, side by side in one picture), and each row that opens a page opens it, two levels down.
+// scrolls (up to four screens, side by side in one picture), and each row that opens a page opens it, three levels down.
+// The main page must be the nine places, in order, and no page may name two rows the same; pages that do are listed.
 // Pages/<look>-<n>.png and pages/index.txt (each picture's path through the settings and its rows) are in the app's
 // Documents; test.sh keeps them on harness-shots when the log says "keep the pages".
 //
@@ -15,8 +16,8 @@
 static NSString *sg_look;
 static NSString *sg_folder;
 static NSMutableArray<NSString *> *sg_index;
-static NSUInteger sg_pictures, sg_failures;
-static const NSUInteger kMostPages = 140, kMostScreens = 4, kDeepest = 2;
+static NSUInteger sg_pictures, sg_failures, sg_twice;
+static const NSUInteger kMostPages = 220, kMostScreens = 4, kDeepest = 3;
 
 static void after(double seconds, dispatch_block_t block) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), block);
@@ -114,6 +115,15 @@ static void photograph(UIViewController *page, NSString *path, void (^done)(void
             for (NSUInteger i = 0; i < screens.count; i++) [screens[i] drawAtPoint:CGPointMake(i * (one.width + gap), 0)];
         }];
         sg_pictures++;
+        NSMutableSet *seen = [NSMutableSet set];
+        for (NSString *title in rowTitles(page)) {
+            if ([title hasPrefix:@"["] || !title.length) continue;
+            if ([seen containsObject:title]) {
+                sg_twice++;
+                NSLog(@"[harness] two rows named \"%@\" on %@", title, path);
+            }
+            [seen addObject:title];
+        }
         NSString *name = [NSString stringWithFormat:@"%@-%03lu.png", sg_look, (unsigned long)sg_pictures];
         [UIImagePNGRepresentation(picture) writeToFile:[sg_folder stringByAppendingPathComponent:name] atomically:YES];
         [sg_index addObject:[NSString stringWithFormat:@"%@\t%@\t%lu screen(s)\t%@\t%@", name, path, (unsigned long)screens.count,
@@ -246,11 +256,15 @@ static void visit(UINavigationController *nav, UIViewController *page, NSString 
             return;
         }
         NSLog(@"[harness] pages: Vesper's settings open (%@), the tour starts", NSStringFromClass(root.class));
+        NSArray *places = @[@"Sound", @"Player", @"Lyrics", @"Screens", @"Lock Screen", @"Your music", @"Listen together", @"Privacy & ads", @"About Vesper"];
+        NSMutableArray *found = [NSMutableArray array];
+        for (NSString *title in rowTitles(root)) if ([places containsObject:title]) [found addObject:title];
+        NSLog(@"[harness] pages: the nine places in order: %@ -- %@", [found componentsJoinedByString:@", "], [found isEqualToArray:places] ? @"PASS" : @"FAIL");
         NSDate *from = NSDate.date;
         visit(nav, root, @"Vesper", 0, ^{
             flushIndex();
-            NSLog(@"[harness] pages: %lu page(s) photographed in %.0f s, %lu could not be made -- %@", (unsigned long)sg_pictures,
-                  -from.timeIntervalSinceNow, (unsigned long)sg_failures, sg_pictures >= 10 ? @"PASS" : @"FAIL");
+            NSLog(@"[harness] pages: %lu page(s) photographed in %.0f s, %lu could not be made, %lu row name(s) twice on a page -- %@", (unsigned long)sg_pictures,
+                  -from.timeIntervalSinceNow, (unsigned long)sg_failures, (unsigned long)sg_twice, sg_pictures >= 10 ? @"PASS" : @"FAIL");
         });
     });
 }

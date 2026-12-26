@@ -89,7 +89,7 @@ static NSArray<NSDictionary *> *openablePresets(void) {
 
 - (instancetype)init {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = @"Add a Tab";
+    self.title = @"Add a tab";
     _presets = openablePresets();
     return self;
 }
@@ -219,7 +219,7 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
     [super viewDidLoad];
     self.tableView.allowsSelectionDuringEditing = YES;
     self.tableView.editing = YES;
-    _intro = SGNote(@"Drag to reorder. Use the switch to hide a tab, or tap a tab to customize it.");
+    _intro = SGNote(@"Drag to reorder. Use the switch to hide a tab, or tap a tab to change it.");
     self.tableView.tableHeaderView = _intro;
     _entries = navbarEntries();
 }
@@ -278,11 +278,11 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
     switch (path.section) {
         case SGRNavbarSectionSwitch: {
             BOOL labels = path.row == 1, appleIcons = path.row == 2;
-            NSString *title = appleIcons ? @"Vesper's tab icons" : labels ? @"Hide labels" : @"Custom navbar";
+            NSString *title = appleIcons ? @"Vesper's tab icons" : labels ? @"Hide labels" : @"Your own tab bar";
             NSString *detail = appleIcons ? @"Outlined, and filled for the tab you're on" : labels ? @"Shows the icons without their names" : nil;
             SGFillCell(cell, title, detail, nil, nil);
             UISwitch *toggle = [UISwitch new];
-            toggle.onTintColor = SGGreen();
+            toggle.onTintColor = SGStarlight();
             toggle.tag = path.row;
             toggle.on = appleIcons ? SGFlag(SGRKeyNavbarVesperIcons, YES)
                 : labels ? SGFlag(SGRKeyNavbarHideLabels, YES) : SGEnabled(SGRKeyNavbar);
@@ -296,10 +296,10 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
             NSString *uri = entry[SGRNavbarURI];
             BOOL customized = SGRNavbarEntryHasCustomIcon(entry)
                 || ![entry[SGRNavbarTitle] isEqualToString:entry[SGRNavbarID]];
-            NSString *detail = uri ? @"Tap to edit" : (customized ? @"Spotify tab · Tap to customize" : @"Spotify's own tab");
+            NSString *detail = uri ? @"Tap to edit" : (customized ? @"Spotify tab · Tap to change" : @"Spotify's own tab");
             SGFillCell(cell, entry[SGRNavbarTitle], detail, hidden ? SGGrey() : nil, nil);
             UISwitch *toggle = [UISwitch new];
-            toggle.onTintColor = SGGreen();
+            toggle.onTintColor = SGStarlight();
             toggle.on = !hidden;
             toggle.tag = path.row;
             [toggle addTarget:self action:@selector(visibilityToggled:) forControlEvents:UIControlEventValueChanged];

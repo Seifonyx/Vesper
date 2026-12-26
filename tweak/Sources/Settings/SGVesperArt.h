@@ -45,7 +45,7 @@ SGVesperMarkView *SGVesperSpinner(CGFloat height, UIColor *colour);
 
 // The pixel world: an original pixel music player with earbuds, tilted, its screen navy.
 typedef NS_ENUM(NSInteger, SGVesperArt) {
-    SGVesperArtListening,   // lyrics on its screen, earbuds in, notes: welcome, About, empty lists
+    SGVesperArtListening,   // lyrics on its screen, earbuds in, notes: welcome, About, Spotify's own empty pages
     SGVesperArtUpdate,      // the mark on its screen: the update sheet, What's New
     SGVesperArtUnplugged,   // screen dark, the cable loose: offline, nothing found, after a crash
 };
@@ -59,9 +59,11 @@ UIColor *SGVesperArtColourAt(SGVesperArt art, NSInteger x, NSInteger y);
 // Sets Vesper's mark before a title label on one line (line: where the title's line goes): the mark as tall as the
 // title's capitals and a quarter more, its middle on theirs, a gap, then the title to the line's end.
 void SGVesperPlaceMarkBeforeTitle(UIView *mark, UILabel *title, CGRect line);
-// A page's empty state for a table's header: the art centred, its pixels about 3 points, with room around it.
+// The pixel player for a table's header (About Vesper): the art centred, its pixels about 3 points, with room around it.
 UIView *SGVesperArtHeader(SGVesperArt art, CGFloat width);
-// A list of Vesper's own with nothing in it yet (no one blocked, no downloads, no files): the pixel player above it,
-// as its table's header, while empty is YES; the header taken away once it is not. Safe to call as cells are made
-// (the change waits for the list to finish); does nothing when the list's header is something else of the page's.
-void SGVesperShowEmptyArt(UITableView *table, BOOL empty, NSString *what);
+// Nothing here yet, the same everywhere in Vesper (26 December 2026): its mark in starlight, what is empty in its
+// lettering, and one line on how it fills. As tall as it needs at `width`; for a table's footer, under the page's rows.
+UIView *SGVesperEmptyState(NSString *title, NSString *line, CGFloat width);
+// Puts it under a list while `empty` is YES and takes it away once it is not. Safe to call as cells are made (the
+// change waits for the list to finish); does nothing where the list's footer is something else of the page's.
+void SGVesperShowEmpty(UITableView *table, BOOL empty, NSString *title, NSString *line);

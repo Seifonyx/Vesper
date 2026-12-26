@@ -1,15 +1,15 @@
 #import <UIKit/UIKit.h>
+#import "SGSheetStyle.h"
 
 UIColor *SGGrey(void);
 UIColor *SGIconColor(void);     // a row icon's light grey
 UIColor *SGChevronColor(void);  // a row's chevron
 UIColor *SGGreen(void);
-// The accent colour of Appearance, else Spotify's green, for a tick or a stroke.
+// Vesper's accent (starlight; Spotify's green, which the recolouring turns starlight, where none is set), for a tick.
 UIColor *SGAccentMark(void);
 // A foreground that reads on SGAccentMark, black or white by its brightness.
 UIColor *SGOnAccent(void);
 UIColor *SGRed(void);
-UIColor *SGDiscordColor(void);
 UIColor *SGPageBackground(void);
 UIColor *SGCardBackground(void);
 UIFont *SGTitleFont(void);
@@ -20,8 +20,6 @@ void SGAdoptFonts(UIView *list, UIView *exclude);
 UIImageView *SGSymbolView(NSString *name, CGFloat size, UIImageSymbolWeight weight, CGFloat box);
 // A row's leading icon: the symbol alone, in SGIconColor, in a 24pt box (no tile behind it).
 UIImage *SGTileImage(NSString *symbol);
-// The Discord mark as a template image, for a row's leading slot (Settings/SGDiscordIcon.m).
-UIImage *SGDiscordIcon(void);
 // A grey note in a wrapper view, for a table header or footer; SGFitNote sizes it to its text.
 UIView *SGNote(NSString *text);
 void SGFitNote(UITableView *table, UIView *wrapper, CGFloat top, CGFloat bottom);
@@ -37,6 +35,9 @@ UIView *SGSectionHeader(UITableView *table, NSString *title);
 UIView *SGSectionFooter(UITableView *table, NSString *text);
 CGFloat SGSectionFooterHeight(UITableView *table, NSString *text);
 UITableViewCell *SGDequeueCell(UITableView *table, NSString *identifier);
+// A text field on a page, drawn one way: graphite, the field corner, white text, a quiet grey placeholder, `symbol` at its
+// start (nil: a small margin).
+void SGStyleField(UITextField *field, NSString *placeholder, NSString *symbol);
 
 void SGOpenURL(NSString *url);
 extern NSString *const SGRepoURL;

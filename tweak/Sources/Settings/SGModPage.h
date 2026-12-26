@@ -17,8 +17,6 @@
 @property (nonatomic, strong) UIColor *color;   // title, subtitle and symbol, for a warning row
 @property (nonatomic, copy) NSString *symbol;
 @property (nonatomic, strong) UIImage *image;
-// A switch row that changes the whole app draws SGGlowSwitch instead of a UISwitch.
-@property (nonatomic) BOOL glows;
 // An ⓘ button beside the row's switch, whose tap reads this out under the row's title.
 @property (nonatomic, copy) NSString *info;
 @property (nonatomic, copy) BOOL (^visible)(void);
@@ -55,6 +53,8 @@
 // A view over the rows in place of the intro, at its own height and the table's width (Vesper's art). Set before the
 // page's view loads.
 @property (nonatomic, strong) UIView *headerView;
+// A view under the rows in place of the footer's note, at its own height (Vesper's empty state); may change at any time.
+@property (nonatomic, strong) UIView *footerView;
 - (instancetype)initWithTitle:(NSString *)title intro:(NSString *)intro sections:(NSArray<SGModSection *> *)sections footer:(NSString *)footer;
 // Re-reads every row's visible block so rows that come and go on their own appear or leave now.
 - (void)refreshVisibility;

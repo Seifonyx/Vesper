@@ -129,7 +129,7 @@ static NSArray<SGDSPEffect *> *effects(void) {
         effect(SGKeyDSPBass, @"Bass boost", @"Lifts the low end", @"hifispeaker", @[
             slider(@"Maximum gain", SGKeyDSPBassGain, @" dB"),
         ]),
-        effect(SGKeyDSPEqualizer, @"Equalizer", @"15 bands, with presets", @"slider.vertical.3", @[
+        effect(SGKeyDSPEqualizer, @"Equaliser", @"15 bands, with presets", @"slider.vertical.3", @[
             row(SGDSPRowCurve, nil, SGKeyDSPEqualizerGains),
         ]),
         effect(SGKeyDSPGraphicEq, @"Graphic EQ", @"Your headphones' curve, for every song", @"chart.xyaxis.line", @[
@@ -137,7 +137,7 @@ static NSArray<SGDSPEffect *> *effects(void) {
         ]),
         effect(SGKeyDSPConvolver, @"Convolver", @"Recorded rooms and speakers", @"waveform.path", @[
             fileRow(@"Impulse response", SGDSPFileImpulseResponse),
-            choice(@"Optimization", SGKeyDSPConvolverMode, SGDSPConvolverModeNames()),
+            choice(@"Optimisation", SGKeyDSPConvolverMode, SGDSPConvolverModeNames()),
         ]),
         effect(SGKeyDSPDDC, @"ViPER DDC", @"Headphone correction files", @"headphones", @[
             fileRow(@"DDC file", SGDSPFileDDC),
@@ -260,7 +260,7 @@ static UIFont *tabular(UIFont *font) {
     _title.font = SGTitleFont();
     _value.font = tabular(SGTitleFont());
     _title.text = row.title;
-    _slider.minimumTrackTintColor = SGGreen();
+    _slider.minimumTrackTintColor = SGStarlight();
     _slider.minimumValue = (float)range.min;
     _slider.maximumValue = (float)range.max;
     _slider.spokenStep = (float)(count > 0 && count <= 40 ? range.step : snapped(row.key, range.min + (range.max - range.min) / 20) - range.min);
@@ -350,7 +350,7 @@ static UIFont *tabular(UIFont *font) {
     BOOL chosen = path.row == (NSInteger)lround(SGDSPNumber(_row.key));
     if (chosen) {
         UIImageView *tick = SGSymbolView(@"checkmark", 13, UIImageSymbolWeightSemibold, 16);
-        tick.tintColor = SGGreen();
+        tick.tintColor = SGStarlight();
         cell.accessoryView = tick;
     }
     cell.accessibilityTraits = chosen ? UIAccessibilityTraitButton | UIAccessibilityTraitSelected : UIAccessibilityTraitButton;
@@ -566,7 +566,7 @@ static NSString *introText(void) {
 
 - (UISwitch *)switchOn:(BOOL)on action:(SEL)action tag:(NSInteger)tag {
     UISwitch *toggle = [UISwitch new];
-    toggle.onTintColor = SGGreen();
+    toggle.onTintColor = SGStarlight();
     toggle.on = on;
     toggle.tag = tag;
     [toggle addTarget:self action:action forControlEvents:UIControlEventValueChanged];

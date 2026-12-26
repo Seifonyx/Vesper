@@ -160,25 +160,27 @@ static NSString *textsIn(UIView *root) {
     }];
 }
 
-// With nothing saved yet, the Saved Lyrics page shows Vesper's pixel player above its note, in the page's middle.
+// With nothing saved yet, the Saved lyrics page is Vesper's empty page: its mark and the line on how it fills.
 - (void)checkEmptyPage {
     UIViewController *page = SGLyricsOfflineCacheSection().rows.firstObject.page();
     UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:page];
     navigation.view.frame = self.window.rootViewController.view.bounds;
     [self.window.rootViewController.view addSubview:navigation.view];
     [navigation.view layoutIfNeeded];
-    __block UIView *art = nil;
+    [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];   // it is put in once the list is done
+    [navigation.view layoutIfNeeded];
+    __block UIView *empty = nil;
     NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithObject:navigation.view];
     while (stack.count) {
         UIView *view = stack.lastObject; [stack removeLastObject];
-        if ([view.accessibilityIdentifier isEqualToString:@"vesper.art"]) art = view;
+        if ([view.accessibilityIdentifier isEqualToString:@"vesper.empty"]) empty = view;
         [stack addObjectsFromArray:view.subviews];
     }
-    CGRect frame = art ? [art convertRect:art.bounds toView:navigation.view] : CGRectZero;
+    CGRect frame = empty ? [empty convertRect:empty.bounds toView:navigation.view] : CGRectZero;
     NSString *texts = textsIn(navigation.view);
-    check(@"nothing saved: Vesper's pixel player above the note", art && [texts containsString:@"Nothing saved yet"] &&
+    check(@"nothing saved: Vesper's empty page", empty && [texts containsString:@"No saved lyrics yet"] &&
           CGRectIntersectsRect(frame, navigation.view.bounds) && fabs(CGRectGetMidX(frame) - CGRectGetMidX(navigation.view.bounds)) <= 1,
-          [NSString stringWithFormat:@"art %@ at %@ | %@", art ? @"shown" : @"missing", NSStringFromCGRect(frame), texts]);
+          [NSString stringWithFormat:@"%@ at %@ | %@", empty ? @"shown" : @"missing", NSStringFromCGRect(frame), texts]);
     [navigation.view removeFromSuperview];
 }
 

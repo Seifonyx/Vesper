@@ -280,13 +280,13 @@ static void placeTick(UISlider *slider) {
     _effectsRow = [UIControl new];
     _effectsRow.isAccessibilityElement = YES;
     _effectsRow.accessibilityTraits = UIAccessibilityTraitButton;
-    _effectsRow.accessibilityLabel = @"Equalizer and effects";
+    _effectsRow.accessibilityLabel = @"Equaliser and effects";
     _effectsRow.accessibilityHint = @"Audio Lab, for this song";
     [_effectsRow addTarget:self action:@selector(openEffects) forControlEvents:UIControlEventTouchUpInside];
     [_effectsRow addTarget:self action:@selector(effectsHighlight) forControlEvents:UIControlEventTouchDown | UIControlEventTouchDragEnter];
     [_effectsRow addTarget:self action:@selector(effectsUnhighlight) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
     _effectsName = makeLabel(nameFont, secondary());
-    _effectsName.text = @"Equalizer and effects";
+    _effectsName.text = @"Equaliser and effects";
     _effectsName.adjustsFontSizeToFitWidth = YES;
     _effectsName.minimumScaleFactor = 0.8;
     _effectsValue = makeLabel(monospacedDigits(nameFont), secondary());
@@ -630,9 +630,8 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
     UIViewController *top = SGTopController();
     if (!top) return;
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:SGDSPSongPage()];
-    nav.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     nav.modalPresentationStyle = UIModalPresentationPageSheet;
-    nav.sheetPresentationController.prefersGrabberVisible = YES;
+    SGStyleSheetBar(nav);
     [top presentViewController:nav animated:YES completion:nil];
     SGLog(@"song sound: Audio Lab opened for %@ from the Sound panel (%@)", SGSongSoundCurrentURI() ?: @"no song", SGDSPSummary());
 }

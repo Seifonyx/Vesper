@@ -110,7 +110,7 @@ static UIViewController *songsPage(NSString *context, NSString *title) {
     return page;
 }
 
-#pragma mark - Saved Lyrics
+#pragma mark - Saved lyrics
 
 @interface SGSavedLyricsPage : SGModPage
 @end
@@ -191,7 +191,7 @@ static UIViewController *songsPage(NSString *context, NSString *title) {
     }
     NSArray<NSString *> *loose = SGLyricsLooseTrackIDs();
     if (loose.count) {
-        SGModRow *played = SGPageRow(@"Songs you played", ^UIViewController *{ return songsPage(nil, @"Songs You Played"); });
+        SGModRow *played = SGPageRow(@"Songs you played", ^UIViewController *{ return songsPage(nil, @"Songs you played"); });
         played.subtitle = songCount(loose.count);
         [saved addObject:played];
     }
@@ -200,18 +200,12 @@ static UIViewController *songsPage(NSString *context, NSString *title) {
         NSUInteger total = SGLyricsSavedTrackIDs().count;
         [sections addObject:SGSection(nil, @[SGWarningRow(@"Delete all saved lyrics", nil, ^{
             confirm([NSString stringWithFormat:@"Delete the lyrics of all %@?", songCount(total)], @"This can't be undone.",
-                    @"Delete All", YES, ^{ SGLyricsForgetAll(); });
+                    @"Delete all", YES, ^{ SGLyricsForgetAll(); });
         })])];
-    } else if (!sections.count) {
-        [sections addObject:SGNotedSection(@"Nothing saved yet", @[],
-            @"Download a playlist or album with Spotify's Download button, or choose Save Lyrics in its ⋯ menu.")];
     }
-    // Nothing saved and nothing saving: Vesper's pixel player above the note, so the page is not just a line of text.
-    BOOL empty = !saved.count && sections.count == 1 && [sections.firstObject.title isEqualToString:@"Nothing saved yet"];
-    if (self.isViewLoaded && empty != [self.tableView.tableHeaderView.subviews.firstObject.accessibilityIdentifier isEqualToString:@"vesper.art"]) {
-        CGFloat width = self.tableView.bounds.size.width ?: UIScreen.mainScreen.bounds.size.width;
-        self.tableView.tableHeaderView = empty ? SGVesperArtHeader(SGVesperArtListening, width) : nil;
-        if (empty) SGLog(@"identity: Saved Lyrics is empty, Vesper's pixel player shown above its note");
+    if (self.isViewLoaded) {
+        SGVesperShowEmpty(self.tableView, !sections.count, @"No saved lyrics yet",
+                          @"Download a playlist or album, or choose Save lyrics in its ⋯ menu.");
     }
     self.sections = sections;
 }
@@ -219,7 +213,7 @@ static UIViewController *songsPage(NSString *context, NSString *title) {
 @end
 
 static UIViewController *savedLyricsPage(void) {
-    return [[SGSavedLyricsPage alloc] initWithTitle:@"Saved Lyrics" intro:nil sections:@[] footer:nil];
+    return [[SGSavedLyricsPage alloc] initWithTitle:@"Saved lyrics" intro:nil sections:@[] footer:nil];
 }
 
 SGModSection *SGLyricsOfflineCacheSection(void) {
@@ -235,5 +229,5 @@ SGModSection *SGLyricsOfflineCacheSection(void) {
                                           SGKeyLyricsWithDownloads);
     SGModRow *asPlayed = SGOptionRow(@"Save songs as you play", @"Keeps each song's lyrics once they load", SGKeyLyricsCache);
     return SGNotedSection(@"Offline", @[saved, withDownloads, asPlayed],
-                          @"Saved lyrics show with no connection, on the lock screen too. Any playlist or album: Save Lyrics in its ⋯ menu.");
+                          @"Saved lyrics show with no connection, on the lock screen too. Any playlist or album: Save lyrics in its ⋯ menu.");
 }

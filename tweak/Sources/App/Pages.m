@@ -32,7 +32,7 @@
 #import "Redesigned/Artist/Artist.h"
 #import "Redesigned/Playlist/Playlist.h"
 
-NSString *const SGRedesignedUIInfo = @"Vesper's redesigned look, leaning towards Apple Music's style. It is not compatible with the legacy look's settings.\n\nThe legacy look gives you more freedom, yet still looks like Spotify.";
+NSString *const SGRedesignedUIInfo = @"Vesper's redesigned look, leaning towards Apple Music's style. The classic look's own settings do nothing in it.\n\nThe classic look keeps Spotify's screens and gives you more to change on them.";
 NSNotificationName const SGSidebarBadgeTextDidChangeNotification = @"spotifyglass.sidebarBadgeTextDidChange";
 
 static NSString *sidebarBadgeText(void) {
@@ -80,7 +80,7 @@ static void offerRestart(BOOL on) {
 static SGModRow *unavailableRow(void) {
     SGModRow *row = SGStatActionRow(@"Redesigned UI", nil, ^NSString *{ return @"Needs iOS 26"; }, ^{
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Redesigned UI"
-            message:[NSString stringWithFormat:@"The redesign is built on Liquid Glass, which iOS 26 draws and no earlier version can. This phone runs iOS %@, so the mod gives you its legacy look instead: Spotify's own screens with everything else the mod adds on them.", UIDevice.currentDevice.systemVersion]
+            message:[NSString stringWithFormat:@"The redesign is built on Liquid Glass, which iOS 26 draws and no earlier version can. This phone runs iOS %@, so Vesper gives you its classic look instead: Spotify's own screens with everything else Vesper adds on them.", UIDevice.currentDevice.systemVersion]
             preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
         [SGTopController() presentViewController:alert animated:YES completion:nil];
@@ -92,8 +92,7 @@ static SGModRow *unavailableRow(void) {
 // rows where they act: this switch on the page, Home's own on Home, colour and type on their page).
 SGModRow *SGLookRow(void) {
     if (!SGRedesignAvailable()) return unavailableRow();
-    SGModRow *redesign = SGOptionRow(@"Redesigned UI", @"Vesper's own Liquid Glass look, on iOS 26", SGKeyRedesign);
-    redesign.glows = YES;
+    SGModRow *redesign = SGOptionRow(@"Redesigned UI", @"Vesper's own Liquid Glass look", SGKeyRedesign);
     redesign.info = SGRedesignedUIInfo;
     redesign.changed = ^(BOOL on) {
         SGSetRedesignedUI(on);
@@ -102,7 +101,7 @@ SGModRow *SGLookRow(void) {
     return SGWithSymbol(redesign, @"circle.lefthalf.filled");
 }
 
-// What was left of Appearance: colour, icons and type, for the look in use.
+// What was left of Appearance: icons and type, and the classic look's colour.
 UIViewController *SGAppearanceSettingsPage(void) {
     NSMutableArray<SGModRow *> *rows = [NSMutableArray array];
     if (SGRedesignedUIStored()) [rows addObjectsFromArray:SGRAppearanceRows()];
@@ -110,7 +109,7 @@ UIViewController *SGAppearanceSettingsPage(void) {
     [rows addObjectsFromArray:SGAppFontRows()];
     [rows addObject:sidebarBadgeTextRow()];
     SGModSection *section = SGSection(nil, rows);
-    return [[SGModPage alloc] initWithTitle:@"Colour & type" intro:nil sections:@[section] footer:nil];
+    return [[SGModPage alloc] initWithTitle:SGRedesignedUIStored() ? @"Font & icons" : @"Colour, font & icons" intro:nil sections:@[section] footer:nil];
 }
 
 // Playlists, albums and artists on one page (13 December 2026: the owner asked for one Pages page), each page's own
@@ -128,7 +127,7 @@ UIViewController *SGPagesSettingsPage(void) {
         }
     }
     SGLog(@"settings: Pages holds %lu sections from Playlists, Albums and Artists", (unsigned long)sections.count);
-    return [[SGModPage alloc] initWithTitle:@"Pages" intro:SGRestartNote sections:sections footer:nil];
+    return [[SGModPage alloc] initWithTitle:@"Playlists, albums & artists" intro:SGRestartNote sections:sections footer:nil];
 }
 
 UIViewController *SGNavbarPage(void) {
@@ -138,8 +137,6 @@ UIViewController *SGNavbarPage(void) {
 // Pronunciation, translation, word sweeping and line meanings exist only in the redesign's lyrics.
 UIViewController *SGLyricsSettingsPage(void) {
     BOOL redesigned = SGRedesignedUIStored();
-    NSMutableArray<SGModRow *> *more = [NSMutableArray arrayWithObject:SGLockScreenLyricsRow()];
-    if (!redesigned) [more insertObject:SGGlassLyricsRow() atIndex:0];
     NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithObject:SGLyricsSourcesSection(redesigned)];
     if (redesigned) {
         SGModRow *landscape = SGSwitchRow(@"Landscape lyrics", @"Show lyrics beside the player controls", SGRKeyLandscapeLyrics);
@@ -150,7 +147,7 @@ UIViewController *SGLyricsSettingsPage(void) {
         [sections addObject:SGSection(@"Translation", @[SGTranslateEverySongRow(), SGGeminiKeyRow(), SGSavedTranslationsRow()])];
     }
     [sections addObject:SGLyricsOfflineCacheSection()];
-    [sections addObject:SGSection(nil, more)];
+    if (!redesigned) [sections addObject:SGSection(nil, @[SGGlassLyricsRow()])];
     // The redesign's page leads with a live preview of the lyrics, a glass pill to search the song it plays,
     // the presets and the sliders and font behind the Adjust button; every change applies to the app's lyrics at once.
     if (redesigned) return SGRLyricsSettingsPage(@"Lyrics", SGRestartNote, sections);
@@ -164,7 +161,6 @@ UIViewController *SGPlayerSettingsPage(void) {
     };
     BOOL native = !SGRedesignedUIStored();
 
-    // AirPods gestures has its own row on the Mod Settings root, so it is not repeated here.
     NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithObject:SGSection(nil, @[
         SGWithSymbol(SGPageRow(@"Gestures", ^UIViewController *{ return SGGesturesSettingsPage(); }), @"hand.tap"),
         SGWithSymbol(blocked, @"person.crop.circle.badge.xmark"),
@@ -174,10 +170,8 @@ UIViewController *SGPlayerSettingsPage(void) {
     if (native) {
         [pages addObject:SGWithSymbol(SGPageRow(@"Now playing bar", ^UIViewController *{ return SGNowPlayingBarSettingsPage(); }), @"rectangle.bottomthird.inset.filled")];
         [pages addObject:SGWithSymbol(SGPageRow(@"Queue & devices", ^UIViewController *{ return SGQueueSettingsPage(); }), @"text.line.first.and.arrowtriangle.forward")];
-    } else {
-        [pages addObject:SGWithSymbol(SGPageRow(@"Now playing", ^UIViewController *{ return SGRNowPlayingBarSettingsPage(); }), @"rectangle.bottomthird.inset.filled")];
+        [sections addObject:SGSection(nil, pages)];
     }
-    [sections addObject:SGSection(nil, pages)];
     // Playlists and artist pages: the alphabet index works with either look, the concerts card is the redesign's.
     NSMutableArray<SGModRow *> *browsing = [NSMutableArray arrayWithObject:SGWithSymbol(SGAlphaIndexRow(), @"textformat.abc")];
     if (!native) {
@@ -185,10 +179,10 @@ UIViewController *SGPlayerSettingsPage(void) {
     }
     [sections addObject:SGSection(@"Browsing", browsing)];
     [sections addObject:SGNotedSection(@"Last.fm", SGLastFMRows(),
-        @"Uses your own Last.fm API account; the key, the secret and the sign-in stay in this iPhone's Keychain.")];
+        @"Uses your own Last.fm API account. The key and sign-in stay on this iPhone.")];
     [sections addObject:SGNotedSection(@"Lossless", @[
-        SGOptionRow(@"Lossless files", @"Play matching FLAC or ALAC files instead of Spotify's stream", SGKeyLossless),
-    ], @"Put matching files in Files › Spotify › Lossless.")];
+        SGOptionRow(@"Lossless files", @"Play your own FLAC or ALAC copy when there is one", SGKeyLossless),
+    ], @"Put them in Files › Spotify › Lossless.")];
     if (!native) return SGRPlayerSettingsPage(sections);
     if (native) [sections addObjectsFromArray:SGNativePlayerScreenSections()];
     return [[SGModPage alloc] initWithTitle:@"Player" intro:SGRestartNote sections:sections footer:nil];

@@ -38,3 +38,4 @@ sg-audio:
 before-all::
 	@python3 ../scripts/generate-webjam.py
 	@bash ../scripts/check-layers.sh Sources
+	@python3 ../scripts/check-style.py Sources

@@ -34,7 +34,7 @@ static SGLinkRoute routeOf(NSURL *url, NSString *what) {
 }
 
 static NSString *iconSummary(SGTabDraft *draft) {
-    return [NSString stringWithFormat:@"%@ · %@", draft.symbols ? @"SF Symbols" : @"Spotify Encore", draft.icon];
+    return [NSString stringWithFormat:@"%@ · %@", draft.symbols ? @"Apple's" : @"Spotify's", draft.icon];
 }
 
 // An icon at `size`, centered in a box of that size, for the right of a row.
@@ -81,7 +81,7 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
 
 - (instancetype)initWithDraft:(SGTabDraft *)draft presets:(NSArray<NSDictionary *> *)presets {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = @"Choose a Link";
+    self.title = @"Choose a link";
     _draft = draft;
     _presets = presets;
     return self;
@@ -138,7 +138,7 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
         [self.navigationController popViewControllerAnimated:YES];
         return;
     }
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Custom Link" message:@"A share link or a spotify: URI." preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Custom link" message:@"A share link or a spotify: URI." preferredStyle:UIAlertControllerStyleAlert];
     [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
         field.placeholder = @"spotify:playlist:…";
         field.text = self->_draft.uri;
@@ -148,7 +148,7 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
         field.autocorrectionType = UITextAutocorrectionTypeNo;
     }];
     [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Use Link" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:@"Use link" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [self useLink:alert.textFields.firstObject.text];
     }]];
     [self presentViewController:alert animated:YES completion:nil];
@@ -160,7 +160,7 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
     BOOL spotify = [url.scheme.lowercaseString isEqualToString:@"spotify"];
     if (!spotify || routeOf(url, @"custom") == SGLinkRouteNone) {
         NSString *what = text.length ? text : @"nothing";
-        showProblem(self, @"Can't Use That Link",
+        showProblem(self, @"Can't use that link",
                     spotify ? [NSString stringWithFormat:@"Spotify has nowhere to open %@, so it would not work as a tab.", url.absoluteString]
                             : [NSString stringWithFormat:@"%@ is not a share link or a spotify: URI.", what]);
         return;
@@ -192,14 +192,15 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
 
 - (instancetype)initWithDraft:(SGTabDraft *)draft {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = @"Choose an Icon";
+    self.title = @"Choose an icon";
     _draft = draft;
     return self;
 }
 
 - (void)viewDidLoad {
+    self.hidesBigTitle = YES;   // the pop-up's bar has it
     [super viewDidLoad];
-    _sets = [[UISegmentedControl alloc] initWithItems:@[@"Spotify Encore", @"SF Symbols"]];
+    _sets = [[UISegmentedControl alloc] initWithItems:@[@"Spotify's", @"Apple's"]];
     _sets.selectedSegmentIndex = _draft.symbols ? 1 : 0;
     [_sets addTarget:self action:@selector(setChanged) forControlEvents:UIControlEventValueChanged];
     self.navigationItem.titleView = _sets;
@@ -279,18 +280,18 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
         NSArray<NSString *> *found = [pool filteredArrayUsingPredicate:match];
         _sections = @[found];
         _headers = @[@""];
-        if (!found.count) _footer = symbols && !_symbols ? @"Still reading the list of SF Symbols…" : @"No icon has that in its name.";
+        if (!found.count) _footer = symbols && !_symbols ? @"Still reading the icons…" : @"No icon has that in its name.";
     } else if (symbols) {
         _sections = @[SGCommonTabSymbols()];
         _headers = @[@"Suggested"];
-        _footer = @"Search finds any SF Symbol.";
+        _footer = @"Search finds every icon Apple has.";
     } else {
         NSArray<NSString *> *common = SGCommonTabGlyphs();
         NSMutableArray<NSString *> *rest = [SGEncoreGlyphNames() mutableCopy];
         [rest removeObjectsInArray:common];
         _sections = @[common, rest];
-        _headers = @[@"Suggested", @"All glyphs"];
-        if (!SGEncoreGlyphNames().count) _footer = @"This version of Spotify has no glyphs to offer. SF Symbols still work.";
+        _headers = @[@"Suggested", @"All icons"];
+        if (!SGEncoreGlyphNames().count) _footer = @"This version of Spotify has no icons to offer. Apple's still work.";
     }
     [self.tableView reloadData];
 }
@@ -310,7 +311,7 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
     NSString *title = _headers[(NSUInteger)section];
-    return title.length && _sections[(NSUInteger)section].count ? UITableViewAutomaticDimension : SGSectionGap;
+    return title.length && _sections[(NSUInteger)section].count ? SGSectionHeaderHeight : SGSectionGap;
 }
 
 - (BOOL)isLast:(NSInteger)section {
@@ -378,7 +379,7 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
 // The same sheet over a tab already on the bar: its name, link and icon filled in, Save in place of Add.
 - (instancetype)initWithTab:(NSDictionary *)tab presets:(NSArray<NSDictionary *> *)presets save:(void (^)(NSDictionary *tab))save remove:(void (^)(void))remove {
     if (!(self = [self initWithPresets:presets add:save])) return nil;
-    self.title = @"Edit Tab";
+    self.title = @"Edit tab";
     _draft.title = tab[SGTabTitle];
     _draft.uri = tab[SGTabURI];
     _draft.icon = tab[SGTabIcon] ?: @"star";
@@ -393,7 +394,7 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
 
 - (instancetype)initWithAppearanceTab:(NSDictionary *)tab save:(void (^)(NSDictionary *tab))save {
     if (!(self = [self initWithPresets:@[] add:save])) return nil;
-    self.title = @"Tab Appearance";
+    self.title = @"Name and icon";
     _draft.title = tab[SGTabTitle];
     _draft.uri = tab[SGTabURI];
     _draft.icon = tab[SGTabIcon] ?: @"star";
@@ -406,7 +407,7 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
 
 - (instancetype)initWithPresets:(NSArray<NSDictionary *> *)presets add:(void (^)(NSDictionary *tab))add {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = @"Add a Tab";
+    self.title = @"Add a tab";
     _draft = [SGTabDraft new];
     _draft.icon = @"star";
     _allowsLinkEditing = YES;
@@ -420,6 +421,7 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
 }
 
 - (void)viewDidLoad {
+    self.hidesBigTitle = YES;   // the pop-up's bar has it
     [super viewDidLoad];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancel)];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:_editing ? @"Save" : @"Add" style:UIBarButtonItemStyleDone target:self action:@selector(addTab)];
@@ -479,11 +481,11 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
 
 - (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
     if (section == SGAddTabSectionRemove) return nil;
-    return SGSectionHeader(table, section == SGAddTabSectionName ? @"Name" : @"Customize");
+    return SGSectionHeader(table, section == SGAddTabSectionName ? @"Name" : @"Tab");
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
-    return section == SGAddTabSectionRemove ? SGSectionGap : UITableViewAutomaticDimension;
+    return section == SGAddTabSectionRemove ? SGSectionGap : SGSectionHeaderHeight;
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
@@ -509,7 +511,7 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
     }
     if (path.section == SGAddTabSectionRemove) {
         UITableViewCell *cell = SGDequeueCell(table, @"remove");
-        SGFillCell(cell, @"Remove Tab", nil, SGRed(), nil);
+        SGFillCell(cell, @"Remove tab", nil, SGRed(), nil);
         cell.selectionStyle = UITableViewCellSelectionStyleDefault;
         cell.accessibilityTraits = UIAccessibilityTraitButton;
         return cell;
@@ -547,7 +549,7 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
     NSString *name = _draft.title.length ? _draft.title : @"this tab";
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:nil message:[NSString stringWithFormat:@"Remove %@ from the tab bar?", name]
                                                             preferredStyle:UIAlertControllerStyleActionSheet];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Remove Tab" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+    [alert addAction:[UIAlertAction actionWithTitle:@"Remove tab" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
         void (^remove)(void) = self->_remove;
         [self.presentingViewController dismissViewControllerAnimated:YES completion:nil];
         if (remove) remove();
@@ -563,6 +565,7 @@ static void presentSheet(UIViewController *owner, SGAddTabPage *page) {
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:page];
     // Outside Spotify's own stacks the sheet would take the system's appearance, light in light mode.
     SGPresentDark(nav);
+    SGStyleSheetBar(nav);
     UISheetPresentationController *sheet = nav.sheetPresentationController;
     // Tall enough for the name and the two rows under the navigation bar, and Remove Tab while editing; the
     // keyboard lifts it.
@@ -572,7 +575,6 @@ static void presentSheet(UIViewController *owner, SGAddTabPage *page) {
     }];
     sheet.detents = @[compact, UISheetPresentationControllerDetent.largeDetent];
     sheet.selectedDetentIdentifier = kCompactDetent;
-    sheet.prefersGrabberVisible = YES;
     sheet.prefersScrollingExpandsWhenScrolledToEdge = YES;
     [owner presentViewController:nav animated:YES completion:nil];
 }

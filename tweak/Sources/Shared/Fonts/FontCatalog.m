@@ -212,7 +212,7 @@ BOOL SGFontCatalogValidateData(NSData *data, NSUInteger expectedSize, NSString *
 
 void SGDownloadCatalogFont(SGFontCatalogEntry *entry, void (^completion)(NSURL *, NSError *)) {
     if (![SGFontCatalogEntries() containsObject:entry]) {
-        dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil, catalogError(@"Choose a font from the catalog.")); });
+        dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil, catalogError(@"Choose a font from the list.")); });
         return;
     }
     SGFontDownload *download = [SGFontDownload new];

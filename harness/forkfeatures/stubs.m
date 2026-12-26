@@ -20,10 +20,8 @@ void SGFlashlightPlaybackStateChanged(BOOL isPlaying) {
     [HarnessTold addObject:@(isPlaying)];
 }
 
-@implementation SGThemes3DPageViewController
-@end
 @implementation SGThemes3DMenu
-+ (UIViewController *)makePageViewController { return [SGThemes3DPageViewController new]; }
++ (UIViewController *)makePageViewController { return [UIViewController new]; }
 + (void)attachOverlayToKeyWindow {}
 + (void)detachOverlayFromKeyWindow {}
 @end

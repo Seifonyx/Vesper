@@ -98,7 +98,7 @@ static UIImage *preview(NSString *file) {
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     if ([file isEqualToString:currentFile()]) {
         UIImageView *tick = SGSymbolView(@"checkmark", 13, UIImageSymbolWeightSemibold, 16);
-        tick.tintColor = SGGreen();
+        tick.tintColor = SGStarlight();
         cell.accessoryView = tick;
     }
     return cell;

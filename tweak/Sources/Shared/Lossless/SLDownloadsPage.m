@@ -50,7 +50,7 @@ static NSString *slSize(unsigned long long bytes) {
     _titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
 
     _detailLabel = [UILabel new];
-    _detailLabel.font = [UIFont systemFontOfSize:14];
+    _detailLabel.font = [UIFont systemFontOfSize:13];
     _detailLabel.textColor = SGGrey();
     _detailLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     _detailLabel.translatesAutoresizingMaskIntoConstraints = NO;
@@ -94,7 +94,7 @@ static NSString *slSize(unsigned long long bytes) {
 
 - (void)configureTitle:(NSString *)title detail:(NSString *)detail playing:(BOOL)playing {
     self.titleLabel.text = title;
-    self.titleLabel.textColor = playing ? SGGreen() : UIColor.whiteColor;
+    self.titleLabel.textColor = playing ? SGStarlight() : UIColor.whiteColor;
     self.detailLabel.text = detail;
     __weak SLSongCell *weak = self;
     UIAction *play = [UIAction actionWithTitle:@"Play" image:[UIImage systemImageNamed:@"play.fill"] identifier:nil
@@ -137,37 +137,28 @@ static NSString *slSize(unsigned long long bytes) {
 
     _header = [UIView new];
     _total = [UILabel new];
-    _total.font = [UIFont systemFontOfSize:30 weight:UIFontWeightBold];
+    _total.font = SGDisplayFont(SGEmptyTitleSize);
     _total.textColor = UIColor.whiteColor;
     _count = [UILabel new];
-    _count.font = [UIFont systemFontOfSize:14];
+    _count.font = [UIFont systemFontOfSize:13];
     _count.textColor = SGGrey();
     [_header addSubview:_total];
     [_header addSubview:_count];
     self.tableView.tableHeaderView = _header;
 
     _search = [[UITextField alloc] initWithFrame:CGRectZero];
-    _search.placeholder = @"Search Soulseek for a song or album";
-    _search.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
-    _search.textColor = UIColor.whiteColor;
-    _search.tintColor = SGGreen();
+    SGStyleField(_search, @"Search Soulseek", @"magnifyingglass");
     _search.returnKeyType = UIReturnKeySearch;
-    _search.clearButtonMode = UITextFieldViewModeWhileEditing;
     _search.delegate = (id<UITextFieldDelegate>)self;
-    _search.layer.cornerRadius = 10;
-    _search.layer.cornerCurve = kCACornerCurveContinuous;
-    UIView *left = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 12, 44)];
-    _search.leftView = left;
-    _search.leftViewMode = UITextFieldViewModeAlways;
 
     UILabel *overwriteTitle = [UILabel new];
-    overwriteTitle.text = @"Overwrite Official Song";
+    overwriteTitle.text = @"Play these instead of Spotify's";
     overwriteTitle.textColor = UIColor.whiteColor;
     overwriteTitle.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
     overwriteTitle.tag = 801;
     _overwrite = [UISwitch new];
     _overwrite.tag = 802;
-    _overwrite.onTintColor = SGGreen();
+    _overwrite.onTintColor = SGStarlight();
     _overwrite.on = [[[NSUserDefaults standardUserDefaults] objectForKey:@"spotifyglass.lossless.overwriteOfficial"] ?: @YES boolValue];
     [_overwrite addTarget:self action:@selector(overwriteChanged:) forControlEvents:UIControlEventValueChanged];
 
@@ -290,6 +281,7 @@ static NSString *slSize(unsigned long long bytes) {
     SPTPlayerState *state = SGPlayerState();
     _playingURI = SGURIString(state.track.URI);
     [self.tableView reloadData];
+    SGVesperShowEmpty(self.tableView, !entries.count, @"No downloads yet", @"Play a song and tap Download lossless in its ⋯ menu.");
     [self fillFromTags:entries];
 }
 
@@ -334,7 +326,7 @@ static NSString *slSize(unsigned long long bytes) {
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     if (_searchResults) return _searchResults.count ?: 1;
-    return _entries.count ?: 1;
+    return _entries.count;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
@@ -358,18 +350,6 @@ static NSString *slSize(unsigned long long bytes) {
             cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         }
         cell.backgroundColor = UIColor.clearColor;
-        return cell;
-    }
-    SGVesperShowEmptyArt(tableView, !_entries.count, @"Lossless downloads");
-    if (!_entries.count) {
-        UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lossless-empty"] ?:
-            [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"lossless-empty"];
-        cell.backgroundColor = UIColor.clearColor;
-        cell.selectionStyle = UITableViewCellSelectionStyleNone;
-        cell.textLabel.text = @"No downloads yet";
-        cell.detailTextLabel.text = @"Play a song and tap Download lossless in its ⋯ menu.";
-        cell.textLabel.textColor = SGGrey();
-        cell.detailTextLabel.textColor = SGGrey();
         return cell;
     }
     SLSongCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lossless-song"] ?: [[SLSongCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"lossless-song"];

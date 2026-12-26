@@ -3,6 +3,7 @@
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
+#import "Settings/SGVesperArt.h"
 #import "LocalFiles.h"
 #import "LocalLyrics.h"
 #import "LocalMatch.h"
@@ -65,7 +66,7 @@ static NSArray<SGScannedLocalSong *> *scanDocumentsSongs(void) {
         song.filename = rel.lastPathComponent;
         song.uri = uri;
         song.title = info[@"title"] ?: title ?: base;
-        song.artist = info[@"artist"] ?: artist ?: @"Unknown Artist";
+        song.artist = info[@"artist"] ?: artist ?: @"Unknown artist";
         song.album = info[@"album"] ?: album ?: @"";
         song.seconds = secs;
         [songs addObject:song];
@@ -255,10 +256,7 @@ UIViewController *SGYourFilesBrowserPage(void) {
             }), @"music.note");
             [songRows addObject:row];
         }
-        if (!songRows.count) {
-            [songRows addObject:SGStatRow(@"No results in your files.", nil)];
-        }
-        SGModRow *importBtn = SGWithSymbol(SGActionRow(@"Add songs from Files…", @"MP3, M4A, FLAC, WAV and more: they show in Local Files in Your Library", ^{
+        SGModRow *importBtn = SGWithSymbol(SGActionRow(@"Add songs from Files…", @"MP3, M4A, FLAC, WAV and more", ^{
             if (weakPage) SGLocalFilesPresentImporter(weakPage);
         }), @"plus.circle");
         NSUInteger untaggedCount = 0;
@@ -271,13 +269,16 @@ UIViewController *SGYourFilesBrowserPage(void) {
                 if (weakPage) tagUntagged(songs, weakPage);
             }), @"tag")];
         }
-        [page setSections:@[
-            SGSection(@"Add", tools),
-            SGSection([NSString stringWithFormat:@"Songs (%lu)", (unsigned long)songs.count], songRows),
-        ]];
+        NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithObject:SGSection(nil, tools)];
+        if (songRows.count) {
+            [sections addObject:SGSection(songs.count == 1 ? @"1 song" : [NSString stringWithFormat:@"%lu songs", (unsigned long)songs.count], songRows)];
+        }
+        [page setSections:sections];
+        page.footerView = songRows.count ? nil : SGVesperEmptyState(@"No songs yet", @"Add some from Files. They show in Your Library, under Local Files, too.",
+                                                                     page.tableView.bounds.size.width);
     };
 
-    SGModPage *page = [[SGModPage alloc] initWithTitle:@"Your Files"
+    SGModPage *page = [[SGModPage alloc] initWithTitle:@"Songs on this iPhone"
                                                  intro:@"Tap a song to edit its title, artist, album or cover, or find them online."
                                               sections:@[]
                                                 footer:nil];
@@ -293,15 +294,17 @@ UIViewController *SGYourFilesBrowserPage(void) {
 }
 
 UIViewController *SGLocalFilesSettingsPage(void) {
-    SGModRow *openYourFiles = SGWithSymbol(SGPageRow(@"Open Your Files", ^UIViewController *{ return SGYourFilesBrowserPage(); }), @"folder");
-    SGModRow *yourFilesToggle = SGOptionRow(@"Your Files Page", @"Dedicated page for your local songs, albums and artists", SGKeyLocalFilesPage);
-    SGModRow *suggestTags = SGSwitchRow(@"Suggest Tags", @"Offer tag and cover suggestions for untagged local songs", SGKeyLocalFilesSuggest);
-    SGModRow *animatedCovers = SGOptionRow(@"Download Animated Covers", @"Keep animated covers offline for your local albums", SGKeyLocalFilesAnimatedOffline);
-    SGModRow *importedLrc = SGWithSymbol(SGPageRow(@"Imported LRC files", ^UIViewController *{ return SGImportedLRCPage(); }), @"quote.bubble");
-    SGModRow *clearCovers = SGWithSymbol(SGActionRow(@"Clear Downloaded Covers and Artist Photos", nil, ^{
+    SGModRow *openYourFiles = SGWithSymbol(SGPageRow(@"Songs on this iPhone", ^UIViewController *{ return SGYourFilesBrowserPage(); }), @"folder");
+    // The redesign draws Library's Local Files as Vesper's own page; the classic look has Spotify's.
+    SGModRow *yourFilesToggle = SGOptionRow(@"Vesper's page in Library", @"Local Files as songs, albums and artists", SGKeyLocalFilesPage);
+    yourFilesToggle.visible = ^BOOL { return SGRedesignedUIStored(); };
+    SGModRow *suggestTags = SGSwitchRow(@"Suggest names and covers", @"For songs that came without them", SGKeyLocalFilesSuggest);
+    SGModRow *animatedCovers = SGOptionRow(@"Download moving covers", @"For your own albums, to show with no connection", SGKeyLocalFilesAnimatedOffline);
+    SGModRow *importedLrc = SGWithSymbol(SGPageRow(@"Lyrics files", ^UIViewController *{ return SGImportedLRCPage(); }), @"quote.bubble");
+    SGModRow *clearCovers = SGWithSymbol(SGActionRow(@"Clear downloaded covers and photos", nil, ^{
         [NSFileManager.defaultManager removeItemAtPath:SGLocalFileCoversDirectory() error:nil];
         UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Cleared"
-                                                                   message:@"Downloaded local file covers and artist photos have been removed."
+                                                                   message:@"The covers and artist photos Vesper downloaded for your files are gone."
                                                             preferredStyle:UIAlertControllerStyleAlert];
         [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
         [SGTopController() presentViewController:a animated:YES completion:nil];
@@ -309,11 +312,11 @@ UIViewController *SGLocalFilesSettingsPage(void) {
     clearCovers.color = SGRed();
 
     return [[SGModPage alloc] initWithTitle:@"Your files"
-                                      intro:@"Your own songs get a Your Files page with suggested tags, custom covers and synced .lrc lyrics."
+                                      intro:@"Songs of your own, with names, covers and lyrics."
                                    sections:@[
                                        SGSection(nil, @[openYourFiles, importedLrc]),
-                                       SGNotedSection(@"Options", @[yourFilesToggle, suggestTags, animatedCovers, clearCovers],
-                                                      @"Your Files Page needs Redesigned UI. The other settings work with either look."),
+                                       SGSection(@"Names and covers", @[yourFilesToggle, suggestTags, animatedCovers]),
+                                       SGSection(nil, @[clearCovers]),
                                    ]
                                      footer:nil];
 }

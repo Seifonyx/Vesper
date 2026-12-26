@@ -36,11 +36,10 @@ static NSString *authorSymbol(SGLyricsMeaningAuthor author) {
     if (!self) return nil;
     _lineText = [lineText copy];
     _meanings = [meanings copy];
-    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     self.modalPresentationStyle = UIModalPresentationPageSheet;
+    SGStyleSheet(self);
     UISheetPresentationController *sheet = self.sheetPresentationController;
     sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
-    sheet.prefersGrabberVisible = YES;
     sheet.prefersScrollingExpandsWhenScrolledToEdge = YES;
     return self;
 }
@@ -73,25 +72,25 @@ static NSString *authorSymbol(SGLyricsMeaningAuthor author) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = UIColor.systemBackgroundColor;
+    self.view.backgroundColor = SGGraphite();
     _scroll = [[UIScrollView alloc] initWithFrame:self.view.bounds];
     _scroll.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _scroll.alwaysBounceVertical = YES;
     [self.view addSubview:_scroll];
 
-    _quote = [self labelWithFont:[UIFont systemFontOfSize:20 weight:UIFontWeightBold] color:SGRPrimary()];
+    _quote = [self labelWithFont:SGDisplayFont(SGEmptyTitleSize) color:SGRPrimary()];
     UIButtonConfiguration *badge = [UIButtonConfiguration filledButtonConfiguration];
     badge.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
     badge.buttonSize = UIButtonConfigurationSizeMini;
     badge.imagePadding = 4;
     badge.contentInsets = NSDirectionalEdgeInsetsMake(4, 10, 4, 10);
-    badge.baseBackgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
+    badge.baseBackgroundColor = SGGraphiteRaised();
     badge.baseForegroundColor = SGRPrimary();
     _author = [UIButton buttonWithConfiguration:badge primaryAction:nil];
     _author.userInteractionEnabled = NO;
     [_scroll addSubview:_author];
     _body = [self labelWithFont:[UIFont preferredFontForTextStyle:UIFontTextStyleBody] color:SGRPrimary()];
-    _count = [self labelWithFont:[UIFont systemFontOfSize:13 weight:UIFontWeightRegular] color:SGRTertiary()];
+    _count = [self labelWithFont:[UIFont preferredFontForTextStyle:UIFontTextStyleFootnote] color:SGQuietGrey()];
     _count.numberOfLines = 1;
     _next = [self buttonWithTitle:@"Next" action:@selector(showNext)];
     _open = [self buttonWithTitle:@"View on Genius" action:@selector(openGenius)];
@@ -100,7 +99,7 @@ static NSString *authorSymbol(SGLyricsMeaningAuthor author) {
     closeConfig.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
     closeConfig.image = [UIImage systemImageNamed:@"xmark"
         withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightBold]];
-    closeConfig.baseBackgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
+    closeConfig.baseBackgroundColor = SGGraphiteRaised();
     closeConfig.baseForegroundColor = [UIColor colorWithWhite:1 alpha:0.85];
     closeConfig.contentInsets = NSDirectionalEdgeInsetsZero;
     _close = [UIButton buttonWithConfiguration:closeConfig primaryAction:nil];

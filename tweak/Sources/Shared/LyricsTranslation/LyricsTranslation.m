@@ -253,5 +253,5 @@ SGModRow *SGTranslateEverySongRow(void) {
 
 SGModRow *SGGeminiKeyRow(void) {
     return SGStatActionRow(@"Gemini API key", @"Translate any song from the lyrics' corner menu",
-                           ^NSString *{ return SGGeminiKeySet() ? @"Set" : @"Off"; }, ^{ askForKey(); });
+                           ^NSString *{ return SGGeminiKeySet() ? @"Set" : @"Not set"; }, ^{ askForKey(); });
 }
