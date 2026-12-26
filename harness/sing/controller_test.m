@@ -287,7 +287,7 @@ int main(void) { @autoreleasepool {
     assert(SGSingCurrentState() == SGSingPreparing && sg_controller.session.attachDeadline > CACurrentMediaTime());
     sg_controller.session.attachDeadline = CACurrentMediaTime() - 1;
     [sg_controller reconcile]; report(12, SGStemFinished);
-    assert(SGSingCurrentState() == SGSingFailed && [SGSingExplanation() containsString:@"44.1"]);
+    assert(SGSingCurrentState() == SGSingFailed && [SGSingExplanation() containsString:@"cannot use this song"]);
     assert(!sg_controller.session && starts == cancels);
     SGSingSetEnabled(NO);
     // A temporary audio interruption is not a cancellation, even if the model finishes loading

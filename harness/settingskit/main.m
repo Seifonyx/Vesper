@@ -15,7 +15,8 @@
 //     of row), and opening a page logs how long it took and how many rows it made (on the phone pages took over 100 ms)
 //   8 a switch named for a thing on a screen (SGShowRow): on at first, off stores the hide, on clears it
 //   9 an empty page's words and mark stay in the middle and whole at a width other than the one they were made at
-// The screen is kept ("keep the screenshot"). Logs "settingskit checks: n of 9 right -- PASS".
+//  10 a page built by hand has the same gaps between its cards as every other
+// The screen is kept ("keep the screenshot"). Logs "settingskit checks: n of 10 right -- PASS".
 #import <UIKit/UIKit.h>
 #import "Settings/SGModPage.h"
 #import "Settings/SGRestartBar.h"
@@ -56,6 +57,23 @@ static void after(NSTimeInterval seconds, dispatch_block_t block) {
 static NSString *const kCover = @"spotifyglass.redesign.harness.fullCover";
 static NSString *const kGlass = @"spotifyglass.redesign.harness.glassTop";
 static NSString *const kLabels = @"spotifyglass.redesign.harness.hideLabels";
+
+// A page built by hand that says nothing of its gaps.
+@interface HarnessPlainPage : SGPage
+@end
+
+@implementation HarnessPlainPage
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)table { return 2; }
+- (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section { return 1; }
+
+- (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
+    UITableViewCell *cell = SGDequeueCell(table, @"row");
+    SGFillCell(cell, @"A row", nil, nil, nil);
+    return cell;
+}
+
+@end
 
 @interface HarnessDelegate : UIResponder <UIApplicationDelegate>
 @property (nonatomic, strong) UIWindow *window;
@@ -160,6 +178,17 @@ static NSString *const kLabels = @"spotifyglass.redesign.harness.hideLabels";
     check(!off.count && table.tableFooterView.subviews.count == 3, [NSString stringWithFormat:@"empty state: made for 440, shown at %.0f, off the middle: %@", table.tableFooterView.bounds.size.width,
                                                                                       off.count ? [off componentsJoinedByString:@" "] : @"none"]);
     [table removeFromSuperview];
+
+    HarnessPlainPage *page = [[HarnessPlainPage alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    page.view.frame = self.window.bounds;
+    [self.window insertSubview:page.view atIndex:0];
+    [page.view layoutIfNeeded];
+    CGRect first = [page.tableView rectForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+    CGRect second = [page.tableView rectForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:1]];
+    CGFloat over = CGRectGetMinY(first), between = CGRectGetMinY(second) - CGRectGetMaxY(first);
+    check(fabs(over - SGFirstSectionGap) < 1 && fabs(between - SGSectionGap) < 1,
+          [NSString stringWithFormat:@"gaps of a page built by hand: %.0f over its first card, %.0f to the next", over, between]);
+    [page.view removeFromSuperview];
 }
 
 #pragma mark - 3 the before and after
@@ -263,7 +292,7 @@ static SGModRow *row(NSString *title, NSString *subtitle) {
     check(iconsKept && logged, [NSString stringWithFormat:@"icons kept %d; the page's opening: %@", iconsKept,
                            opened ? [opened substringFromIndex:[opened rangeOfString:@"settings: "].location] : @"not logged"]);
     NSLog(@"[harness] settingskit checks: %lu of %lu right -- %@", (unsigned long)(checks - failures), (unsigned long)checks,
-          failures || checks != 7 ? @"FAIL" : @"PASS");
+          failures || checks != 10 ? @"FAIL" : @"PASS");
 }
 @end
 

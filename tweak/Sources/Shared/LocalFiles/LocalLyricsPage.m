@@ -87,7 +87,7 @@ static NSString *playingLocalFile(void) {
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
-    return section == 0 ? (_files.count ? SGSectionHeaderHeight : CGFLOAT_MIN) : SGSectionGap;
+    return section == 0 ? (_files.count ? SGSectionHeaderHeight : CGFLOAT_MIN) : _files.count ? SGSectionGap : SGFirstSectionGap;
 }
 
 - (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {

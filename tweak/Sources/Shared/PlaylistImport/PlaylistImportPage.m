@@ -83,8 +83,13 @@ typedef NS_ENUM(NSInteger, SGImportPhase) {
     return 1 + (self.statusText ? 1 : 0) + (self.actionText ? 1 : 0);
 }
 
-- (NSString *)tableView:(UITableView *)table titleForHeaderInSection:(NSInteger)section {
-    return section == 1 && [self tableView:table numberOfRowsInSection:1] ? (self.name ?: @"Songs") : nil;
+- (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
+    return section == 1 && [self tableView:table numberOfRowsInSection:1] ? SGSectionHeader(table, self.name ?: @"Songs") : nil;
+}
+
+- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
+    if (section == 0) return SGFirstSectionGap;
+    return [self tableView:table numberOfRowsInSection:1] ? SGSectionHeaderHeight : CGFLOAT_MIN;
 }
 
 - (UITableViewCell *)cell:(UITableView *)table {

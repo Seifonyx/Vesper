@@ -8,6 +8,6 @@ UIViewController *SGLyricsSourcesPage(void) {
     }
     return SGOrderPage(@"Lyrics sources", items, ^NSArray<NSString *> *{ return SGLyricsOrder(); },
                        ^(NSArray<NSString *> *order) { SGLyricsSetOrder(order); },
-                       @"Asked top to bottom until one has word timing. Sources get only the track, never "
+                       @"Tried in turn until one times each word. They get only the song, never "
                         "your account.");
 }

@@ -42,10 +42,6 @@
     return 1;
 }
 
-- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
-    return CGFLOAT_MIN;
-}
-
 - (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
     return CGFLOAT_MIN;
 }

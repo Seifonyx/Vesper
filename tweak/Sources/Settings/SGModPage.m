@@ -166,10 +166,6 @@ SGModRow *SGPageRow(NSString *title, UIViewController *(^page)(void)) {
     return (NSInteger)_choices.count;
 }
 
-- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
-    return CGFLOAT_MIN;
-}
-
 - (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
     return CGFLOAT_MIN;
 }

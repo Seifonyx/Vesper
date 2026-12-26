@@ -100,6 +100,26 @@ static const CGFloat kTitleRoom = 46, kTitleHeight = 40;
     SGRestartBarPageDisappeared(self);
 }
 
+// The gaps of a page that says nothing else: small over the first card, the same between the rest, none under them. The
+// two view methods have to be there: without them a table takes no notice of a height and leaves a gap of its own,
+// which made the pages built by hand looser than the rest (the page tour of 26 December).
+- (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
+    return nil;
+}
+
+- (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {
+    return nil;
+}
+
+- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
+    if (table.style == UITableViewStylePlain) return CGFLOAT_MIN;
+    return section ? SGSectionGap : SGFirstSectionGap;
+}
+
+- (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
+    return CGFLOAT_MIN;
+}
+
 - (NSString *)spt_pageIdentifier {
     return @"spotifyglass";
 }
