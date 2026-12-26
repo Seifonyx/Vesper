@@ -1,5 +1,5 @@
 #import <Foundation/Foundation.h>
-@class SGModSection;
+@class SGModSection, UIViewController;
 
 #define SGKeyJamControls @"spotifyglass.jam.controls"
 #define SGKeyJamAccountIdentity @"spotifyglass.jam.accountIdentity"

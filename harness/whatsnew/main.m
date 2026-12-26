@@ -22,6 +22,11 @@ static void eachView(UIView *view, void (^fn)(UIView *)) {
     for (UIView *sub in view.subviews) eachView(sub, fn);
 }
 
+static BOOL inButton(UIView *view) {
+    for (UIView *up = view.superview; up; up = up.superview) if ([up isKindOfClass:UIButton.class]) return YES;
+    return NO;
+}
+
 static NSString *const kNotes = @"## Fixed\n- The queue kept its old look\n## New\n- Vesper's home screen widget\n- A report button\n"
                                 @"## Improved\n- Times keep still as they tick\n- Search finds colour and color\n";
 
@@ -56,7 +61,7 @@ __attribute__((constructor(101))) static void harnessDefaults(void) {
         __block UIImageView *art = nil;
         __block UIButton *done = nil;
         eachView(view, ^(UIView *v) {
-            if ([v isKindOfClass:UILabel.class] && ((UILabel *)v).text.length && ![v.superview isKindOfClass:UIButton.class]) [labels addObject:(UILabel *)v];
+            if ([v isKindOfClass:UILabel.class] && ((UILabel *)v).text.length && !inButton(v)) [labels addObject:(UILabel *)v];
             if (!art && [v isKindOfClass:UIImageView.class] && ((UIImageView *)v).image.size.height > 30) art = (UIImageView *)v;
             if ([v isKindOfClass:UIButton.class] && [[(UIButton *)v titleForState:UIControlStateNormal] isEqualToString:@"Continue"]) done = (UIButton *)v;
         });

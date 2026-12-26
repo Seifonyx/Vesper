@@ -68,7 +68,7 @@ static void after(double seconds, dispatch_block_t block) {
 - (void)checkPage {
     UITableView *table = _page.tableView;
     UITableViewCell *taps = cellWith(table, @"Double-tap left and right");
-    UITableViewCell *head = cellWith(table, @"AirPods gestures");
+    UITableViewCell *head = cellWith(table, @"Nod and shake");
     NSIndexPath *tapsAt = taps ? [table indexPathForCell:taps] : nil, *headAt = head ? [table indexPathForCell:head] : nil;
     BOOL said = taps && hasText(taps, @"Left for the song before, right for the next");
     check(tapsAt && tapsAt.section == 0 && tapsAt.row == 0 && said,

@@ -23,7 +23,7 @@ sed -i '' 's/^TARGET := .*/TARGET := simulator:clang:latest:16.0/' "$SIMTREE/twe
 printf '\nspotifyglass_CFLAGS += -Wno-error\nspotifyglass_SWIFTFLAGS += -suppress-warnings\nTARGET_CODESIGN :=\n' >> "$SIMTREE/tweak/Makefile"
 grep -q '^TARGET := simulator' "$SIMTREE/tweak/Makefile" || { echo "error: the copy's Makefile names no simulator" >&2; exit 1; }
 from=$(date +%s)
-env -u MAKELEVEL gmake -C "$SIMTREE/tweak" SG_AUDIO_PLATFORM=sim spotifyglass_USE_SUBSTRATE=0 FINALPACKAGE=1 > "$OUT/tweak-sim.log" 2>&1 || {
+env -u MAKELEVEL gmake -k -C "$SIMTREE/tweak" SG_AUDIO_PLATFORM=sim spotifyglass_USE_SUBSTRATE=0 FINALPACKAGE=1 > "$OUT/tweak-sim.log" 2>&1 || {
     grep -E "error|Error" "$OUT/tweak-sim.log" | head -40 >&2
     tail -30 "$OUT/tweak-sim.log" >&2
     echo "error: Vesper did not build for the simulator" >&2

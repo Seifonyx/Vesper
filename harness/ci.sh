@@ -76,7 +76,7 @@ if [ "$TESTS" = yes ] && [ $SWEEP = yes ]; then
 fi
 
 rm -f "$ROOT/build.secs"
-( from=$(date +%s); cd "$ROOT" && env -u MAKELEVEL gmake -C tweak FINALPACKAGE=1 && env -u MAKELEVEL gmake -C taurus-fixes FINALPACKAGE=1
+( from=$(date +%s); cd "$ROOT" && env -u MAKELEVEL gmake -k -C tweak FINALPACKAGE=1 && env -u MAKELEVEL gmake -C taurus-fixes FINALPACKAGE=1
   made=$?; echo $(( $(date +%s) - from )) > "$ROOT/build.secs"; exit $made ) \
     > "$ROOT/build.log" 2>&1 &
 build=$!
@@ -108,7 +108,7 @@ echo "::group::build log"
 cat "$ROOT/build.log"
 echo "::endgroup::"
 if [ $built -ne 0 ]; then
-    grep -E "error:" "$ROOT/build.log" | head -20
+    grep -E "error:" "$ROOT/build.log" | sort -u | head -120
     echo "::error::the build failed"
     status=1
 fi

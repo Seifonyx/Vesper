@@ -99,10 +99,11 @@ typedef NS_ENUM(NSInteger, SGArtistSection) {
             SGFillCell(cell, @"Block from what's playing…", nil, nil, @"person.crop.circle.badge.xmark");
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             break;
-        default:
+        default: {
             NSDictionary *artist = _blocked[(NSUInteger)path.row];
             SGFillCell(cell, artist[SGArtistName], artist[SGArtistURI], nil, nil);
             break;
+        }
     }
     return cell;
 }
