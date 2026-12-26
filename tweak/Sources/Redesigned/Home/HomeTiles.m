@@ -6,7 +6,8 @@
 // leading end. The cover gives the tile no colour of its own: tinted from the covers, Home came out a patchwork of reds
 // and browns that was not Vesper's.
 // How far the cover sits in from the tile's top, bottom and leading edges, and its corners there.
-static const CGFloat kInset = 4, kCoverRadius = 8, kTileRadius = 12;
+static const CGFloat kInset = 4, kCoverRadius = 8;
+const CGFloat SGRHomeTileRadius = 12;
 // The original look, when the Home page switch is off.
 static const CGFloat kPlainInset = 5, kPlainCoverRadius = 4;
 
@@ -60,7 +61,7 @@ static UIView *surfaceIn(UIView *tile, UIView *fill) {
     if (![surface.backgroundColor isEqual:color]) surface.backgroundColor = color;
     if (!SGRHomeGlassStyle()) return surface;
     CALayer *layer = surface.layer;
-    CGFloat radius = MIN(kTileRadius, tile.bounds.size.height / 2);
+    CGFloat radius = MIN(SGRHomeTileRadius, tile.bounds.size.height / 2);
     if (layer.cornerRadius != radius) layer.cornerRadius = radius;
     if (layer.cornerCurve != kCACornerCurveContinuous) layer.cornerCurve = kCACornerCurveContinuous;
     layer.masksToBounds = YES;

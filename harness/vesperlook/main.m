@@ -56,6 +56,9 @@ static UIImage *solid(UIColor *color) {
 static UIView *makeTile(CGRect frame, UIColor *cover, NSString *name) {
     UIView *tile = [[UIView alloc] initWithFrame:frame];
     tile.accessibilityIdentifier = @"Shortcut.Card.Home";
+    tile.layer.cornerRadius = SGRHomeTileRadius;   // HomeCards.x's, on the button Spotify clips
+    tile.layer.cornerCurve = kCACornerCurveContinuous;
+    tile.clipsToBounds = YES;
     UIView *fill = [[UIView alloc] initWithFrame:tile.bounds];
     fill.backgroundColor = [UIColor colorWithWhite:0.16 alpha:1];
     [tile addSubview:fill];

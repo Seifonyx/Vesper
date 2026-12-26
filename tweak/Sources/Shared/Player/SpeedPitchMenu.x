@@ -375,6 +375,14 @@ static CGFloat panelHeight(BOOL cards) {
     for (UILabel *name in @[_boostName, _reverbName, _speedName, _followName, _pitchName, _effectsName, _fadePauseName]) name.textColor = primary();
     // What is set is light blue, up to the thumb; before, both sides of a slider were the same grey.
     for (UISlider *slider in @[_boost, _reverb, _speed, _pitch]) slider.minimumTrackTintColor = SGStarlight();
+    // These start at nothing: a tick at the start would only be a mark on the light blue.
+    for (UISlider *slider in @[_boost, _reverb]) {
+        UIView *tick = slider.subviews.firstObject;
+        if (tick.class == UIView.class && !tick.subviews.count) tick.hidden = YES;
+    }
+    for (UIButton *value in @[_boostValue, _reverbValue, _speedValue, _pitchValue]) {
+        for (NSNumber *state in @[@(UIControlStateNormal), @(UIControlStateDisabled)]) [value setTitleColor:secondary() forState:state.unsignedIntegerValue];
+    }
     for (UISwitch *toggle in @[_follow, _fadePause]) toggle.onTintColor = SGStarlight();
     for (UIButton *preset in _presets) {
         [preset setTitleColor:SGOnStarlight() forState:UIControlStateSelected];

@@ -23,6 +23,8 @@ BOOL SGRHomeSectionCollapsed(UIView *cell);
 // Styles a shortcut tile (id=Shortcut.Card.Home) and keeps its picture in step with its cover (HomeTiles.m).
 void SGRHomeStyleTile(UIView *tile);
 // A Home tile's surface: Vesper's graphite, or the original lifted black with the Home page switch off.
+// 12, a shortcut's corner: its surface's (HomeTiles.m) and the button's that clips it (HomeCards.x).
+extern const CGFloat SGRHomeTileRadius;
 UIColor *SGRHomeTileColor(void);
 // Whether the tile was last seen as the one playing (Spotify's coloured name), and so has Vesper's navy edge.
 BOOL SGRHomeTilePlaying(UIView *tile);

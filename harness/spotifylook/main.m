@@ -191,11 +191,11 @@ static void setName(UIView *marquee, NSString *name) {
 
 - (void)player:(UIView *)page {
     NSMutableArray *wrong = [NSMutableArray array], *said = [NSMutableArray array];
-    CGFloat y = 590;
+    CGFloat y = 570;
     UIView *last = nil;
-    for (NSString *name in @[@"Mad bout that", @"We Are The People - southstar Remix (Extended)", @"WWW.MMM", @"illicit little", @"\u0623\u0646\u062A \u0639\u0645\u0631\u064A"]) {
+    for (NSString *name in @[@"Mad bout that", @"We Are The People - southstar Remix (Extended)", @"WWW.MMM", @"illicit little", @"Lil Tjay: ill", @"1:11", @"\u0623\u0646\u062A \u0639\u0645\u0631\u064A"]) {
         UIView *marquee = makeMarquee(page, y, name);
-        y += 38;
+        y += 34;
         setName(marquee, name);
         UILabel *label = marquee.subviews.firstObject;
         CGRect frame = label.frame, around = marquee.frame;
@@ -218,6 +218,7 @@ static void setName(UIView *marquee, NSString *name) {
     BOOL again = SGRPlayerTitleDress(last);
     if (!again || !serif(((UILabel *)last.subviews.firstObject).font)) [wrong addObject:@"the next song's name not in the serif"];
     check(@"the next song", wrong, [((UILabel *)last.subviews.firstObject) font].fontName);
+    NSLog(@"[harness] keep the screenshot");
     NSLog(@"[harness] spotifylook checks: %lu of %lu right -- %@", (unsigned long)(checks - failures), (unsigned long)checks, failures ? @"FAIL" : @"PASS");
 }
 

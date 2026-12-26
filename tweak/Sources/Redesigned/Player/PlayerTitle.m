@@ -18,8 +18,14 @@ static BOOL dress(UILabel *label) {
     if (!theirs || !text.length || [theirs isEqual:objc_getAssociatedObject(label, &kDressedKey)]) return NO;
     UIFont *ours = [SGRDisplayFont(UIFontTextStyleTitle2, UIFontWeightHeavy, nil) fontWithSize:theirs.pointSize];
     CGFloat had = widthIn(text, theirs), wants = widthIn(text, ours);
-    // A hair under the room there is, so rounding never ends a name in "…".
-    if (wants > had && had > 0) ours = [ours fontWithSize:floor(theirs.pointSize * had / wants * 10) / 10];
+    // Measured again at each size: New York draws wider letters as it gets smaller, so the first guess can be over by a
+    // fraction of a point, and a name over its room ends in "…".
+    CGFloat size = theirs.pointSize;
+    for (int tries = 0; wants > had && had > 0 && tries < 6; tries++) {
+        size = MIN(size - 0.1, floor(size * had / wants * 10) / 10);
+        ours = [ours fontWithSize:size];
+        wants = widthIn(text, ours);
+    }
     label.font = ours;
     objc_setAssociatedObject(label, &kDressedKey, label.font, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     static dispatch_once_t once;
