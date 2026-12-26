@@ -2,6 +2,7 @@
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
+#import "Settings/SGSheetStyle.h"
 #import "Shared/AudioEffects/AudioEffects.h"
 #import "Shared/AudioEffects/AudioEffectsPage.h"
 #import "Shared/AudioEffects/SGSongSound.h"
@@ -17,6 +18,9 @@ static const CGFloat kRowHeight = 56, kSliderBlockHeight = 72, kFollowHeight = 4
 // A group's name over its controls: Loudness, Speed and pitch, This song.
 static const CGFloat kCaptionHeight = 30;
 static const CGFloat kSideMargin = 16, kGrid = 8;
+// The redesign's page of it: each group on a card, with this much over its first control and under its last, and a
+// group's name as far in from the card's edge as the menu's own (SGRPlayerMenu.m).
+static const CGFloat kCardPad = 4, kCaptionInset = 6;
 static const NSTimeInterval kOpenDuration = 0.45;
 
 static UIColor *primary(void) {
@@ -71,7 +75,7 @@ NSNotificationName const SGSpeedPitchChangedNotification = @"SGSpeedPitchChanged
 @interface SGSpeedPitchView : UIView
 @property (nonatomic, weak) UITableView *table;
 @property (nonatomic) BOOL inFooter;
-// The sliders alone: no row, the panel at the top and always open.
+// The sliders alone: no row, the panel at the top and always open, its groups on cards with the menu's own look.
 @property (nonatomic) BOOL panelOnly;
 - (CGFloat)desiredHeight;
 - (UIView *)accessoryView;
@@ -87,7 +91,8 @@ NSNotificationName const SGSpeedPitchChangedNotification = @"SGSpeedPitchChanged
     UIControl *_effectsRow;   // Equalizer and effects: Audio Lab for this song
     UILabel *_effectsName, *_effectsValue;
     UIImageView *_effectsChevron;
-    NSArray<UILabel *> *_captions;   // Loudness, Speed and pitch, This song
+    NSArray<UILabel *> *_captions;   // Loudness, Speed and pitch, More
+    NSArray<UIView *> *_cards, *_lines;   // panelOnly: a card a group, and the lines between a card's controls
     UIButton *_speedValue, *_pitchValue, *_reverbValue, *_boostValue;
     UISlider *_speed, *_pitch, *_reverb, *_boost;
     UISwitch *_follow, *_fadePause;
@@ -336,14 +341,54 @@ static void placeTick(UISlider *slider) {
 }
 
 // The sliders' part, in groups: the presets; Loudness (Boost, Reverb); Speed and pitch (speed, the switch, and pitch
-// unless it follows speed); This song (keep, fade on pause).
-static CGFloat panelHeight(void) {
+// unless it follows speed); More (the song's effects, fade on pause).
+static CGFloat panelHeight(BOOL cards) {
     return kPresetHeight + kCaptionHeight * 3 + kSliderBlockHeight * 3 + kFollowHeight * 3 +
-           (SGPlayerPitchFollowsSpeed() ? 0 : kSliderBlockHeight) + kPanelBottom;
+           (SGPlayerPitchFollowsSpeed() ? 0 : kSliderBlockHeight) + (cards ? kCardPad * 6 : kPanelBottom);
+}
+
+- (void)setPanelOnly:(BOOL)panelOnly {
+    _panelOnly = panelOnly;
+    if (!panelOnly || _cards) return;
+    NSMutableArray<UIView *> *cards = [NSMutableArray array], *lines = [NSMutableArray array];
+    for (NSUInteger i = 0; i < _captions.count; i++) {
+        UIView *card = [UIView new];
+        card.backgroundColor = [UIColor colorWithWhite:1 alpha:0.07];
+        card.layer.cornerRadius = SGCornerCard;
+        card.layer.cornerCurve = kCACornerCurveContinuous;
+        card.accessibilityIdentifier = @"vesper.sound.card";
+        [cards addObject:card];
+    }
+    for (int i = 0; i < 4; i++) {
+        UIView *line = [UIView new];
+        line.backgroundColor = [UIColor colorWithWhite:1 alpha:0.1];
+        line.accessibilityIdentifier = @"vesper.sound.line";
+        [lines addObject:line];
+    }
+    for (UIView *view in [cards arrayByAddingObjectsFromArray:lines]) {
+        view.userInteractionEnabled = NO;
+        [_panel insertSubview:view atIndex:0];
+    }
+    for (UIView *line in lines) [_panel insertSubview:line aboveSubview:cards.firstObject];
+    _cards = cards;
+    _lines = lines;
+    for (UILabel *name in @[_boostName, _reverbName, _speedName, _followName, _pitchName, _effectsName, _fadePauseName]) name.textColor = primary();
+    // What is set is light blue, up to the thumb; before, both sides of a slider were the same grey.
+    for (UISlider *slider in @[_boost, _reverb, _speed, _pitch]) slider.minimumTrackTintColor = SGStarlight();
+    for (UISwitch *toggle in @[_follow, _fadePause]) toggle.onTintColor = SGStarlight();
+    for (UIButton *preset in _presets) {
+        [preset setTitleColor:SGOnStarlight() forState:UIControlStateSelected];
+        [preset setTitleColor:[SGOnStarlight() colorWithAlphaComponent:0.5] forState:UIControlStateSelected | UIControlStateHighlighted];
+    }
+    // The first of its card: pressed, it lights up inside the card's corners.
+    _effectsRow.layer.cornerRadius = SGCornerCard;
+    _effectsRow.layer.cornerCurve = kCACornerCurveContinuous;
+    _effectsRow.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
+    SGLog(@"sound panel: its three groups on cards of their own, chosen in starlight");
 }
 
 + (CGFloat)heightOpen:(BOOL)open {
-    return kRowHeight + (open ? panelHeight() : 0);
+    return kRowHeight + (open ? panelHeight(NO) : 0);
 }
 
 - (CGFloat)desiredHeight {
@@ -384,17 +429,18 @@ static CGFloat panelHeight(void) {
     _row.hidden = self.panelOnly;
     // Pitch stays laid out under the switch when it folds away, so it fades where it was rather than moving.
     _panel.frame = CGRectMake(0, self.panelOnly ? 0 : kRowHeight, width,
-                              kPresetHeight + kCaptionHeight * 3 + kSliderBlockHeight * 4 + kFollowHeight * 3 + kPanelBottom);
+                              kPresetHeight + kCaptionHeight * 3 + kSliderBlockHeight * 4 + kFollowHeight * 3 + kCardPad * 6 + kPanelBottom);
     // The presets share the width as their names do, capsules of 34 points: each gets its name's width and an equal
     // share of what is left, so "Slowed + reverb" is whole (on 12 December, at equal widths, it read "Slowe...reverb").
-    CGFloat gap = kGrid, room = width - 2 * side - gap * (_presets.count - 1), names = 0;
+    CGFloat edge = _cards ? 0 : side;
+    CGFloat gap = kGrid, room = width - 2 * edge - gap * (_presets.count - 1), names = 0;
     NSMutableArray<NSNumber *> *natural = [NSMutableArray array];
     for (UIButton *preset in _presets) {
         CGFloat need = ceil([[preset titleForState:UIControlStateNormal] sizeWithAttributes:@{NSFontAttributeName: preset.titleLabel.font}].width) + 20;
         [natural addObject:@(need)];
         names += need;
     }
-    CGFloat spare = (room - names) / MAX(1, _presets.count), x = side;
+    CGFloat spare = (room - names) / MAX(1, _presets.count), x = edge;
     for (NSUInteger i = 0; i < _presets.count; i++) {
         // Short of room, each is shrunk in step and its words shrink to fit (minimumScaleFactor).
         CGFloat presetWidth = floor(spare >= 0 ? natural[i].doubleValue + spare : natural[i].doubleValue * room / MAX(1, names));
@@ -403,11 +449,25 @@ static CGFloat panelHeight(void) {
         _presets[i].titleLabel.lineBreakMode = NSLineBreakByClipping;
         x += presetWidth + gap;
     }
-    CGFloat y = kPresetHeight;
+    CGFloat y = kPresetHeight, hairline = 1 / MAX(self.traitCollection.displayScale, 1);
     BOOL follows = SGPlayerPitchFollowsSpeed();
+    NSUInteger card = 0, drawn = 0, inCard = 0;
+    CGFloat cardTop = 0;
+    // A card is closed at the next group's name, and the last one after the last control.
+    void (^closeCard)(NSUInteger, CGFloat, CGFloat) = ^(NSUInteger i, CGFloat top, CGFloat bottom) {
+        if (i < self->_cards.count) self->_cards[i].frame = CGRectMake(0, top, width, bottom - top);
+    };
     for (NSArray<UIView *> *line in @[@[_captions[0]], @[_boostName, _boostValue, _boost], @[_reverbName, _reverbValue, _reverb],
                                       @[_captions[1]], @[_speedName, _speedValue, _speed], @[_followName, _follow], @[_pitchName, _pitchValue, _pitch],
                                       @[_captions[2]], @[_effectsRow, _effectsRow], @[_fadePauseName, _fadePause]]) {
+        if (_cards && line.count > 1) {
+            BOOL folded = line[0] == _pitchName && follows;
+            if (inCard++ && drawn < _lines.count) {
+                UIView *between = _lines[drawn++];
+                between.frame = CGRectMake(side, y, width - side, hairline);
+                between.alpha = folded ? 0 : 1;
+            }
+        }
         if (line[0] == _effectsRow) {
             _effectsRow.frame = CGRectMake(0, y, width, kFollowHeight);
             _effectsChevron.frame = CGRectMake(width - side - 20, (kFollowHeight - 20) / 2, 20, 20);
@@ -419,8 +479,18 @@ static CGFloat panelHeight(void) {
             continue;
         }
         if (line.count == 1) {
-            line[0].frame = CGRectMake(side, y + 8, width - 2 * side, kCaptionHeight - 8);
+            if (_cards && line[0] != _captions[0]) {
+                y += kCardPad;
+                closeCard(card++, cardTop, y);
+            }
+            CGFloat inset = _cards ? kCaptionInset : side;
+            line[0].frame = CGRectMake(inset, y + 8, width - 2 * inset, kCaptionHeight - 8);
             y += kCaptionHeight;
+            if (_cards) {
+                cardTop = y;
+                y += kCardPad;
+                inCard = 0;
+            }
             continue;
         }
         if (line.count == 2) {
@@ -439,6 +509,7 @@ static CGFloat panelHeight(void) {
         if (line[2] == _pitch && follows) continue;
         y += kSliderBlockHeight;
     }
+    closeCard(card, cardTop, y + kCardPad);
     if (self.accessoryView) {
         self.accessoryView.frame = CGRectMake(0, self.bounds.size.height - kRowHeight, width, kRowHeight);
         [self.accessoryView setNeedsLayout];
@@ -541,7 +612,7 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
     SGSoundPreset current = SGCurrentSoundPreset();
     for (UIButton *button in _presets) {
         BOOL chosen = button.tag == current;
-        button.backgroundColor = [UIColor colorWithWhite:1 alpha:chosen ? 0.24 : 0.08];
+        button.backgroundColor = chosen && _cards ? SGStarlight() : [UIColor colorWithWhite:1 alpha:chosen ? 0.24 : 0.08];
         button.selected = chosen;
         button.enabled = speedAllowed;
         button.alpha = speedAllowed ? 1 : 0.4;
@@ -755,7 +826,7 @@ static NSString *summaryText(float speed, BOOL speedShown, float pitch, BOOL fol
 #pragma mark - the sliders for a menu of a look's own
 
 CGFloat SGSpeedPitchPanelHeight(void) {
-    return panelHeight();
+    return panelHeight(YES);
 }
 
 UIView *SGSpeedPitchPanelMake(void) {

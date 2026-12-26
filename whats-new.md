@@ -6,6 +6,16 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.63.0.9
+### Improved
+- Home, the player, the song menu and Your Library now match Vesper's own pages: song names, shelf names and menu titles are in Vesper's lettering.
+- Home: shortcuts and the listening card lose their faint outline, so the only outline is on what's playing.
+- Sound, inside the song menu: each group is on its own card, and what you picked is light blue.
+- Your Library: folders and Local Files have matching pictures, and the thin lines between rows are gone.
+- "Import Local Canvas" in the song menu is now "Add your own video".
+### Fixed
+- The Device logs page has a back button.
+
 ## 0.63.0.8
 ### New
 - Vesper's settings are nine places instead of a long list: Sound, Player, Lyrics, Screens, Lock Screen, Your music, Listen together, Privacy & ads and About Vesper. Everything that was there still is; labs and flags are inside About Vesper.

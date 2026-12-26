@@ -104,7 +104,7 @@ static NSArray<NSString *> *backgroundNotes(void) {
     // The card reads as one image; the words glide as the player's own do.
     _title = [SGMarqueeLabel new];
     _title.textColor = SGRPrimary();
-    _title.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    _title.font = [SGRDisplayFont(UIFontTextStyleHeadline, UIFontWeightHeavy, nil) fontWithSize:17];   // as the player's
     _title.isAccessibilityElement = NO;
     [self addSubview:_title];
     _artist = [SGMarqueeLabel new];

@@ -484,7 +484,7 @@ static void dump(UIView *view, int depth, NSMutableString *out) {
         after(3, ^{ tap(window, @"Canvas Lyrics"); });
         after(4, ^{ report(window, @"after Canvas Lyrics"); });
     } else if (argument(@"background")) {
-        after(3, ^{ tap(window, @"Background Style"); });
+        after(3, ^{ tap(window, @"Background"); });
         after(4, ^{ tap(window, @"Visualiser"); });
         after(5, ^{ report(window, @"after Background Style"); });
     } else if (argument(@"pending")) {

@@ -459,7 +459,7 @@ static UILabel *timeLabel(void) {
 }
 
 - (void)applyFonts {
-    _title.font = SGRFont(UIFontTextStyleTitle3, UIFontWeightBold, UIContentSizeCategoryExtraExtraExtraLarge);
+    _title.font = SGRDisplayFont(UIFontTextStyleTitle3, UIFontWeightHeavy, UIContentSizeCategoryExtraExtraExtraLarge);
     _artist.font = SGRFont(UIFontTextStyleCallout, UIFontWeightRegular, UIContentSizeCategoryExtraExtraExtraLarge);
     _attribution.font = SGRFont(UIFontTextStyleFootnote, UIFontWeightMedium, UIContentSizeCategoryExtraExtraExtraLarge);
 }

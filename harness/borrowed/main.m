@@ -28,6 +28,7 @@
 #import "LyricsFill.h"
 #import "LyricsLook.h"
 #import "Redesigned/Kit/SGRTokens.h"
+#import "Settings/SGSheetStyle.h"
 #import "Shared/LastFM/LastFM.h"
 #import "Diagnostics/SGBlackBox.h"
 #import "Diagnostics/SGStutterLog.h"
@@ -180,6 +181,54 @@ static CGFloat alphaOf(UIColor *color) {
 
 #pragma mark presets
 
+// The Sound page as approved on 26 December 2026: a card for each group with its name above it, the presets above them
+// all, the chosen one and the filled part of a slider light blue, names white, lines between a card's controls.
+- (void)checkCards {
+    [_panel setNeedsLayout];
+    [_panel layoutIfNeeded];
+    NSMutableArray<UIView *> *all = [NSMutableArray array], *cards = [NSMutableArray array], *lines = [NSMutableArray array];
+    collect(_panel, UIView.class, all);
+    for (UIView *view in all) {
+        if ([view.accessibilityIdentifier isEqualToString:@"vesper.sound.card"]) [cards addObject:view];
+        if ([view.accessibilityIdentifier isEqualToString:@"vesper.sound.line"] && view.alpha == 1) [lines addObject:view];
+    }
+    [cards sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) { return CGRectGetMinY(a.frame) < CGRectGetMinY(b.frame) ? NSOrderedAscending : NSOrderedDescending; }];
+    NSMutableArray<NSString *> *wrong = [NSMutableArray array];
+    if (cards.count != 3) [wrong addObject:@"not three cards"];
+    CGRect (^at)(UIView *) = ^CGRect(UIView *view) { return [view convertRect:view.bounds toView:self->_panel]; };
+    NSArray<NSArray<NSString *> *> *inside = @[@[@"Loudness", @"Boost", @"Reverb"], @[@"Speed and pitch", @"Speed", @"Pitch follows speed"],
+                                               @[@"More", @"Equaliser and effects", @"Fade on pause"]];
+    NSUInteger index = 0;
+    for (UIView *card in cards) {
+        CGRect frame = at(card);
+        if (card.layer.cornerRadius != 18 || frame.origin.x != 0 || frame.size.width != _panel.bounds.size.width) [wrong addObject:@"a card's corner or width"];
+        NSArray<NSString *> *names = index < inside.count ? inside[index++] : @[];
+        for (NSUInteger i = 0; i < names.count; i++) {
+            UILabel *label = nil;
+            for (UIView *view in all) if ([view isKindOfClass:UILabel.class] && [((UILabel *)view).text isEqualToString:names[i]]) label = (UILabel *)view;
+            BOOL within = label && CGRectContainsRect(CGRectInset(frame, -0.5, -0.5), at(label));
+            // The group's name is above its card; its controls are on it, their names white.
+            if (i == 0 ? within || CGRectGetMaxY(at(label)) > CGRectGetMinY(frame) + 0.5 : !within) [wrong addObject:[names[i] stringByAppendingString:@" out of place"]];
+            if (i > 0 && ![label.textColor isEqual:UIColor.whiteColor]) [wrong addObject:[names[i] stringByAppendingString:@" not white"]];
+        }
+        for (UIView *view in all) {
+            if (![view isKindOfClass:UIControl.class] || view.hidden || view.alpha < 0.05 || [view isKindOfClass:UIButton.class]) continue;
+            CGRect control = at(view);
+            if (CGRectIntersectsRect(control, frame) && !CGRectContainsRect(CGRectInset(frame, -0.5, -0.5), control)) [wrong addObject:[NSString stringWithFormat:@"%@ over a card's edge", view.accessibilityLabel]];
+        }
+    }
+    if (lines.count != 3) [wrong addObject:[NSString stringWithFormat:@"%lu lines, want 3", (unsigned long)lines.count]];
+    if (CGRectGetMaxY(at(cards.lastObject)) > SGSpeedPitchPanelHeight() + 0.5) [wrong addObject:@"the last card under the page's end"];
+    UIButton *slowed = buttonTitled(_panel, @"Slowed + reverb");
+    if (![slowed.backgroundColor isEqual:SGStarlight()] || ![[slowed titleColorForState:UIControlStateSelected] isEqual:SGOnStarlight()]) [wrong addObject:@"the chosen preset not light blue"];
+    NSMutableArray<UISlider *> *sliders = [NSMutableArray array];
+    collect(_panel, UISlider.class, sliders);
+    for (UISlider *slider in sliders) if (![slider.minimumTrackTintColor isEqual:SGStarlight()]) [wrong addObject:[slider.accessibilityLabel stringByAppendingString:@" not filled light blue"]];
+    check(@"the Sound page's cards", !wrong.count, wrong.count ? [wrong componentsJoinedByString:@"; "]
+          : [NSString stringWithFormat:@"%lu cards, %lu lines, last ends at %.0f of %.0f", (unsigned long)cards.count, (unsigned long)lines.count,
+             CGRectGetMaxY(at(cards.lastObject)), SGSpeedPitchPanelHeight()]);
+}
+
 - (void)checkPresets {
     [_panel layoutIfNeeded];
     UIButton *normal = buttonTitled(_panel, @"Normal"), *slowed = buttonTitled(_panel, @"Slowed + reverb"),
@@ -202,9 +251,12 @@ static CGFloat alphaOf(UIColor *color) {
     check(@"Slowed + reverb", slowRight, [NSString stringWithFormat:@"speed %.2f, follows %d, reverb %.0f, lit %d, summary %@",
           HarnessSpeed, HarnessFollows, HarnessReverb, slowed.selected, SGSpeedPitchSummary()]);
     // Pitch folds away while it follows speed, so the panel is a slider shorter.
-    // In groups (the presets; Loudness: Boost, Reverb; Speed and pitch; This song), each group's name 30 pt.
-    check(@"panel height follows", fabs(SGSpeedPitchPanelHeight() - (48 + 30 * 3 + 72 * 3 + 44 * 3 + 12)) < 0.5,
+    // In groups (the presets; Loudness: Boost, Reverb; Speed and pitch; More), each group's name 30 pt, each on a card
+    // with 4 pt over and under its controls.
+    check(@"panel height follows", fabs(SGSpeedPitchPanelHeight() - (48 + 30 * 3 + 72 * 3 + 44 * 3 + 4 * 6)) < 0.5,
           [NSString stringWithFormat:@"%.0f pt", SGSpeedPitchPanelHeight()]);
+
+    [self checkCards];
 
     // Boost is in the panel, first under Loudness: dragged to +6 dB it is kept, and the row's summary says so.
     UISlider *boost = nil;
@@ -572,9 +624,11 @@ static SGPlay *played(int64_t end, int64_t minutes) {
     BOOL todayLit = [_listening.bars[3].backgroundColor isEqual:SGRAccent()] && ![_listening.bars[2].backgroundColor isEqual:SGRAccent()];
     BOOL sameFoot = fabs(CGRectGetMaxY(_listening.bars[0].frame) - CGRectGetMaxY(_listening.bars[6].frame)) < 0.5;
     CGFloat clearance = CGRectGetMinY(_listening.bars[2].frame) - CGRectGetMaxY(_listening.compared.frame);
-    check(@"the listening card", [_listening.total.text isEqualToString:@"1 h 45 min"] && wednesday == 56 && monday == 28 && thursday == 14 &&
+    BOOL lettered = [_listening.total.font.fontName.lowercaseString containsString:@"newyork"] && _listening.layer.borderWidth == 0 &&
+                    _listening.layer.cornerRadius == 18 && ceil(_listening.total.font.lineHeight) <= _listening.total.bounds.size.height;
+    check(@"the listening card", lettered && [_listening.total.text isEqualToString:@"1 h 45 min"] && wednesday == 56 && monday == 28 && thursday == 14 &&
               sunday == 3 && todayLit && sameFoot && clearance >= 8 && [_listening.days[0].text isEqualToString:@"M"] && [_listening.days[6].text isEqualToString:@"S"],
-          [NSString stringWithFormat:@"bars Mon %.0f Wed %.0f Thu %.0f Sun %.0f pt, %.0f pt under the words, today lit %d, days %@ to %@", monday, wednesday, thursday,
+          [NSString stringWithFormat:@"%@ %.0f pt with no edge %d; bars Mon %.0f Wed %.0f Thu %.0f Sun %.0f pt, %.0f pt under the words, today lit %d, days %@ to %@", _listening.total.font.fontName, _listening.total.font.pointSize, lettered, monday, wednesday, thursday,
            sunday, clearance, todayLit, _listening.days[0].text, _listening.days[6].text]);
 }
 

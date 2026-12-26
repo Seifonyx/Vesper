@@ -14,7 +14,7 @@ static const CGFloat kCover = 50, kCoverCorner = 9, kHeaderBottom = 10;
 // The big buttons.
 static const CGFloat kTileHeight = 62, kTileGap = 8;
 // Groups and their rows.
-static const CGFloat kGroupCorner = 16, kGroupGap = 8, kGroupTitleHeight = 24, kRowHeight = 46;
+static const CGFloat kGroupCorner = 18, kGroupGap = 8, kGroupTitleHeight = 24, kRowHeight = 46;
 static const CGFloat kRowLead = 14, kGlyphBox = 22, kTextAfterGlyph = 12, kRowTrail = 14, kChevronBox = 14;
 // A page's own top bar: its back button and its name.
 static const CGFloat kNavHeight = 46, kBackSide = 34;
@@ -34,6 +34,12 @@ static UIFont *rowFont(void) {
 
 static UIFont *valueFont(void) {
     return SGRFont(UIFontTextStyleSubheadline, UIFontWeightRegular, UIContentSizeCategoryExtraLarge);
+}
+
+// The song's name at the top and a page's, in Vesper's lettering, as every pop-up's title is.
+static UIFont *titleFont(void) {
+    UIFont *font = SGRDisplayFont(UIFontTextStyleHeadline, UIFontWeightHeavy, UIContentSizeCategoryExtraLarge);
+    return [font fontWithSize:font.pointSize + 4];
 }
 
 static UIFont *groupTitleFont(void) {
@@ -537,8 +543,9 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     }
     if (section.title.length) [page addBlock:[self groupTitle:section.title] height:kGroupTitleHeight];
     UIView *group = [UIView new];
-    group.backgroundColor = groupFill();
-    group.layer.cornerRadius = kGroupCorner;
+    BOOL ownCards = section.items.count == 1 && section.items.firstObject.ownCards;
+    group.backgroundColor = ownCards ? UIColor.clearColor : groupFill();
+    group.layer.cornerRadius = ownCards ? 0 : kGroupCorner;
     group.layer.cornerCurve = kCACornerCurveContinuous;
     group.clipsToBounds = YES;
     UIView *previous = nil;
@@ -591,7 +598,7 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     CGFloat inner = self.width - 2 * kPad;
     UILabel *title = [UILabel new];
     title.text = _headerTitle;
-    title.font = SGRFont(UIFontTextStyleHeadline, UIFontWeightSemibold, UIContentSizeCategoryExtraLarge);
+    title.font = titleFont();
     title.textColor = SGRPrimary();
     UILabel *subtitle = [UILabel new];
     subtitle.text = _headerSubtitle;
@@ -625,7 +632,7 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
         [back addTarget:self action:@selector(closePage) forControlEvents:UIControlEventTouchUpInside];
         UILabel *name = [UILabel new];
         name.text = title;
-        name.font = SGRFont(UIFontTextStyleHeadline, UIFontWeightSemibold, UIContentSizeCategoryExtraLarge);
+        name.font = titleFont();
         name.textColor = SGRPrimary();
         name.textAlignment = NSTextAlignmentCenter;
         name.accessibilityTraits = UIAccessibilityTraitHeader;
@@ -653,6 +660,7 @@ static void placeGlyph(UIImageView *glyph, CGRect box) {
     embed.key = item.key;
     embed.makeExpansion = item.makeExpansion;
     embed.expansionHeight = item.expansionHeight;
+    embed.ownCards = item.ownCards;
     objc_setAssociatedObject(item, @selector(sectionsOpenedBy:), embed, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return @[[SGRPlayerMenuSection sectionWithTitle:nil items:@[embed]]];
 }

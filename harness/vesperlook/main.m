@@ -130,7 +130,7 @@ static SGRTraceView *traceIn(UIView *slider) {
     UILabel *heading = [[UILabel alloc] initWithFrame:CGRectMake(20, 210, 300, 30)];
     heading.text = @"Jump back in";
     heading.textColor = UIColor.whiteColor;
-    heading.font = SGRDisplayFont(UIFontTextStyleTitle2, UIFontWeightBold, UIContentSizeCategoryLarge);
+    heading.font = SGRDisplayFont(UIFontTextStyleTitle2, UIFontWeightHeavy, UIContentSizeCategoryLarge);
     [page addSubview:heading];
 
     _slider = [[UISlider alloc] initWithFrame:CGRectMake(24, 520, page.bounds.size.width - 48, 34)];
@@ -183,7 +183,7 @@ static SGRTraceView *traceIn(UIView *slider) {
     BOOL sheen = NO;
     for (CALayer *layer in red.layer.sublayers) sheen |= [layer isKindOfClass:CAGradientLayer.class];
     BOOL right = red && green && sameColor(red.backgroundColor, SGRGraphite()) && sameColor(green.backgroundColor, SGRGraphite())
-        && fabs(red.layer.cornerRadius - 10) < 0.01 && !sheen;
+        && fabs(red.layer.cornerRadius - 12) < 0.01 && !sheen;
     check(@"home tiles graphite", right, [NSString stringWithFormat:@"red cover's tile %@, green cover's %@, corner %.1f, sheen %d",
                                           red.backgroundColor, green.backgroundColor, red.layer.cornerRadius, sheen]);
 }
@@ -268,7 +268,8 @@ static SGRTraceView *traceIn(UIView *slider) {
     UILabel *name = nil;
     for (UIView *sub in _tilePlaying.subviews) if ([sub isKindOfClass:UILabel.class]) name = (UILabel *)sub;
     BOOL edge = surface && CGColorEqualToColor(surface.layer.borderColor, SGRAccent().CGColor) && surface.layer.borderWidth == 1.5;
-    BOOL plainEdge = plain && plain.layer.borderWidth == 1 && !CGColorEqualToColor(plain.layer.borderColor, SGRAccent().CGColor);
+    // The edge says what plays, so no other tile has one (26 December 2026), but with Increase Contrast.
+    BOOL plainEdge = plain && plain.layer.borderWidth == (SGRIncreaseContrast() ? 1 : 0);
     BOOL ink = [name.textColor isEqual:SGRChosenInk()];
     // Styled again (the next layout), the tile stays marked though its name is now Vesper's navy, not Spotify's green.
     SGRHomeStyleTile(_tilePlaying);
@@ -317,7 +318,8 @@ static SGRTraceView *traceIn(UIView *slider) {
     SGRLyricsPeek *peek = SGRLyricsPeekIn(_player);
     [peek layoutIfNeeded];
     BOOL shown = peek && peek.superview == _player && peek.alpha == 1 && fabs(top - (height - 50)) < 0.5
-        && fabs(CGRectGetMaxY(peek.frame) - (height + 14)) < 0.5 && CGRectGetMaxY(peek.titleLabel.frame) <= 50;
+        && fabs(CGRectGetMaxY(peek.frame) - (height + 14)) < 0.5 && CGRectGetMaxY(peek.titleLabel.frame) <= 50
+        && [peek.titleLabel.font.fontName.lowercaseString containsString:@"newyork"];
     [peek sendActionsForControlEvents:UIControlEventTouchUpInside];
     BOOL opened = HarnessLyricsOpen;
     SGRLyricsPeekRefresh();

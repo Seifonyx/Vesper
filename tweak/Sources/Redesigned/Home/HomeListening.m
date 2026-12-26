@@ -1,4 +1,5 @@
 #import "Redesigned/Kit/SGRTokens.h"
+#import "Settings/SGSheetStyle.h"
 #import "Shared/ListeningStats/SGPlayLog.h"
 #import "HomeListening.h"
 
@@ -53,10 +54,8 @@ NSString *SGRListeningCompared(int64_t weekMs, int64_t lastWeekMs) {
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     self.backgroundColor = SGRGraphite();
-    self.layer.cornerRadius = SGRRadiusCard;
+    self.layer.cornerRadius = SGCornerCard;
     self.layer.cornerCurve = kCACornerCurveContinuous;
-    self.layer.borderWidth = 1;
-    self.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.075].CGColor;
     self.isAccessibilityElement = YES;
     self.accessibilityTraits = UIAccessibilityTraitButton;
 
@@ -65,7 +64,9 @@ NSString *SGRListeningCompared(int64_t weekMs, int64_t lastWeekMs) {
     _heading.font = SGRFont(UIFontTextStyleFootnote, UIFontWeightSemibold, UIContentSizeCategoryExtraLarge);
     _heading.textColor = SGRSecondary();
     _total = [UILabel new];
-    _total.font = SGRMonospacedDigitsFont(SGRFont(UIFontTextStyleTitle2, UIFontWeightBold, UIContentSizeCategoryExtraLarge));
+    // The card's one big thing, in Vesper's lettering, a step over a shelf's name.
+    UIFont *lettering = SGRDisplayFont(UIFontTextStyleTitle2, UIFontWeightHeavy, UIContentSizeCategoryLarge);
+    _total.font = SGRMonospacedDigitsFont([lettering fontWithSize:lettering.pointSize + 3]);
     _total.textColor = SGRPrimary();
     _total.adjustsFontSizeToFitWidth = YES;
     _total.minimumScaleFactor = 0.7;
@@ -126,7 +127,7 @@ NSString *SGRListeningCompared(int64_t weekMs, int64_t lastWeekMs) {
     [super layoutSubviews];
     CGFloat width = self.bounds.size.width, inner = width - 2 * kPadding;
     _heading.frame = CGRectMake(kPadding, 14, inner, 18);
-    _total.frame = CGRectMake(kPadding, 34, inner * 0.55, 30);
+    _total.frame = CGRectMake(kPadding, 32, inner * 0.7, 32);
     _compared.frame = CGRectMake(kPadding, 64, inner, 16);
     // The tallest bar stops 8 pt under the comparison line (it ends at 80).
     CGFloat baseline = self.bounds.size.height - 12 - kDayHeight - 4;

@@ -53,7 +53,7 @@ NSString *SGRLyricsPeekLine(NSArray *lines, NSInteger positionMs) {
     _titleLabel = [UILabel new];
     _titleLabel.text = @"Lyrics";
     _titleLabel.textColor = SGRPrimary();
-    _titleLabel.font = [SGRFont(UIFontTextStyleHeadline, UIFontWeightBold, UIContentSizeCategoryExtraLarge) fontWithSize:17];
+    _titleLabel.font = [SGRDisplayFont(UIFontTextStyleHeadline, UIFontWeightHeavy, UIContentSizeCategoryExtraLarge) fontWithSize:18];
     _lineLabel = [UILabel new];
     _lineLabel.textColor = SGRChosenInk();
     _lineLabel.font = SGRFont(UIFontTextStyleFootnote, UIFontWeightMedium, UIContentSizeCategoryExtraLarge);

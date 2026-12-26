@@ -18,6 +18,7 @@
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Copy"
                                                                               style:UIBarButtonItemStylePlain
                                                                              target:self action:@selector(copyLogs)];
+    self.navigationItem.leftItemsSupplementBackButton = YES;   // Copy beside the way back, not in its place
     UIBarButtonItem *share = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAction
                                                                            target:self action:@selector(shareLogs)];
     UIBarButtonItem *refresh = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemRefresh

@@ -7,9 +7,9 @@
 //     playlist; Delete playlist alone; the 7 others under More. 11 rows on its first page under the big buttons.
 //   2 a song's rows: 19, 11 and 9 across the top in that order, 27 at the bottom in red, Go to album and artist
 //   3 the song's sheet on a phone (390 wide): it rises (asked from a layout with animations off, still moving 0.12 s
-//     in); at the bottom, 8 in from the edges; the song's name at its top; every row's name whole on one line, none
+//     in); at the bottom, 8 in from the edges; the song's name at its top in the serif; every row's name whole on one line, none
 //     cut short; the big buttons side by side in one row
-//   4 Sound opened: a page of its own named Sound, with its view, the sheet's height that of the page and its shadow
+//   4 Sound opened: a page of its own named Sound in the serif, with its view on no card of the sheet's, the sheet's height that of the page and its shadow
 //     gliding to it with it; back, the first page again at its height
 //   5 Lyrics' Source: a choice tapped takes the checkmark from the one before
 //   6 a switch turned: its item on, its action run
@@ -143,6 +143,7 @@ static NSArray<NSString *> *playlistRows(void) {
     SGRPlayerMenuItem *sound = [self item:@"Sound" symbol:@"slider.horizontal.3" key:@"spotifyglass.speedPitch"];
     sound.subtitle = @"+6.0 dB · 1×";
     sound.expansionHeight = 320;
+    sound.ownCards = YES;
     sound.makeExpansion = ^UIView *{
         UIView *panel = [UIView new];
         panel.accessibilityIdentifier = @"harness.soundPanel";
@@ -210,7 +211,7 @@ static NSArray<NSString *> *playlistRows(void) {
         if (!visible(label) || !label.text.length) continue;
         // A row's value at its right gives way to its name, cut short at its end when it must: not a name.
         if (label.textAlignment == NSTextAlignmentRight) continue;
-        if ([label.text isEqualToString:@"Psycho CEO"]) header = YES;
+        if ([label.text isEqualToString:@"Psycho CEO"]) header = [label.font.fontName.lowercaseString containsString:@"newyork"];
         // Whole and on one line: the label's words fit its width (at its smallest allowed size) and it has one line.
         CGFloat need = [label.text sizeWithAttributes:@{NSFontAttributeName: label.font}].width * (label.adjustsFontSizeToFitWidth ? label.minimumScaleFactor : 1);
         if (label.numberOfLines != 1 || need > label.bounds.size.width + 0.5) [cut addObject:[NSString stringWithFormat:@"%@ (%.0f of %.0f)", label.text, need, label.bounds.size.width]];
@@ -242,11 +243,13 @@ static NSArray<NSString *> *playlistRows(void) {
     NSMutableArray<UILabel *> *labels = [NSMutableArray array];
     collect(card, UILabel.class, labels);
     BOOL named = NO;
-    for (UILabel *label in labels) if (visible(label) && [label.text isEqualToString:@"Sound"] && label.font.pointSize >= 16) named = YES;
+    for (UILabel *label in labels) if (visible(label) && [label.text isEqualToString:@"Sound"] && [label.font.fontName.lowercaseString containsString:@"newyork"]) named = YES;
+    // Sound draws its own cards, so none of the sheet's is under it.
+    BOOL bare = panel && CGColorGetAlpha(panel.superview.backgroundColor.CGColor) == 0;
     CGFloat height = card.bounds.size.height;
     BOOL fits = panel && visible(panel) && fabs(panel.bounds.size.height - 320) < 1 && fabs(height - card.preferredHeight) < 1 &&
                 [card.openPageKey isEqualToString:@"spotifyglass.speedPitch"];
-    check(named && fits && self.shadowMoved, [NSString stringWithFormat:@"Sound opened: named %d, its view %@ (want 320 tall), the sheet %.0f tall (its page wants %.0f), its shadow moving with it %d",
+    check(named && fits && bare && self.shadowMoved, [NSString stringWithFormat:@"Sound opened: named %d, its view %@ (want 320 tall), the sheet %.0f tall (its page wants %.0f), its shadow moving with it %d",
                                                    named, panel ? NSStringFromCGRect(panel.frame) : @"missing", height, card.preferredHeight, self.shadowMoved]);
     [card closePage];
     [self performSelector:@selector(backAgain) withObject:nil afterDelay:1];
@@ -331,7 +334,7 @@ static NSArray<NSString *> *playlistRows(void) {
         SGROptionsPlacement *placement = SGROptionsPlaceSongRow(@"77", title);
         if (![UIImage systemImageNamed:placement.symbol ?: @""]) [plain addObject:title];
     }
-    for (NSString *title in @[@"Automatic", @"Imported LRC", @"Blur behind the lyrics", @"Replace Video", @"Remove Video"]) {
+    for (NSString *title in @[@"Automatic", @"Imported LRC", @"Blur behind the lyrics", @"Choose another", @"Remove it"]) {
         if (![UIImage systemImageNamed:SGROptionsSymbolFor(title) ?: @""]) [plain addObject:title];
     }
     // The Lyrics page's 4 (3 sources, the blur switch) and the first page's 7 under the big buttons.

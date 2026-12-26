@@ -85,7 +85,7 @@ NSString *SGROptionsSymbolFor(NSString *title) {
         table = @[
             // what is said first, whole
             @[@"^Automatic", @"arrow.triangle.branch"], @[@"^Imported LRC", @"doc.text"],
-            @[@"^Blur", @"drop.halffull"], @[@"^Replace Video", @"arrow.triangle.2.circlepath"], @[@"^Remove Video", @"trash"],
+            @[@"^Blur", @"drop.halffull"], @[@"^Choose another$", @"arrow.triangle.2.circlepath"], @[@"^Remove it$", @"trash"],
             @[@"^Still$", @"photo"], @[@"^Colours$", @"paintpalette"], @[@"^Fluid$", @"drop"], @[@"^Animated$", @"film"],
             @[@"^Visualiser$", @"waveform"], @[@"^Fill$", @"square.fill"], @[@"^Shader$", @"circle.hexagongrid"],
             @[@"^Black$", @"circle.fill"], @[@"^Picture$", @"photo.on.rectangle"],

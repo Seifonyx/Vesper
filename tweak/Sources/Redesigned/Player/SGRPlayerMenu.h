@@ -27,6 +27,8 @@
 // section with no title of its own, the view itself in the group.
 @property (nonatomic, copy) UIView *(^makeExpansion)(void);
 @property (nonatomic) CGFloat expansionHeight;
+// That view draws cards of its own (Sound), so it goes on the page as it is, not on one of the sheet's cards.
+@property (nonatomic) BOOL ownCards;
 // A page of its own made of sections (Lyrics: its timing, its source, its background).
 @property (nonatomic, copy) NSArray<SGRPlayerMenuSection *> *pageSections;
 // A switch, on or off; nil for anything else.

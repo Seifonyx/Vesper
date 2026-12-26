@@ -35,6 +35,7 @@
 #import "Shared/LocalFiles/LocalFiles.h"
 #import "Shared/Player/PlayerState.h"
 #import "Player.h"
+#import "PlayerTitle.h"
 
 static const CGFloat kThumbSide = 72;          // the cover once the lyrics are up
 static const CGFloat kThumbGap = 16;           // between the thumbnail and the title beside it
@@ -58,6 +59,8 @@ static const NSTimeInterval kRest = 4;
 
 static char kOverlayKey, kPlateKey, kTitleKey, kArtistKey, kStackKey, kBottomFrameKey;
 static BOOL sg_open;
+// The player's song name (Spotify's marquee, its label inside), dressed in Vesper's lettering (PlayerTitle.h).
+static __weak UIView *sg_titleMarquee;
 static BOOL sg_moving;                      // the transition is in flight, so no layout pass may re-place it
 static __weak UIView *sg_host;              // SPTNowPlayingView
 static __weak UIViewController *sg_info, *sg_duration, *sg_floating;
@@ -829,6 +832,12 @@ static void refreshPlayerInfoLabels(void) {
     if ([artist isKindOfClass:UILabel.class] && artistText.length && ![artist.text isEqualToString:artistText]) artist.text = artistText;
 }
 
+// Spotify sets the name's text with its own font each time; dressed there and then, no frame shows Spotify's.
+static void dressTitle(UIView *label) {
+    UIView *marquee = sg_titleMarquee;
+    if (marquee && (label == marquee || label.superview == marquee)) SGRPlayerTitleDress(marquee);
+}
+
 %hook UILabel
 - (void)setText:(NSString *)text {
     // Probe (1 December): the bar showed the song before's name for one frame after each change of song. Each change of
@@ -855,6 +864,12 @@ static void refreshPlayerInfoLabels(void) {
         else if ([identifier isEqualToString:@"now-playing-subtitle-label"] && track.artistName.length) text = track.artistName;
     }
     %orig(text);
+    dressTitle((UIView *)self);
+}
+
+- (void)setAttributedText:(NSAttributedString *)text {
+    %orig;
+    dressTitle((UIView *)self);
 }
 %end
 
@@ -938,6 +953,8 @@ static void replace(void) {
     UIView *host = unit.viewIfLoaded;
     // The title and the artist are two labels of one arranged element view, which is what moves.
     UIView *label = SGRFindByIdentifier(host, @"now-playing-title-label", &kTitleKey);
+    sg_titleMarquee = label;
+    if (label) SGRPlayerTitleDress(label);
     UIView *element = nil;
     for (UIView *v = label; v && v != host; v = v.superview) {
         if ([v.superview isKindOfClass:UIStackView.class]) { element = v; break; }

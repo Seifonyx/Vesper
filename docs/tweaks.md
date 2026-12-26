@@ -255,8 +255,8 @@ Redesigned:
     Player/       the redesigned full screen player (Player.h lists its files); its ⋯ opens a menu the way the
                   Music app draws one (PlayerMenu.x, SGRPlayerMenu.m): a pane of glass grown out of the button,
                   Add to playlist, Add to Queue and Share as three tiles across its top, groups of rows under
-                  them, Speed and pitch opening onto Shared/Player's sliders in place, then Lock Screen Style,
-                  Background Style's six choices (Still, Colors, Fluid, Animated, Visualiser and Fill), per-song
+                  them, Speed and pitch opening onto Shared/Player's sliders in place, then Lock Screen,
+                  Background's six choices (Still, Colors, Fluid, Animated, Visualiser and Fill), per-song
                   Lyrics Background Blur and Lyrics Source choices, everything else Spotify
                   offers under More, and Remove from this playlist last in red. Spotify's rows stay Spotify's:
                   its own sheet still opens, out of sight, and the menu is read off its
@@ -305,7 +305,7 @@ Redesigned:
                   shape layer (Search.h lists its files)
     Library/      Your Library the way Home and Search have their headers: a large title at the leading edge, the avatar
                   at the trailing edge with the search and create buttons before it, the header's scrim gone, each row's
-                  artwork at the Kit's radius with a circular one left round, a hairline between the rows, and the search
+                  artwork at the Kit's radius with a circular one left round, folders and Local Files on one graphite picture, and the search
                   inside the library on glass capsules (Library.h lists its files). The filter chips under the row stay
                   Spotify's: they were taken out when this was first built and put back in 0.21 (issue #20), since
                   sorting a library is not something the page can do without, and Spotify already draws them on the

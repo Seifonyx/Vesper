@@ -1645,7 +1645,7 @@
 > they leave. A folder opened from the library is the same header, its back button and
 > its own controls kept
 > LibraryRows.x     every row and grid card: the artwork at the Kit's radius with continuous corners, a
-> circular one left round, and a hairline between the rows
+> circular one left round; folders and Local Files on one graphite picture
 > LibrarySearch.x   the search inside the library: its field a glass capsule, the way the Search tab's is
 > (Redesigned/Navbar/SearchField.x)
 >
@@ -1751,20 +1751,13 @@
 > id=Artwork.Row.Library 64x64 r=4 and, 12pt after it, the title over its kind and its owner -- or a
 > 112.67x161.33 card, id=Components.UI.CardLibrary, over id=Components.UI.CardLibrary.Artwork r=4.
 >
-> Two things are changed, both of them the Music app's library. The artwork takes the Kit's radius for its
-> size with continuous corners, Spotify's 4pt being the square corner of its own look; an artist's picture
-> already carries a radius half its side and is left the circle it is (r=32 in the trees, 2 of the 90 rows
-> recorded). And a hairline runs between the rows from the text's leading edge, which is where a library list
-> draws one -- a layer rather than a view, since the rows are reused as fast as the list scrolls, with its
-> actions off so a reused row does not slide its line into place.
-
-**`static const CGFloat kTextGap = 12;`** (was L19)
-> What a row leaves between its artwork and its text (03.txt:36 and :39: the artwork ends at 64, the text
-> starts at 76), and where the hairline starts with it.
-
-**`static void hairline(UIView *cell, UIView *thumb) {`** (was L36)
-> The line under a row, from its text's leading edge to the trailing edge of the page. A cell holding a card
-> has none, and one reused from a row into a card loses the line it was left with.
+> The artwork takes the Kit's radius for its size with continuous corners, Spotify's 4pt being the square corner
+> of its own look; an artist's picture already carries a radius half its side and is left the circle it is (r=32
+> in the trees, 2 of the 90 rows recorded).
+>
+> A folder (id=Folder.Row.Library, named in Spotify's binary beside the recorded ones) and Local Files (known by
+> its name) have a picture drawn over Spotify's: graphite, a starlight glyph. The grid's cards do not say which is
+> a folder, so there only Local Files has it. The hairline between rows went on 26 December 2026.
 
 ## `Redesigned/Library/LibrarySearch.x`
 

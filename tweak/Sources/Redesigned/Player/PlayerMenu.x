@@ -622,6 +622,7 @@ static SGRPlayerMenuItem *speedAndPitchItem(void) {
     item.key = @"spotifyglass.speedPitch";
     item.subtitle = SGSpeedPitchSummary();
     item.makeExpansion = ^UIView *{ return SGSpeedPitchPanelMake(); };
+    item.ownCards = YES;
     item.expansionHeight = SGSpeedPitchPanelHeight();
     return item;
 }
@@ -630,7 +631,7 @@ static SGRPlayerMenuItem *backgroundStyleItem(SGRPlayerMenuTakeover *takeover) {
     NSArray<NSString *> *names = SGRPlayerBackgroundNames();
     SGRPlayerBackgroundKind current = SGRPlayerBackground();
     __weak SGRPlayerMenuTakeover *weak = takeover;
-    SGRPlayerMenuItem *item = [SGRPlayerMenuItem itemWithTitle:@"Background Style"
+    SGRPlayerMenuItem *item = [SGRPlayerMenuItem itemWithTitle:@"Background"
                                                          image:symbol(@"circle.lefthalf.filled") action:nil];
     item.key = @"spotifyglass.playerBackground";
     item.subtitle = names[(NSUInteger)current];
@@ -790,7 +791,7 @@ static SGRPlayerMenuItem *localCanvasItem(SGRPlayerMenuTakeover *takeover) {
     __weak SGRPlayerMenuTakeover *weak = takeover;
 
     if (!hasExisting) {
-        SGRPlayerMenuItem *importItem = [SGRPlayerMenuItem itemWithTitle:@"Import Local Canvas"
+        SGRPlayerMenuItem *importItem = [SGRPlayerMenuItem itemWithTitle:@"Add your own video"
                                                                    image:symbol(@"film")
                                                                   action:^{
             SGRPlayerMenuTakeover *strong = weak;
@@ -807,13 +808,12 @@ static SGRPlayerMenuItem *localCanvasItem(SGRPlayerMenuTakeover *takeover) {
         return importItem;
     }
 
-    SGRPlayerMenuItem *parent = [SGRPlayerMenuItem itemWithTitle:@"Local Canvas"
+    SGRPlayerMenuItem *parent = [SGRPlayerMenuItem itemWithTitle:@"Your own video"
                                                            image:symbol(@"film.fill")
                                                           action:nil];
     parent.key = @"spotifyglass.localCanvas";
-    parent.subtitle = @"Active";
 
-    SGRPlayerMenuItem *replaceChoice = [SGRPlayerMenuItem itemWithTitle:@"Replace Video" image:nil action:^{
+    SGRPlayerMenuItem *replaceChoice = [SGRPlayerMenuItem itemWithTitle:@"Choose another" image:nil action:^{
         SGRPlayerMenuTakeover *strong = weak;
         UIViewController *sheet = strong.sheet;
         UIViewController *presenter = sheet.presentingViewController;
@@ -826,7 +826,7 @@ static SGRPlayerMenuItem *localCanvasItem(SGRPlayerMenuTakeover *takeover) {
     }];
     replaceChoice.key = @"spotifyglass.localCanvas.replace";
 
-    SGRPlayerMenuItem *removeChoice = [SGRPlayerMenuItem itemWithTitle:@"Remove Video" image:nil action:^{
+    SGRPlayerMenuItem *removeChoice = [SGRPlayerMenuItem itemWithTitle:@"Remove it" image:nil action:^{
         SGRPlayerMenuTakeover *strong = weak;
         [[SGRLocalCanvasStore sharedStore] removeVideoForTrackKey:trackKey error:nil];
         SGRRefreshActiveLocalCanvas();

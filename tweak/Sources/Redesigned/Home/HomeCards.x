@@ -38,8 +38,8 @@ static void backing(UIView *card, BOOL large) {
         back.accessibilityElementsHidden = YES;
         back.backgroundColor = SGRHomeTileColor();
         back.layer.cornerCurve = kCACornerCurveContinuous;
-        back.layer.borderWidth = 1;
-        back.layer.borderColor = [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? 0.16 : 0.075].CGColor;
+        back.layer.borderWidth = SGRIncreaseContrast() ? 1 : 0;
+        back.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.16].CGColor;
         objc_setAssociatedObject(card, &kBackingKey, back, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (back.superview != card) [card insertSubview:back atIndex:0];

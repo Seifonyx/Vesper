@@ -2,10 +2,11 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Home.h"
 
-// Vesper's tiles: graphite with a hairline edge and the cover set in at the leading end. The cover gives the tile no
-// colour of its own: tinted from the covers, Home came out a patchwork of reds and browns that was not Vesper's.
+// Vesper's tiles: graphite with no edge, so the only one drawn is round what is playing, and the cover set in at the
+// leading end. The cover gives the tile no colour of its own: tinted from the covers, Home came out a patchwork of reds
+// and browns that was not Vesper's.
 // How far the cover sits in from the tile's top, bottom and leading edges, and its corners there.
-static const CGFloat kInset = 4, kCoverRadius = 6, kTileRadius = 10;
+static const CGFloat kInset = 4, kCoverRadius = 8, kTileRadius = 12;
 // The original look, when the Home page switch is off.
 static const CGFloat kPlainInset = 5, kPlainCoverRadius = 4;
 
@@ -63,8 +64,6 @@ static UIView *surfaceIn(UIView *tile, UIView *fill) {
     if (layer.cornerRadius != radius) layer.cornerRadius = radius;
     if (layer.cornerCurve != kCACornerCurveContinuous) layer.cornerCurve = kCACornerCurveContinuous;
     layer.masksToBounds = YES;
-    layer.borderWidth = 1;
-    layer.borderColor = [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? 0.16 : 0.075].CGColor;
     return surface;
 }
 
@@ -121,15 +120,16 @@ BOOL SGRHomeTilePlaying(UIView *tile) {
     return objc_getAssociatedObject(tile, &kPlayingKey) != nil;
 }
 
-// The playing shortcut, Vesper's way: a navy edge round the tile, and its name in the lighter navy.
+// The playing shortcut, Vesper's way: an edge in the accent round the tile, and its name in the lighter navy. The others
+// have an edge only with Increase Contrast.
 static void markPlaying(UIView *tile, UIView *surface, UIView *square) {
     if (!SGRHomeGlassStyle()) return;
     UILabel *name = markedName(tile, square);
     BOOL playing = name != nil;
     objc_setAssociatedObject(tile, &kPlayingKey, playing ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     CALayer *layer = surface.layer;
-    CGFloat width = playing ? 1.5 : 1;
-    CGColorRef edge = playing ? SGRAccent().CGColor : [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? 0.16 : 0.075].CGColor;
+    CGFloat width = playing ? 1.5 : SGRIncreaseContrast() ? 1 : 0;
+    CGColorRef edge = playing ? SGRAccent().CGColor : [UIColor colorWithWhite:1 alpha:0.16].CGColor;
     if (layer.borderWidth != width) layer.borderWidth = width;
     if (!CGColorEqualToColor(layer.borderColor, edge)) layer.borderColor = edge;
     UIColor *ink = SGRChosenInk();
