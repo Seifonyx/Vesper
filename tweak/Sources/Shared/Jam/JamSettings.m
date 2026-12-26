@@ -30,7 +30,6 @@ UIViewController *SGListenTogetherPage(void) {
             SGWithSymbol(SGOptionRow(@"Jam compatibility", @"Joins as your real account; try it if joining fails", SGKeyJamAccountIdentity), @"person.crop.circle.badge.checkmark"),
             status,
             failure,
-        ], @"To join a Premium host on a free account, choose In person in Spotify's invitation. Listening from "
-           @"different places needs Premium on both accounts. Restart Spotify after changing these."),
+        ], @"On a free account, choose In person in Spotify's invitation. Listening from far away needs Premium."),
     ] footer:nil];
 }

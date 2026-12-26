@@ -32,8 +32,8 @@ typedef NS_ENUM(NSInteger, SGImportPhase) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    UIView *note = SGNote(@"Paste a playlist or album link from Apple Music, YouTube Music or Deezer. Each song is looked up on Spotify, "
-                          @"and the ones found become a new private playlist in your library.");
+    UIView *note = SGNote(@"Paste a link from Apple Music, YouTube Music or Deezer. The songs found on Spotify become a new private "
+                        "playlist.");
     self.tableView.tableHeaderView = note;
     SGFitNote(self.tableView, note, 12, 8);
 }
@@ -110,7 +110,7 @@ typedef NS_ENUM(NSInteger, SGImportPhase) {
         if (track.uri) {
             cell.detailTextLabel.text = [NSString stringWithFormat:@"%@%@ · %@", track.sure ? @"" : @"Closest: ", track.matchTitle, track.matchArtist];
             cell.imageView.image = [UIImage systemImageNamed:track.sure ? @"checkmark.circle.fill" : @"checkmark.circle"];
-            cell.imageView.tintColor = SGAccentMark();
+            cell.imageView.tintColor = SGStarlight();
         } else {
             cell.detailTextLabel.text = track.looked ? @"Not found on Spotify" : @"Not looked up";
             cell.imageView.image = [UIImage systemImageNamed:@"xmark.circle"];
@@ -137,7 +137,7 @@ typedef NS_ENUM(NSInteger, SGImportPhase) {
         return cell;
     }
     cell.textLabel.text = self.actionText;
-    cell.textLabel.textColor = SGAccentMark();
+    cell.textLabel.textColor = SGStarlight();
     cell.textLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
     cell.selectionStyle = self.phase == SGImportPhaseCreating ? UITableViewCellSelectionStyleNone : UITableViewCellSelectionStyleDefault;
     return cell;

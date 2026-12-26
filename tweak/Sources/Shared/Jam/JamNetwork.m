@@ -3,8 +3,8 @@
 #import "Jam.h"
 
 NSNotificationName const SGJamStatusDidChangeNotification = @"spotifyglass.jam.statusChanged";
-static NSString *sg_result = @"No Jam request observed yet";
-static NSString *sg_failure = @"No Jam failure observed yet";
+static NSString *sg_result = @"Nothing yet";
+static NSString *sg_failure = @"None";
 static char kResultKey, kErrorBodyKey;
 
 static BOOL jamTask(NSURLSessionTask *task) {

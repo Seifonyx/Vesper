@@ -11,7 +11,7 @@ static UIViewController *hiddenItemsPage(void) {
     NSArray<NSString *> *ordered = [hidden arrayByAddingObjectsFromArray:[shown sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)]];
     NSMutableArray<SGModRow *> *rows = [NSMutableArray array];
     for (NSString *title in ordered) {
-        SGModRow *row = SGOptionRow(title, nil, [SGRKeyLibraryHiddenPrefix stringByAppendingString:title]);
+        SGModRow *row = SGShowRow(title, nil, [SGRKeyLibraryHiddenPrefix stringByAppendingString:title]);
         row.changed = ^(BOOL on) {
             [NSNotificationCenter.defaultCenter postNotificationName:SGRLibraryHiddenDidChangeNotification object:title];
         };
@@ -23,13 +23,13 @@ static UIViewController *hiddenItemsPage(void) {
         return none;
     }
     return [[SGModPage alloc] initWithTitle:@"Hidden items"
-                                      intro:@"Switch one on to hide it from Your Library. Nothing is deleted."
+                                      intro:@"Switch one off to hide it from Your Library. Nothing is deleted."
                                    sections:@[SGSection(nil, rows)]
                                      footer:@"Works when Your Library is a list, not a grid."];
 }
 
 UIViewController *SGRLibrarySettingsPage(void) {
-    SGModRow *chips = SGOptionRow(@"Hide the filters", @"Playlists, Podcasts, Albums and Artists under the title", SGRKeyLibraryHideChips);
+    SGModRow *chips = SGShowRow(@"Filters", @"Playlists, Podcasts, Albums and Artists under the title", SGRKeyLibraryHideChips);
     SGModRow *items = SGWithSymbol(SGPageRow(@"Hidden items", ^UIViewController *{ return hiddenItemsPage(); }), @"eye.slash");
     items.value = ^NSString *{
         NSUInteger count = 0;

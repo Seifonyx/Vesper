@@ -253,7 +253,7 @@ NSString *SLSoulseekSavedPassword(void) {
     note.tag = 2;
     note.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     note.textColor = SGGrey();
-    note.text = @"Your password is saved in the iOS Keychain only after a successful login. Downloads use this account: Download lossless in a song's ⋯ menu searches Soulseek with it.";
+    note.text = @"Your password stays in this iPhone's Keychain. Then choose Download lossless in a song's ⋯ menu.";
     self.footerView = [UIView new];
     [self.footerView addSubview:self.statusLabel];
     [self.footerView addSubview:note];

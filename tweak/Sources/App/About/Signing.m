@@ -71,7 +71,7 @@ static void showFix(void) {
         @"Why: this build is installed as %@ but signed under the App ID %@. iOS opens the now "
         @"playing card by the App ID, so it asks for an app that is not there. Nothing else in the "
         @"mod is affected.", appID, bundleID, appID];
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"The lock screen cannot open Spotify"
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"The Lock Screen cannot open Spotify"
                                                                   message:message
                                                            preferredStyle:UIAlertControllerStyleAlert];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Copy the bundle id" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
@@ -87,7 +87,7 @@ static void showFix(void) {
 // nil while the signature is sound, which is what keeps the row out of Mod Settings entirely.
 SGModRow *SGSigningWarningRow(void) {
     if (SGSigningOpensFromLockScreen()) return nil;
-    return SGWarningRow(@"The lock screen cannot open Spotify",
+    return SGWarningRow(@"The Lock Screen cannot open Spotify",
                         @"Tap for the fix",
                         ^{ showFix(); });
 }

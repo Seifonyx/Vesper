@@ -24,6 +24,9 @@ UIViewController *SGRAlbumSettingsPage(void) {
         return places[(NSUInteger)MAX(0, MIN(2, index))];
     };
     notesPlace.chosen = ^(NSInteger index) { [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyAlbumHideNotes]; };
+    SGModRow *trackArtists = SGShowRow(@"Artists under each song", nil, SGRKeyHideAllAlbumArtists);
+    SGModRow *albumArtist = SGShowRow(@"The album's own artist too", @"Off leaves only featured artists", SGRKeyHideAlbumArtists);
+    albumArtist.visible = ^BOOL { return !SGFlag(SGRKeyHideAllAlbumArtists, NO); };
     NSArray<SGModSection *> *sections = @[
         SGNotedSection(@"Header", @[
             fullCover,
@@ -31,16 +34,16 @@ UIViewController *SGRAlbumSettingsPage(void) {
             notesPlace,
         ], @"Apple Music gets only the artist and album name. Nothing is downloaded in Low Data or Low Power Mode."),
         SGNotedSection(@"Track list", @[
-            SGHideRow(@"Hide album artists", @"Featured artists stay visible", SGRKeyHideAlbumArtists),
-            SGHideRow(@"Hide all track artists", @"Including featured artists", SGRKeyHideAllAlbumArtists),
-            SGHideRow(@"Hide explicit tags", @"Next to track artists", SGRKeyHideExplicitAlbumTags),
+            trackArtists,
+            albumArtist,
+            SGShowRow(@"Explicit tags", @"Beside the artists", SGRKeyHideExplicitAlbumTags),
         ], nil),
         SGSection(@"Under the tracks", @[
-            SGHideRow(@"More by the artist", @"The artist's other releases under the tracks", SGRKeyAlbumHideMoreBy),
-            SGHideRow(@"Music videos", @"Videos that go with the album", SGRKeyAlbumHideVideos),
-            SGHideRow(@"On tour", @"The artist's upcoming shows", SGRKeyAlbumHideConcerts),
-            SGHideRow(@"Merch", @"The artist's shop items", SGRKeyAlbumHideMerch),
-            SGHideRow(@"You might also like", @"Albums Spotify suggests at the bottom", SGRKeyAlbumHideYouMightLike),
+            SGShowRow(@"More by the artist", @"The artist's other releases under the tracks", SGRKeyAlbumHideMoreBy),
+            SGShowRow(@"Music videos", @"Videos that go with the album", SGRKeyAlbumHideVideos),
+            SGShowRow(@"On tour", @"The artist's upcoming shows", SGRKeyAlbumHideConcerts),
+            SGShowRow(@"Merch", @"The artist's shop items", SGRKeyAlbumHideMerch),
+            SGShowRow(@"You might also like", @"Albums Spotify suggests at the bottom", SGRKeyAlbumHideYouMightLike),
         ]),
     ];
     return [[SGModPage alloc] initWithTitle:@"Albums" intro:nil sections:sections footer:nil];

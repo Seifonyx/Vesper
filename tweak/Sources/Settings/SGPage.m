@@ -31,8 +31,11 @@ static const CGFloat kTitleRoom = 46, kTitleHeight = 40;
     if (!self.isViewLoaded) return;
     if (!_bigTitle) [self addBigTitle];
     _bigTitle.text = title;
+    if (!_smallTitle) return;
+    CGPoint middle = _smallTitle.center;
     _smallTitle.text = title;
     [_smallTitle sizeToFit];
+    _smallTitle.center = middle;
 }
 
 // The title sits in room of its own above the list's first point, as a pulled-down spinner does, so a page keeps its
@@ -59,7 +62,13 @@ static const CGFloat kTitleRoom = 46, kTitleHeight = 40;
     [_smallTitle sizeToFit];
     _smallTitle.alpha = 0;
     _smallTitle.accessibilityElementsHidden = YES;
-    self.navigationItem.titleView = _smallTitle;
+    // In a view of its own: the navigation bar sets its title view's alpha to 1 as a page is pushed, and the small
+    // title showed with the big one (the tour of 26 December).
+    UIView *holder = [[UIView alloc] initWithFrame:_smallTitle.bounds];
+    _smallTitle.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
+                                   UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+    [holder addSubview:_smallTitle];
+    self.navigationItem.titleView = holder;
 }
 
 // Laid out at every frame of a scroll, as the page's view is its list.

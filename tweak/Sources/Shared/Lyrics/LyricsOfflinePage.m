@@ -229,5 +229,5 @@ SGModSection *SGLyricsOfflineCacheSection(void) {
                                           SGKeyLyricsWithDownloads);
     SGModRow *asPlayed = SGOptionRow(@"Save songs as you play", @"Keeps each song's lyrics once they load", SGKeyLyricsCache);
     return SGNotedSection(@"Offline", @[saved, withDownloads, asPlayed],
-                          @"Saved lyrics show with no connection, on the lock screen too. Any playlist or album: Save lyrics in its ⋯ menu.");
+                          @"These show with no connection. Save more from a playlist's or album's ⋯ menu.");
 }

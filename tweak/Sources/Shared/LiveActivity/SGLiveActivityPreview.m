@@ -328,7 +328,7 @@ static NSString *stepName(NSInteger view, NSInteger step) {
             return step < kLineCount ? [NSString stringWithFormat:@"Lyrics, line %ld of %ld", (long)step + 1, (long)kLineCount]
                                      : @"Lyrics, a track with no synced lyrics";
         case SGLiveActivityPanel:
-            return [@"Control menu, " stringByAppendingString:@[@"Controls tab", @"Queue tab", @"Timer tab"][step]];
+            return [@"Controls, " stringByAppendingString:@[@"Controls tab", @"Queue tab", @"Timer tab"][step]];
         default:
             return @"Queue, the tracks up next";
     }
@@ -369,7 +369,7 @@ static NSString *stepName(NSInteger view, NSInteger step) {
     _view = -1;
     [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(advance)]];
     self.isAccessibilityElement = YES;
-    self.accessibilityLabel = @"Preview of the Live Activity on the lock screen";
+    self.accessibilityLabel = @"Preview of the Live Activity on the Lock Screen";
     [self reload];
     return self;
 }

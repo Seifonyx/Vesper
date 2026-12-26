@@ -207,7 +207,7 @@ typedef NS_ENUM(NSInteger, SGNavbarSection) {
 }
 
 - (NSString *)headerFor:(NSInteger)section {
-    return section == SGNavbarSectionTabs ? @"Tabs" : nil;
+    return section == SGNavbarSectionTabs && _entries.count ? @"Tabs" : nil;
 }
 
 - (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
@@ -217,7 +217,8 @@ typedef NS_ENUM(NSInteger, SGNavbarSection) {
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
     if ([self headerFor:section]) return SGSectionHeaderHeight;
-    return [self tableView:table numberOfRowsInSection:section] ? SGSectionGap : CGFLOAT_MIN;
+    if (![self tableView:table numberOfRowsInSection:section]) return CGFLOAT_MIN;
+    return section ? SGSectionGap : SGFirstSectionGap;
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
@@ -230,7 +231,7 @@ typedef NS_ENUM(NSInteger, SGNavbarSection) {
         case SGNavbarSectionSwitch: {
             SGFillCell(cell, @"Your own tab bar", nil, nil, nil);
             UISwitch *toggle = [UISwitch new];
-            toggle.onTintColor = SGGreen();
+            toggle.onTintColor = SGStarlight();
             toggle.on = SGEnabled(SGKeyNavbar);
             [toggle addTarget:self action:@selector(toggled:) forControlEvents:UIControlEventValueChanged];
             cell.accessoryView = toggle;

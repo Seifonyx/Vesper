@@ -15,7 +15,7 @@ BOOL SGRHomeGlassStyle(void) {
 }
 
 SGModRow *SGRHomeStyleRow(void) {
-    return SGWithSymbol(SGSwitchRow(@"Home page", @"Graphite playlists and a navy top. Set the first shelf size separately.", SGRKeyHomeGlass), @"house");
+    return SGWithSymbol(SGSwitchRow(@"Home page", @"Graphite playlists and a navy top", SGRKeyHomeGlass), @"house");
 }
 
 static void roundCorners(UIView *view, CGFloat radius) {

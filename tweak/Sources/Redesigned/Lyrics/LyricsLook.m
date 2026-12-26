@@ -172,7 +172,7 @@ BOOL SGRImportLyricsShaderProfile(NSData *data, id changer, NSError **error) {
         && isfinite(intensity.doubleValue) && intensity.doubleValue >= 0 && intensity.doubleValue <= 1
         && isfinite(speed.doubleValue) && speed.doubleValue >= 0.35 && speed.doubleValue <= 2;
     if (!valid) {
-        if (error) *error = [NSError errorWithDomain:@"spoti.pw.lyrics-effect" code:1 userInfo:@{NSLocalizedDescriptionKey: @"Choose a spoti.pw lyrics-effect JSON profile with an included effect, intensity from 0 to 1 and speed from 0.35 to 2. Your current style was kept."}];
+        if (error) *error = [NSError errorWithDomain:@"spoti.pw.lyrics-effect" code:1 userInfo:@{NSLocalizedDescriptionKey: @"This file is not a lyrics style Vesper can read. Your current style was kept."}];
         return NO;
     }
     [NSUserDefaults.standardUserDefaults setInteger:index forKey:SGRKeyLyricsShader];

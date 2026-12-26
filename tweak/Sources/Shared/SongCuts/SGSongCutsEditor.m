@@ -55,7 +55,7 @@ static const double kListenBefore = 3;
     }
     // The part being made, in the accent, with its two handles.
     CGFloat a = [self xFor:self.start], b = [self xFor:self.end];
-    [[SGAccentMark() colorWithAlphaComponent:0.85] setFill];
+    [[SGStarlight() colorWithAlphaComponent:0.85] setFill];
     [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(a, mid - h / 2 - 3, MAX(b - a, 2), h + 6) cornerRadius:4] fill];
     // Upright handles, so a short part still shows both its ends apart.
     for (NSNumber *x in @[@(a), @(b)]) {
@@ -185,7 +185,7 @@ static UIButton *pill(NSString *title, NSString *symbol, BOOL primary) {
     [here addAction:[UIAction actionWithHandler:^(UIAction *a) { [weak setHere:isStart]; }] forControlEvents:UIControlEventPrimaryActionTriggered];
     for (UIView *view in @[heading, row, here]) [card addArrangedSubview:view];
     UIView *box = [UIView new];
-    box.backgroundColor = SGCardBackground();
+    box.backgroundColor = SGGraphiteRaised();
     box.layer.cornerRadius = SGCornerCard;
     box.layer.cornerCurve = kCACornerCurveContinuous;
     card.translatesAutoresizingMaskIntoConstraints = NO;
@@ -199,7 +199,7 @@ static UIButton *pill(NSString *title, NSString *symbol, BOOL primary) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = SGPageBackground();
+    self.view.backgroundColor = SGGraphite();
     UIScrollView *scroll = [UIScrollView new];
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
     scroll.alwaysBounceVertical = YES;
@@ -401,7 +401,7 @@ static UIButton *pill(NSString *title, NSString *symbol, BOOL primary) {
     __weak SGSongCutsEditor *weak = self;
     [cuts enumerateObjectsUsingBlock:^(NSArray<NSNumber *> *cut, NSUInteger index, BOOL *stop) {
         UIView *row = [UIView new];
-        row.backgroundColor = SGCardBackground();
+        row.backgroundColor = SGGraphiteRaised();
         row.layer.cornerRadius = SGCornerCard;
         row.layer.cornerCurve = kCACornerCurveContinuous;
         UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"scissors"]];

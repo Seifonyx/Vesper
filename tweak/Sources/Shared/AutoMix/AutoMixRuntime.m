@@ -431,7 +431,7 @@ NSString *SGAutoMixTransitionDetails(void) {
         id value = details[key];
         if ([value isKindOfClass:NSString.class] || [value isKindOfClass:NSNumber.class]) [lines addObject:[NSString stringWithFormat:@"%@: %@", key, value]];
     }
-    if (lines.count == before) [lines addObject:@"Spotify has supplied no transition metadata for this song."];
+    if (lines.count == before) [lines addObject:@"Spotify sent no mix for this song."];
     return [lines componentsJoinedByString:@"\n"];
 }
 

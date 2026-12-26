@@ -3,7 +3,7 @@
 #import "AdBlock.h"
 #import "Shared/Privacy/Privacy.h"
 
-NSString *const SGFakePremiumWarning = @"This is the part of EeveeSpotify Spotify's takedown went after, and it has not been tested here. It can end in a forced logout or worse for the account. A Premium account gains nothing from it.";
+NSString *const SGFakePremiumWarning = @"Untested, and it can get your account logged out or worse. A Premium account gains nothing from it.";
 
 static UIViewController *adFlagsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Ad and upsell flags" intro:SGRestartNote sections:@[

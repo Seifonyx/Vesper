@@ -305,7 +305,8 @@ static NSString *trimmed(NSString *text) {
 // Asks for the account's API key and shared secret, then opens Last.fm's sign-in.
 static void askToConnect(void) {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Connect Last.fm"
-        message:@"Create an API account at last.fm/api/account/create (any name, no callback needed), then enter its API key and shared secret. They stay in this iPhone's Keychain."
+        message:@"Make an API account at last.fm/api/account/create, then enter its key and shared secret. They stay on "
+                 "this iPhone."
         preferredStyle:UIAlertControllerStyleAlert];
     __weak UIAlertController *weakAlert = alert;
     for (NSString *placeholder in @[@"API key", @"Shared secret"]) {

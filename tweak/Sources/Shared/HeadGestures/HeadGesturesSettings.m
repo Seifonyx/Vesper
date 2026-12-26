@@ -56,12 +56,10 @@ static void forget(void (^done)(void)) {
 // is not told which AirPod was tapped and cannot set this itself: the row says how, and opens Settings.
 NSString *const SGAirPodsTapsTitle = @"Double-tap left and right";
 NSString *const SGAirPodsTapsSteps =
-    @"With your AirPods in your ears:\n\n"
-    "1. Open Settings, then Bluetooth.\n"
-    "2. Tap (i) beside your AirPods.\n"
-    "3. Under Double-Tap on AirPod, set Left to Previous Track and Right to Next Track.\n\n"
-    "Double-tap the left AirPod for the song before, the right for the next. This is for AirPods 1st and 2nd "
-    "generation; other AirPods skip with a press on the stem, twice for the next song, three times for the one before.";
+    @"With your AirPods in your ears:\n\n1. Open Settings, then Bluetooth.\n2. Tap (i) beside your "
+     "AirPods.\n3. Under Double-Tap on AirPod, set Left to Previous Track and Right to Next Track.\n\nThis is "
+     "for AirPods 1st and 2nd generation. Others skip with a press on the stem: twice for next, three times "
+     "for back.";
 
 static void openBluetoothSettings(void) {
     UIApplication *app = UIApplication.sharedApplication;
@@ -140,16 +138,12 @@ UIViewController *SGHeadGesturesSettingsPage(void) {
                                               ^{ showTapSteps(); }), @"airpods");
     SGModPage *shown = [[SGModPage alloc] initWithTitle:@"AirPods gestures" intro:nil sections:@[
         SGNotedSection(@"Taps", @[taps],
-            @"For AirPods 1st and 2nd generation. You set it once in your AirPods' settings, and it works in Spotify "
-            "and every other app."),
+            @"For AirPods 1st and 2nd generation."),
         SGSection(@"Head gestures", @[SGWithSymbol(toggle, @"airpods.pro")]),
         SGNotedSection(@"Gestures", @[nodAction, shakeAction],
-            @"They work while Spotify plays through headphones that track head motion: AirPods Pro, AirPods 3 or later, "
-            "AirPods Max and some Beats. Set to Play or pause, they listen with a song paused too. A tone in the music "
-            "confirms each, a rising pair when it worked and a low one when it did not, with the iPhone on silent too."),
+            @"For AirPods Pro, AirPods 3 or later, AirPods Max and some Beats. A tone tells you it worked."),
         SGNotedSection(@"Fit to you", @[teach, sensitivity, tryRow, forgetRow],
-            @"Teaching sets how big a move counts from five of your own. Sensitivity scales that for both. Try it does "
-            "nothing to the music, so you can tune it while a song plays."),
+            @"Try it shows what Vesper hears, without changing the music."),
     ] footer:nil];
     page = shown;
     return shown;

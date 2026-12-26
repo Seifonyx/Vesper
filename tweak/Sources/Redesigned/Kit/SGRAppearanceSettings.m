@@ -49,7 +49,7 @@ NSArray<SGModRow *> *SGRAppearanceRows(void) {
     SGModRow *playingSign = SGSwitchRow(@"Vesper's playing sign", @"Its wave moves beside the song that's on",
                                         @"spotifyglass.redesign.playingsign");
     SGModRow *prettier = SGSwitchRow(@"Prettier icons", @"Apple Music style explicit badge", SGRKeyPrettierIcons);
-    SGModRow *explicitMark = SGHideRow(@"Explicit mark", @"The E beside explicit songs", SGKeyHideExplicit);
+    SGModRow *explicitMark = SGShowRow(@"Explicit mark", @"The E beside explicit songs", SGKeyHideExplicit);
     return @[
         profile,
         gradient,

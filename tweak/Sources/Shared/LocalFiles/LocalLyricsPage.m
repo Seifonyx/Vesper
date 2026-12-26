@@ -46,8 +46,7 @@ static NSString *playingLocalFile(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    _footer = SGNote(@"A file shows for the song whose title and artist it carries, or whose file name reads \"Artist - Title\". "
-                      "Swipe left on a file to delete it.");
+    _footer = SGNote(@"A file goes with the song it names. Swipe left to delete one.");
     self.tableView.tableFooterView = _footer;
 }
 

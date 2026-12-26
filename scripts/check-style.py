@@ -6,6 +6,8 @@ In the files that draw Vesper's own pages and pop-ups it stops a build that brin
   - a text size outside the set below (titles take SGDisplayFont and its sizes),
   - a corner of its own on a card, a field or a pop-up (SGCornerCard, SGCornerField, SGCornerSheet; up to 10 is a dot,
     a bar or a small picture),
+  - a switch that hides something under a plain name (SGHideRow is for "Hide ..."; SGShowRow for the thing itself),
+  - a note under a card longer than a line or two (LONGEST characters),
 and in every file, words people see that are spelt the American way, name the old project, or Are Written Like This.
 
     python3 scripts/check-style.py [path to tweak/Sources]
@@ -43,6 +45,10 @@ SKIP_FILES = re.compile(r'^(Shared/(Concerts/ConcertsStrings|LiveActivity/SGLive
                         r'App/About/(Licenses|AboutSettings)|App/TestRunner/|Diagnostics/|'
                         r'Redesigned/(ContextMenu/|Player/(SGROptionsGroups|QueueLook|PlayerHeader|PlayerMenu|Shaders/SGRShaders)|Kit/|Lyrics/(SGRKaraokeView|SGRSingControl))|'
                         r'Native/Album/)')
+LONGEST = 150
+HIDES = re.compile(r'SGHideRow\(@"(?!Hide )|SGShow(?:Row|n)\((?:SG\w+\()?@"Hide |Section\(@"Hide ')
+# A literal with the ones that go on from it on the next lines.
+WHOLE = re.compile(r'@"((?:\\.|[^"\\\n])*)"((?:\s*@?"(?:\\.|[^"\\\n])*")*)')
 STRING = re.compile(r'@"((?:\\.|[^"\\\n])*)"')
 
 found = []
@@ -58,10 +64,19 @@ for folder, _, names in os.walk(ROOT):
         page = bool(PAGES.match(path)) and path not in MAKERS
         with io.open(os.path.join(folder, name), encoding='utf-8') as handle:
             lines = handle.read().split('\n')
+        if page and not SKIP_FILES.match(path):
+            text = '\n'.join(lines)
+            for match in WHOLE.finditer(text):
+                said = match.group(1) + ''.join(re.findall(r'"((?:\\.|[^"\\\n])*)"', match.group(2)))
+                if len(said) > LONGEST and '\\n' not in said and '. ' in said and 'Icons: ' not in said:
+                    number = text.count('\n', 0, match.start()) + 1
+                    tell(path, number, '%d characters: a note is a line or two (%d at most)' % (len(said), LONGEST), said)
         for number, line in enumerate(lines, 1):
             bare = line.strip()
             if bare.startswith(('//', '*', '/*', '#import')) or '// style:' in line:
                 continue
+            if HIDES.search(line):
+                tell(path, number, 'on shows it, off hides it: name the thing and use SGShowRow', line)
             if page:
                 code = STRING.sub('@""', line).split('//')[0]
                 if COLOUR.search(code):

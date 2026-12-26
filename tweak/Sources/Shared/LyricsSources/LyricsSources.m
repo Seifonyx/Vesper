@@ -181,15 +181,15 @@ NSArray<SGLyricsProvider *> *SGLyricsAllProviders(void) {
             return provider;
         };
         all = @[
-            make(@"binilyrics", @"BiniLyrics", @"Apple Music word timing", SGBiniLyricsAsk),
-            make(@"musixmatch", @"Musixmatch", @"Spotify's licensed catalogue", SGMusixmatchAsk),
-            make(@"unison", @"Unison", @"Hand-timed, few tracks", SGUnisonAsk),
-            make(@"netease", @"NetEase", @"Word timing, censored", SGNetEaseAsk),
-            make(@"lrclib", @"LRCLIB", @"Line timing, open fallback", SGLrcLibAsk),
-            make(SGSpicyLyricsKey, @"Spicy Lyrics", @"Community word syncs, your own key", SGSpicyLyricsAsk),
-            make(@"qqmusic", @"QQ Music", @"Line timing, Chinese catalogue", SGQQMusicAsk),
-            make(@"kugou", @"KuGou", @"Word timing, Chinese catalogue", SGKuGouAsk),
-            make(@"genius", @"Genius", @"Plain text, web fallback", SGGeniusLyricsAsk),
+            make(@"binilyrics", @"BiniLyrics", @"Word by word, from Apple Music", SGBiniLyricsAsk),
+            make(@"musixmatch", @"Musixmatch", @"The one Spotify uses", SGMusixmatchAsk),
+            make(@"unison", @"Unison", @"Timed by hand, few songs", SGUnisonAsk),
+            make(@"netease", @"NetEase", @"Word by word, swearing hidden", SGNetEaseAsk),
+            make(@"lrclib", @"LRCLIB", @"Line by line, free for all", SGLrcLibAsk),
+            make(SGSpicyLyricsKey, @"Spicy Lyrics", @"Word by word, with your own key", SGSpicyLyricsAsk),
+            make(@"qqmusic", @"QQ Music", @"Line by line, best for Chinese songs", SGQQMusicAsk),
+            make(@"kugou", @"KuGou", @"Word by word, best for Chinese songs", SGKuGouAsk),
+            make(@"genius", @"Genius", @"The words only, with no timing", SGGeniusLyricsAsk),
             make(SGImportedLRCKey, @"Imported LRC", @"Your own .lrc files", SGImportedLRCAsk),
         ];
     });

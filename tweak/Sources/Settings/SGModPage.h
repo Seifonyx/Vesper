@@ -9,6 +9,8 @@
 @property (nonatomic) BOOL defaultOn;
 @property (nonatomic) BOOL flag;
 @property (nonatomic) BOOL forceOff;
+// The setting stored is a hide, and the switch reads the other way round: on shows the thing, off hides it (SGShown).
+@property (nonatomic) BOOL inverted;
 @property (nonatomic, copy) UIViewController *(^page)(void);
 @property (nonatomic, copy) NSString *(^value)(void);
 @property (nonatomic, copy) void (^action)(void);
@@ -64,7 +66,12 @@
 extern NSString *const SGRestartNote;
 
 SGModRow *SGSwitchRow(NSString *title, NSString *subtitle, NSString *key);   // on until switched off
-SGModRow *SGHideRow(NSString *title, NSString *subtitle, NSString *key);     // off until switched on
+// A thing on a screen, named for what it is ("Shuffle"): on shows it, off hides it. `key` is the setting that hides it.
+SGModRow *SGShowRow(NSString *title, NSString *subtitle, NSString *key);
+// Any switch of a setting that hides or stops something, read the other way round like SGShowRow's.
+SGModRow *SGShown(SGModRow *row);
+// Off until switched on, for a row that says "Hide ..." itself (scripts/check-style.py holds the two apart).
+SGModRow *SGHideRow(NSString *title, NSString *subtitle, NSString *key);
 // A switch for something the mod adds rather than takes away: off until it is asked for.
 SGModRow *SGOptionRow(NSString *title, NSString *subtitle, NSString *key);
 // A switch whose work is not finished: turning it on says so first, and offers the repo.

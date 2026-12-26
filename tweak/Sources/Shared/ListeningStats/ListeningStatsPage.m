@@ -174,7 +174,7 @@ UIViewController *SGListeningStatsPage(void) {
         SGNotedSection(@"Your history", @[
             SGStatRow(@"Plays", ^NSString *{ return [NSString stringWithFormat:@"%lu", (unsigned long)SGListeningLog().plays.count]; }),
             import,
-        ], @"Ask Spotify for your data in your account's privacy settings. When it arrives, pick the zip here. Plays already counted are skipped."),
+        ], @"Ask for your data in Spotify's privacy settings, then pick the zip here when it comes."),
         SGSection(nil, @[erase]),
     ] footer:nil];
     __weak SGModPage *weakPage = page;

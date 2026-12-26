@@ -256,7 +256,7 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
 }
 
 - (NSString *)headerFor:(NSInteger)section {
-    return section == SGRNavbarSectionTabs ? @"Tabs" : nil;
+    return section == SGRNavbarSectionTabs && _entries.count ? @"Tabs" : nil;
 }
 
 - (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
@@ -266,7 +266,8 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
     if ([self headerFor:section]) return SGSectionHeaderHeight;
-    return [self tableView:table numberOfRowsInSection:section] ? SGSectionGap : CGFLOAT_MIN;
+    if (![self tableView:table numberOfRowsInSection:section]) return CGFLOAT_MIN;
+    return section ? SGSectionGap : SGFirstSectionGap;
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
@@ -278,14 +279,14 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
     switch (path.section) {
         case SGRNavbarSectionSwitch: {
             BOOL labels = path.row == 1, appleIcons = path.row == 2;
-            NSString *title = appleIcons ? @"Vesper's tab icons" : labels ? @"Hide labels" : @"Your own tab bar";
-            NSString *detail = appleIcons ? @"Outlined, and filled for the tab you're on" : labels ? @"Shows the icons without their names" : nil;
+            NSString *title = appleIcons ? @"Vesper's tab icons" : labels ? @"Labels" : @"Your own tab bar";
+            NSString *detail = appleIcons ? @"Outlined, and filled for the tab you're on" : labels ? @"Each tab's name under its icon" : nil;
             SGFillCell(cell, title, detail, nil, nil);
             UISwitch *toggle = [UISwitch new];
             toggle.onTintColor = SGStarlight();
             toggle.tag = path.row;
             toggle.on = appleIcons ? SGFlag(SGRKeyNavbarVesperIcons, YES)
-                : labels ? SGFlag(SGRKeyNavbarHideLabels, YES) : SGEnabled(SGRKeyNavbar);
+                : labels ? !SGFlag(SGRKeyNavbarHideLabels, YES) : SGEnabled(SGRKeyNavbar);
             [toggle addTarget:self action:@selector(toggled:) forControlEvents:UIControlEventValueChanged];
             cell.accessoryView = toggle;
             break;
@@ -452,7 +453,7 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
     if (toggle.tag == 2) {
         SGSetEnabled(SGRKeyNavbarVesperIcons, toggle.on);
     } else {
-        SGSetEnabled(toggle.tag == 1 ? SGRKeyNavbarHideLabels : SGRKeyNavbar, toggle.on);
+        SGSetEnabled(toggle.tag == 1 ? SGRKeyNavbarHideLabels : SGRKeyNavbar, toggle.tag == 1 ? !toggle.on : toggle.on);
     }
     SGRRefreshTabBar();
 }

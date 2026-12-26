@@ -28,7 +28,7 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    UIView *note = SGNote(@"Logs are stored locally. They may contain diagnostic details; nothing is shared unless you choose Copy or Share.");
+    UIView *note = SGNote(@"The log stays on this iPhone unless you copy or share it.");
     self.tableView.tableHeaderView = note;
     SGFitNote(self.tableView, note, 12, 8);
 }

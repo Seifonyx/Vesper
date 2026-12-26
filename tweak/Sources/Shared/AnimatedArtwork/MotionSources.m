@@ -178,8 +178,7 @@ void SGMotionClipFor(NSString *uri, NSURL *canvas, NSString *artist, NSString *a
 
 SGModRow *SGMotionSourcesRow(void) {
     SGModRow *row = SGPageRow(@"Artwork sources", ^UIViewController *{
-        return SGSourcesPageMake(@"Artwork sources", @"Asked top to bottom until one has a clip for the track. Apple Music is "
-                                                     @"asked for the album by its name; it never sees your account.",
+        return SGSourcesPageMake(@"Artwork sources", @"The first one with a clip for the song is used.",
                                  allSources(), ^NSArray<NSString *> * { return SGMotionSourceOrder(); },
                                  ^(NSArray<NSString *> *keys) { [NSUserDefaults.standardUserDefaults setObject:keys forKey:SGKeyMotionSources]; });
     });

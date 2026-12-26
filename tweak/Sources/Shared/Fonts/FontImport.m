@@ -304,9 +304,9 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontCat
 - (void)refreshFooter {
     BOOL variable = [[NSUserDefaults.standardUserDefaults dictionaryForKey:SGKeyAppFontCatalog][@"variable"] boolValue];
     NSString *own = variable ? @"Your font has regular and bold in one file. " : self.styleCount == 1
-        ? @"Your font has a single style, so bold text comes out regular. Pick all the files of a family together to keep bold. "
-        : @"A font of your own comes from Files: a .ttf or .otf file, or all the files of one family picked together, so bold and italic stay. ";
-    _footer = SGNote([own stringByAppendingString:@"More fonts download when you choose Download and use, in place of your own. A few of Spotify's words keep its font. Restart Spotify to see a new one."]);
+        ? @"Your font has no bold of its own. "
+        : @"Pick a font's files in Files (.ttf or .otf), all of a family together to keep its bold. ";
+    _footer = SGNote([own stringByAppendingString:@"Restart Spotify to see a new font. A few of Spotify's words keep theirs."]);
     self.tableView.tableFooterView = _footer;
 }
 
@@ -353,11 +353,11 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontCat
 }
 
 - (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
-    return section == SGFontBuiltIn ? nil : SGSectionHeader(table, section == SGFontMore ? @"More fonts" : section == SGFontCatalog ? @"Curated fonts" : @"Your fonts");
+    return section == SGFontBuiltIn ? nil : SGSectionHeader(table, section == SGFontMore ? @"More fonts" : section == SGFontCatalog ? @"Ready to download" : @"Your fonts");
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
-    return section == SGFontBuiltIn ? SGSectionGap : SGSectionHeaderHeight;
+    return section == SGFontBuiltIn ? SGFirstSectionGap : SGSectionHeaderHeight;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {

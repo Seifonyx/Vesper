@@ -22,9 +22,9 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
         },
         ^NSString *(double value) { return [NSString stringWithFormat:@"%.2g pt", value]; });
     return @[
-        SGWithPreview(SGHideRow(@"Hide the device button", @"The speaker button on the mini player", SGRHideBarConnect), ^(CGRect r, BOOL on) {
+        SGWithPreview(SGShowRow(@"Device button", @"The speaker button on the mini player", SGRHideBarConnect), ^(CGRect r, BOOL on) {
             for (int i = 0; i < 3; i++) SGPreviewFill(SGPreviewRect(r, 0.08, 0.08 + i * 0.2, 0.84, 0.15), 0.12, 2);
-            SGPreviewMiniPlayer(r, !on, NO);
+            SGPreviewMiniPlayer(r, on, NO);
             SGPreviewTabBar(r);
         }),
         SGWithPreview(SGSwitchRow(@"Moving background", @"The cover's colours drift behind it", SGRKeyPlayerMotion), ^(CGRect r, BOOL on) {

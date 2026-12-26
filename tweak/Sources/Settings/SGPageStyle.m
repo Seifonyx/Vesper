@@ -85,13 +85,6 @@ static UIColor *lookAccent(void) {
 }
 
 UIColor *SGGreen(void) { return lookAccent() ?: [UIColor colorWithRed:0x1E / 255.0 green:0xD7 / 255.0 blue:0x60 / 255.0 alpha:1]; }
-UIColor *SGAccentMark(void) { return SGGreen(); }
-UIColor *SGOnAccent(void) {
-    CGFloat r, g, b, a;
-    if (![SGGreen() getRed:&r green:&g blue:&b alpha:&a]) return UIColor.whiteColor;
-    CGFloat luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    return luma > 0.45 ? SGOnStarlight() : UIColor.whiteColor;
-}
 UIColor *SGRed(void) { return [UIColor colorWithRed:0xF1 / 255.0 green:0x5E / 255.0 blue:0x6B / 255.0 alpha:1]; }
 // A near black page (true black with AMOLED on). SGRAmoled.x paints every grey this dark black in the redesign.
 UIColor *SGPageBackground(void) {
@@ -140,6 +133,7 @@ static UIImage *drawTile(NSString *symbol) {
 }
 
 const CGFloat SGSectionHeaderHeight = 44;
+const CGFloat SGFirstSectionGap = 8;
 const CGFloat SGSectionGap = 24;
 
 void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UIColor *color, NSString *symbolName) {
@@ -165,7 +159,7 @@ void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UICo
 }
 
 // A heading is laid out by hand, so it says its own height: a page that leaves the height to the table got a heading
-// of none, over its first row ("Asked in this order", "Files", "More fonts": the page tour of 26 December).
+// of none, over its first row ("Used in this order", "Files", "More fonts": the page tour of 26 December).
 @interface SGHeadingView : UIView
 @end
 

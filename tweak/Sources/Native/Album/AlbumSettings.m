@@ -12,19 +12,19 @@ UIViewController *SGAlbumSettingsPage(void) {
                 for (int i = 0; i < 4; i++) SGPreviewLines(SGPreviewRect(s, 0.1, 0.56 + i * 0.1, 0.7, 0.05), 2, 0.25);
             }),
         ]),
-        SGSection(@"Hide in the header", @[
-            SGHideRow(@"Explore (video deck)", @"The row of short videos under the cover", SGHideAlbumExplore),
-            SGHideRow(@"Add to library", @"The plus button beside the title", SGHideAlbumAddTo),
-            SGHideRow(@"Download", @"The download arrow beside the title", SGHideAlbumDownload),
-            SGHideRow(@"More options", @"The ⋯ button beside the title", SGHideAlbumMore),
+        SGSection(@"In the header", @[
+            SGShowRow(@"Explore (video deck)", @"The row of short videos under the cover", SGHideAlbumExplore),
+            SGShowRow(@"Add to library", @"The plus button beside the title", SGHideAlbumAddTo),
+            SGShowRow(@"Download", @"The download arrow beside the title", SGHideAlbumDownload),
+            SGShowRow(@"More options", @"The ⋯ button beside the title", SGHideAlbumMore),
         ]),
-        SGNotedSection(@"Hide on the page", @[
-            SGHideRow(@"More by the artist", @"The artist's other releases under the tracks", SGHideAlbumMoreBy),
-            SGHideRow(@"Related music videos", @"Videos that go with the album", SGHideAlbumVideos),
-            SGHideRow(@"Concerts", @"The artist's upcoming shows", SGHideAlbumConcerts),
-            SGHideRow(@"Merch", @"The artist's shop items", SGHideAlbumMerch),
-            SGHideRow(@"You might also like", @"Albums Spotify suggests at the bottom", SGHideAlbumYouMightLike),
-        ], @"Works only with Spotify in English."),
+        SGNotedSection(@"On the page", @[
+            SGShowRow(@"More by the artist", @"The artist's other releases under the tracks", SGHideAlbumMoreBy),
+            SGShowRow(@"Related music videos", @"Videos that go with the album", SGHideAlbumVideos),
+            SGShowRow(@"Concerts", @"The artist's upcoming shows", SGHideAlbumConcerts),
+            SGShowRow(@"Merch", @"The artist's shop items", SGHideAlbumMerch),
+            SGShowRow(@"You might also like", @"Albums Spotify suggests at the bottom", SGHideAlbumYouMightLike),
+        ], @"Hiding these works only with Spotify in English."),
     ];
     return [[SGModPage alloc] initWithTitle:@"Album" intro:nil sections:sections footer:nil];
 }

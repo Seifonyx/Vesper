@@ -54,7 +54,7 @@ static UIImage *preview(NSString *file) {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
     self.title = @"App icon";
     _files = availableFiles();
-    _footer = SGNote(@"iOS confirms each change in an alert of its own. The name under the icon is set when the app is signed: rename it in Feather, Sideloadly or whatever signs it.");
+    _footer = SGNote(@"iOS asks each time you change it. The name under the icon is set by the app that signs Vesper.");
     return self;
 }
 

@@ -178,6 +178,7 @@ static NSString *cellLabel(SGGestureAction action) {
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
+    if (section == 0) return SGFirstSectionGap;
     return section == 1 || section == 2 || section == 5 ? SGSectionHeaderHeight : SGSectionGap;
 }
 

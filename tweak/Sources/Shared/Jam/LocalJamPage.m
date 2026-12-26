@@ -62,15 +62,15 @@ UIViewController *SGLocalJamPage(void) {
     SGModRow *status = SGStatRow(@"Room", ^NSString *{ return at.status.length ? at.status : @"Not in a Jam"; });
     status.refreshOn = SGLocalJamDidChangeNotification;
     SGModRow *members = SGStatRow(@"Listeners", ^NSString *{
-        return at.joined ? [at.memberNames componentsJoinedByString:@" · "] : @"";
+        return at.joined ? [at.memberNames componentsJoinedByString:@" · "] : @"None";
     });
     members.refreshOn = SGLocalJamDidChangeNotification;
-    SGModRow *song = SGStatRow(@"Playing", ^NSString *{ return at.nowPlayingTitle ?: @""; });
+    SGModRow *song = SGStatRow(@"Playing", ^NSString *{ return at.nowPlayingTitle.length ? at.nowPlayingTitle : @"Nothing"; });
     song.refreshOn = SGLocalJamDidChangeNotification;
     SGModRow *queue = SGStatRow(@"Shared queue", ^NSString *{
-        if (!at.queue.count) return @"";
+        if (!at.queue.count) return @"Empty";
         SGLocalJamEntry *head = at.queue.firstObject;
-        return [NSString stringWithFormat:@"%lu queued · next %@ — %@",
+        return [NSString stringWithFormat:@"%lu songs, next %@ by %@",
             (unsigned long)at.queue.count, head.title, head.artist];
     });
     queue.refreshOn = SGLocalJamDidChangeNotification;
@@ -79,14 +79,14 @@ UIViewController *SGLocalJamPage(void) {
         return [NSString stringWithFormat:@"%ld ms", (long)at.ping];
     });
     ping.refreshOn = SGLocalJamDidChangeNotification;
+    ping.visible = ^BOOL { return at.joined && !at.hosting && at.ping >= 0; };
 
     return [[SGModPage alloc] initWithTitle:@"Local Jam"
         intro:nil
         sections:@[
             SGNotedSection(nil, @[master, start, join, leave, aux], SGRestartNote),
             SGNotedSection(@"In the room", @[add, status, members, song, queue, ping],
-                @"The host's Spotify plays the queue and everyone follows. Keep both phones "
-                @"unlocked for the first seconds of a song."),
+                @"The host's songs play on every phone. Keep the phones unlocked as a song starts."),
         ]
         footer:@"It all stays on your Wi-Fi. Spotify never sees it."];
 }

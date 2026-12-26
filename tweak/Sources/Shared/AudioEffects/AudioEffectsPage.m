@@ -411,7 +411,7 @@ static NSString *introText(void) {
     NSString *song = track.current && track.title.length
         ? (track.artist.length ? [NSString stringWithFormat:@"%@ by %@", track.title, track.artist] : track.title) : nil;
     if (!song) return @"Play a song to set its sound. Each song keeps its own, and plays with it every time.";
-    return [NSString stringWithFormat:@"The sound of %@. Changes apply straight away and stay with this song, every time it plays; other songs keep their own. Headphones and Graphic EQ are for every song.", song];
+    return [NSString stringWithFormat:@"The sound of %@. Changes stay with this song; Headphones and Graphic EQ are for every song.", song];
 }
 
 - (void)viewDidLoad {
@@ -750,7 +750,7 @@ static NSString *introText(void) {
 }
 
 - (void)confirmReset {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Reset this song's sound?" message:@"This song goes back to Spotify's own sound: every effect off, speed, pitch, boost and reverb back to normal. Other songs, your headphones' curve and your imported files stay." preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Reset this song's sound?" message:@"This song goes back to Spotify's own sound. Other songs and your headphones' correction stay." preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"Reset" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
         if (SGSongSoundCurrentURI()) SGSongSoundResetCurrent();
         else SGDSPResetAll();

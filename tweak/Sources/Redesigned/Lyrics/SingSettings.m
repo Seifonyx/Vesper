@@ -18,9 +18,8 @@ static NSString *aboutSize(void) {
 }
 
 static NSString *footer(void) {
-    return @"Sing turns the vocals of the song playing down to sing over, from the microphone in its lyrics. "
-           "It works on iOS 18 or later. Choose the full model for the best separation (210 MB) or the light "
-           "model for a smaller download (31 MB). Each runs only on this iPhone. The switch and the download apply straight away.";
+    return @"Turns the singer down so you can sing. It needs a voice model on this iPhone: full (210 MB) sounds "
+            "best, light (31 MB) is smaller.";
 }
 
 static void tell(NSString *title, NSString *message) {
@@ -59,7 +58,7 @@ static void explainModel(void) {
                          : [NSString stringWithFormat:@"Sing needs its voice model, %@, before its microphone shows in the lyrics.", aboutSize()]);
             break;
         default:
-            tell(@"Voice model", @"The download goes on while Spotify is in the background. Sing's microphone shows in the lyrics once it is in.");
+            tell(@"Voice model", @"You can leave Spotify while it downloads. Then the microphone shows in the lyrics.");
     }
 }
 
@@ -99,11 +98,10 @@ static void confirmRemove(void) {
     [SGTopController() presentViewController:alert animated:YES completion:nil];
 }
 
-// Below iOS 18 the switch is a row saying what is missing, the way Redesigned UI's does below iOS 26.
+// Below iOS 18 the switch is a row saying what is missing, the way Redesign's does below iOS 26.
 static SGModRow *unavailableRow(void) {
     return SGStatActionRow(@"Sing", nil, ^NSString *{ return @"Needs iOS 18"; }, ^{
-        tell(@"Sing", [NSString stringWithFormat:@"Sing separates a song's vocals on this iPhone with a voice model that needs iOS 18. "
-                       "This iPhone runs iOS %@.", UIDevice.currentDevice.systemVersion]);
+        tell(@"Sing", [NSString stringWithFormat:@"Sing needs iOS 18. This iPhone runs iOS %@.", UIDevice.currentDevice.systemVersion]);
     });
 }
 
@@ -112,7 +110,7 @@ static SGModSection *karaokeSection(void) {
     SGModRow *sing = SGOptionRow(@"Sing", @"The microphone in the lyrics", SGRKeySing);
     sing.changed = ^(BOOL on) { SGRSingApplySwitch(); };
     SGModRow *ignoreResourceWarnings = SGSwitchRow(@"Ignore heat and memory warnings",
-        @"Keep Sing running during thermal or memory pressure. This can make your iPhone unstable or cause apps to close.",
+        @"Sing goes on when the iPhone is hot or low on memory. Apps may close.",
         SGKeySingIgnoreResourceWarnings);
     ignoreResourceWarnings.changed = ^(BOOL on) { SGSingResourceWarningsChanged(); };
 
@@ -184,9 +182,7 @@ UIViewController *SGSpatialVoiceSettingsPage(void) {
     };
     SGSpatialVoicePage *made = [[SGSpatialVoicePage alloc] initWithTitle:@"Spatial voice" intro:nil sections:@[
         SGNotedSection(nil, @[spatial],
-                       @"The singer's voice keeps its place in front of you as you turn your head, while the rest of the song turns with "
-                       @"you; stay turned, and it comes round in front again. It follows your head through headphones that track it "
-                       @"and asks for Motion & Fitness the first time. While iOS's own spatial audio is on, the voice is left to it."),
+                       @"The voice stays in front of you as you turn your head. It needs headphones that track your head."),
         SGNotedSection(@"Sound", @[
             SGSliderRow(@"Distance", nil, 1, 6.5, 0.5, ^double { return SGSingSpatialDistance(); }, ^(double value) {
                 SGSetSingSpatialSound(value, SGSingSpatialRoom(), SGSingSpatialFront(), SGSingSpatialWidth());
@@ -200,8 +196,7 @@ UIViewController *SGSpatialVoiceSettingsPage(void) {
             SGSliderRow(@"Instruments width", nil, 0, 200, 5, ^double { return SGSingSpatialWidth(); }, ^(double value) {
                 SGSetSingSpatialSound(SGSingSpatialDistance(), SGSingSpatialRoom(), SGSingSpatialFront(), value);
             }, ^NSString *(double value) { return [NSString stringWithFormat:@"%.0f%%", value]; }),
-        ], @"Distance and room set how far ahead the voice sings and how much of the room surrounds it. Back in front sets how "
-           "long a head that stays turned takes to bring the voice ahead again. Instruments width widens or narrows the rest of the song."),
+        ], @"Distance: how far away the voice sings. Back in front: how soon it comes round when you stay turned."),
     ] footer:nil];
     page = made;
     return made;

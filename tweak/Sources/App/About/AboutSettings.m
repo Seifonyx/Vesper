@@ -27,7 +27,7 @@ static void resetAll(void) {
 
 static void confirmReset(void) {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Reset all settings?"
-                                                                  message:@"Spotify restarts as it came, with every one of Vesper's settings off and your tab bar layout gone. Spotify's own settings stay."
+                                                                  message:@"All of Vesper's settings and your tab bar layout go back to how they came. Spotify's own settings stay."
                                                            preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"Reset and restart" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) { resetAll(); }]];
     [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
@@ -148,11 +148,11 @@ static UIViewController *advancedPage(void) {
             SGSignTweaksAndRestart(SGTweakLibraries(NO));
         }), @"signature")];
     }
-    [install addObject:withSymbol(SGHideRow(@"Hide the lock screen alert", @"The notice that the lock screen cannot open this copy", SGKeyHideSigningWarning), @"lock.slash")];
+    [install addObject:withSymbol(SGHideRow(@"Hide the Lock Screen alert", @"The notice that the Lock Screen cannot open this copy", SGKeyHideSigningWarning), @"lock.slash")];
     [sections addObject:SGSection(@"This install", install)];
     if (developer()) {
         [sections addObject:SGSection(@"For the developer", [@[
-            withSymbol(SGHideRow(@"Test builds", @"Also install builds still being tested", SGKeyUpdateTestBuilds), @"hammer"),
+            withSymbol(SGOptionRow(@"Test builds", @"Also install builds still being tested", SGKeyUpdateTestBuilds), @"hammer"),
             withSymbol(SGActionRow(@"Test channel token", nil, ^{ askForTestToken(); }), @"key"),
         ] arrayByAddingObjectsFromArray:SGMeasuringRows()])];
     }

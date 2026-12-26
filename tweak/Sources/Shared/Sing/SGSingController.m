@@ -266,7 +266,7 @@ static void workerStatus(void *context, int32_t status) {
         }
         if (now < session.attachDeadline) { [self publish:SGSingPreparing explanation:nil]; return; }
         _blockedTrack = session.track; [self stop:YES unload:NO];
-        [self publish:SGSingFailed explanation:@"Sing needs a supported Spotify audio source with local 44.1 kHz stereo playback. Start a song on this iPhone and try again."];
+        [self publish:SGSingFailed explanation:@"Sing cannot use this song. Start a song on this iPhone and try again."];
     }
 }
 - (void)workerStatus:(int32_t)status session:(SGSingSession *)session {
@@ -293,7 +293,7 @@ static void workerStatus(void *context, int32_t status) {
         [self streamStopped:session];
     } else if (status == SGStemFailed || status == SGStemFinished) {
         _blockedTrack = session.track; [self stop:NO unload:YES];
-        [self publish:SGSingFailed explanation:@"Sing stopped because the voice model could not keep processing this song. The original audio will continue."];
+        [self publish:SGSingFailed explanation:@"Sing stopped, as this song was too much for it. The song plays on as it is."];
     }
 }
 - (void)streamStopped:(SGSingSession *)session {

@@ -67,14 +67,14 @@ UIViewController *SGHomeSettingsPage(void) {
             SGWithSymbol(gradient, @"rectangle.tophalf.inset.filled"),
             SGFlagRow(@"Pull to refresh", @"ios-home-evopage-impl.pull_to_refresh_enabled"),
         ]),
-        SGSection(@"Hide on Home", @[
-            SGHideRow(@"Filters", @"Music, Podcasts and the other chips at the top", SGHideHomePills),
-            SGHideRow(@"Shortcuts grid", @"The grid of recent playlists", SGHideHomeShortcuts),
-            SGHideRow(@"Promo cards", @"Spotify's ads for its own features", SGHideHomePromo),
-            SGHideRow(@"Preview cards", @"The cards that play a clip as you scroll", SGHideHomePreviews),
-            SGHideRow(@"DJ card", @"The card that starts Spotify's DJ", SGHideHomeDJ),
-            SGKillRow(@"DJ button", @"ios-home-evopage-impl.idj_show_dj_button"),
-            SGKillRow(@"DJ beta badge", @"ios-home-evopage-impl.dj_mdc_beta_badge_enabled"),
+        SGSection(@"On Home", @[
+            SGShowRow(@"Filters", @"Music, Podcasts and the other chips at the top", SGHideHomePills),
+            SGShowRow(@"Shortcuts grid", @"The grid of recent playlists", SGHideHomeShortcuts),
+            SGShowRow(@"Promo cards", @"Spotify's ads for its own features", SGHideHomePromo),
+            SGShowRow(@"Preview cards", @"The cards that play a clip as you scroll", SGHideHomePreviews),
+            SGShowRow(@"DJ card", @"The card that starts Spotify's DJ", SGHideHomeDJ),
+            SGShown(SGKillRow(@"DJ button", @"ios-home-evopage-impl.idj_show_dj_button")),
+            SGShown(SGKillRow(@"DJ beta badge", @"ios-home-evopage-impl.dj_mdc_beta_badge_enabled")),
         ]),
     ];
     return [[SGModPage alloc] initWithTitle:@"Home & Library" intro:nil sections:sections footer:nil];

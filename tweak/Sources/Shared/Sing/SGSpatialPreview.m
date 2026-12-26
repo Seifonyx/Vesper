@@ -391,15 +391,12 @@ static CAGradientLayer *floorLight(CGPoint at, CGFloat size, UIColor *color, CGF
 - (void)updateCaption {
     NSString *text;
     if (_live) {
-        text = SGSingSpatial() ? @"Following your head. Turn it, and the voice keeps its place in the room while the rest of the song turns "
-                                 @"with you; stay turned, and it comes round in front again."
+        text = SGSingSpatial() ? @"Following your head. Turn it, and the voice keeps its place."
                                : @"Following your head. Turn Spatial voice on to hear the voice keep its place as you turn.";
     } else if (_allowed == CMAuthorizationStatusDenied || _allowed == CMAuthorizationStatusRestricted) {
-        text = @"Motion & Fitness is off for Spotify, so the voice stays ahead. Settings > Privacy & Security > Motion & Fitness "
-               @"turns it on.";
+        text = @"Turn on Motion & Fitness for Spotify in Settings > Privacy & Security to follow your head.";
     } else {
-        text = @"Preview. With AirPods that track your head, it follows yours: turn, and the voice keeps its place in the room "
-               @"while the rest of the song turns with you.";
+        text = @"A preview. With AirPods that track your head, the voice keeps its place as you turn.";
     }
     if ([text isEqualToString:_caption.text]) return;
     if (_caption.text) {

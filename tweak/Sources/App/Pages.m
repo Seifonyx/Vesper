@@ -32,7 +32,8 @@
 #import "Redesigned/Artist/Artist.h"
 #import "Redesigned/Playlist/Playlist.h"
 
-NSString *const SGRedesignedUIInfo = @"Vesper's redesigned look, leaning towards Apple Music's style. The classic look's own settings do nothing in it.\n\nThe classic look keeps Spotify's screens and gives you more to change on them.";
+NSString *const SGRedesignedUIInfo = @"Redesign: Vesper's own look, in Apple Music's style.\n\nClassic: Spotify's screens, with more to change "
+                        "on them.";
 NSNotificationName const SGSidebarBadgeTextDidChangeNotification = @"spotifyglass.sidebarBadgeTextDidChange";
 
 static NSString *sidebarBadgeText(void) {
@@ -41,7 +42,7 @@ static NSString *sidebarBadgeText(void) {
 }
 
 static SGModRow *sidebarBadgeTextRow(void) {
-    SGModRow *row = SGStatActionRow(@"Sidebar badge text", @"Change the text shown in Spotify's sidebar badge",
+    SGModRow *row = SGStatActionRow(@"Sidebar badge text", @"What the badge in Spotify's side menu says",
         ^NSString *{ return sidebarBadgeText(); }, ^{
             UIViewController *top = SGTopController();
             UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Sidebar badge text"
@@ -78,9 +79,9 @@ static void offerRestart(BOOL on) {
 }
 
 static SGModRow *unavailableRow(void) {
-    SGModRow *row = SGStatActionRow(@"Redesigned UI", nil, ^NSString *{ return @"Needs iOS 26"; }, ^{
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Redesigned UI"
-            message:[NSString stringWithFormat:@"The redesign is built on Liquid Glass, which iOS 26 draws and no earlier version can. This phone runs iOS %@, so Vesper gives you its classic look instead: Spotify's own screens with everything else Vesper adds on them.", UIDevice.currentDevice.systemVersion]
+    SGModRow *row = SGStatActionRow(@"Redesign", nil, ^NSString *{ return @"Needs iOS 26"; }, ^{
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Redesign"
+            message:[NSString stringWithFormat:@"The redesign needs iOS 26, and this iPhone runs iOS %@. Vesper keeps its classic look here.", UIDevice.currentDevice.systemVersion]
             preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
         [SGTopController() presentViewController:alert animated:YES completion:nil];
@@ -92,7 +93,7 @@ static SGModRow *unavailableRow(void) {
 // rows where they act: this switch on the page, Home's own on Home, colour and type on their page).
 SGModRow *SGLookRow(void) {
     if (!SGRedesignAvailable()) return unavailableRow();
-    SGModRow *redesign = SGOptionRow(@"Redesigned UI", @"Vesper's own Liquid Glass look", SGKeyRedesign);
+    SGModRow *redesign = SGOptionRow(@"Redesign", @"Vesper's own Liquid Glass look", SGKeyRedesign);
     redesign.info = SGRedesignedUIInfo;
     redesign.changed = ^(BOOL on) {
         SGSetRedesignedUI(on);

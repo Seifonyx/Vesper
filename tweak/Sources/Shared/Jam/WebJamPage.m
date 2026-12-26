@@ -131,7 +131,7 @@ static UIImage *WebJamQRCode(NSString *text) {
             @"They hear what you play and can ask for songs, with no account."),
         SGNotedSection(@"Address", @[status, address, copy, share, open, queue],
             @"Scan the code or open the address. Requests play once the song ends."),
-    ] footer:@"Anyone on this Wi-Fi with the address can listen. Keep Spotify open and play on this iPhone; guests hear it a moment later."])) return nil;
+    ] footer:@"Anyone on this Wi-Fi with the address can listen. Keep Spotify open here."])) return nil;
 
     toggle.changed = ^(BOOL on) { SGWebJamSetEnabled(on); };
     return self;

@@ -27,6 +27,7 @@ NSArray<NSString *> *SGSettingsSearchWords(NSString *word) {
 // Every word of the query is somewhere in the row's title, line or place (in any order, any case or accent).
 BOOL SGSettingsSearchMatches(NSString *query, SGModRow *row, NSString *place) {
     NSString *text = [NSString stringWithFormat:@"%@ %@ %@ %@", row.title ?: @"", row.subtitle ?: @"", place ?: @"", row.info ?: @""];
+    if (row.inverted) text = [text stringByAppendingString:@" hide show"];
     for (NSString *raw in [query.lowercaseString componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet]) {
         if (!raw.length) continue;
         BOOL found = NO;

@@ -19,7 +19,7 @@ UIAction *SGLyricsDownloadAction(NSString *contextURI) {
         if (busy) SGLyricsDownloadStop(context);
         else SGLyricsDownloadStart(context);
     }];
-    item.subtitle = status ?: @"Keep them for offline and the lock screen";
+    item.subtitle = status ?: @"Keep them for offline and the Lock Screen";
     return item;
 }
 

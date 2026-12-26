@@ -4,9 +4,9 @@
 #import "KeyCommands.h"
 
 SGModRow *SGKeyboardShortcutsRow(void) {
-    return SGSwitchRow(@"Keyboard shortcuts",
-                       @"Space plays or pauses, the arrows skip, L toggles lyrics, Escape closes a sheet and ⌘1–⌘3 switch tabs",
-                       SGKeyKeyboardShortcuts);
+    SGModRow *row = SGSwitchRow(@"Keyboard shortcuts", @"For a keyboard connected to this iPhone", SGKeyKeyboardShortcuts);
+    row.info = @"Space plays or pauses, the arrows skip, L shows the lyrics, Escape closes a pop-up, and ⌘1 to ⌘3 switch tabs.";
+    return row;
 }
 
 static UIWindow *activeWindow(void) {

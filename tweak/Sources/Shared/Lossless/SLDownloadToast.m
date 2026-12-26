@@ -226,7 +226,7 @@ static NSString *slDuration(double seconds) {
         _view.cover.tintColor = [UIColor colorWithRed:1 green:0.55 blue:0.5 alpha:1];
     } else if (!_cover) {
         _view.cover.image = [UIImage systemImageNamed:@"checkmark.circle.fill"];
-        _view.cover.tintColor = SGAccentMark();
+        _view.cover.tintColor = SGStarlight();
     }
     [UIView animateWithDuration:0.25 animations:^{ [self place]; }];
     [_timer invalidate];

@@ -505,7 +505,7 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
         return current.page();
     };
     shaderStyle.refreshOn = SGRShaderLibraryChangedNotification;
-    SGModRow *shaderLibrary = SGPageRow(@"Shader library", ^UIViewController *{ return SGRShaderLibrarySettingsPage(); });
+    SGModRow *shaderLibrary = SGPageRow(@"Your backgrounds", ^UIViewController *{ return SGRShaderLibrarySettingsPage(); });
 
     NSArray<SGModRow *> *blur = @[
         opacitySlider(@"Blurred artwork opacity", SGRKeyPlayerBackdropOpacity, stillOrFill, refreshArtworkOpacity),
@@ -543,11 +543,9 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
         SGNotedSection(@"This song", @[lyricsBlur, lyricsSource],
                        @"Remembered for each song."),
         SGSection(@"Background", @[choosePicture, visualizerLyrics, animatedFallback]),
-        SGNotedSection(nil, fluid, @"Brightness above 100% can make white text harder to read. A paused song holds the "
-                    @"background still. Animated and Visualiser use these where they show Fluid."),
+        SGNotedSection(nil, fluid, @"Brightness above 100% can make white text harder to read. A paused song holds the background still."),
         SGSection(nil, @[shaderStyle, shaderLibrary]),
-        SGNotedSection(@"Background opacity", blur, @"Lower opacity makes each background layer more transparent. "
-                    @"Canvas and lyrics sliders reduce blur strength directly; at 0% the blur is fully transparent."),
+        SGNotedSection(@"Background opacity", blur, @"Lower opacity lets more show through. At 0% blur, nothing is blurred."),
         SGNotedSection(@"Controls", @[
                        SGSwitchRow(@"Let the screen lock", @"Off keeps it awake while the player is open",
                                    SGRKeyPlayerAllowAutoLock),
@@ -593,22 +591,22 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
                            SGPreviewFillColor(SGPreviewRect(s, 0.8, 0.57, 0.1, 0.05), tint ?: [UIColor colorWithWhite:1 alpha:0.9], 1.5);
                        })],
                        @"The volume slider controls this iPhone, or the speaker while Spotify plays on another device."),
-        SGNotedSection(@"Hide", @[
-                       SGWithPreview(SGHideRow(@"Hide shuffle", nil, SGRKeyPlayerHideShuffle), ^(CGRect s, BOOL on) {
+        SGNotedSection(@"On the player", @[
+                       SGWithPreview(SGShowRow(@"Shuffle", @"Left of the controls", SGRKeyPlayerHideShuffle), ^(CGRect s, BOOL on) {
                            playerScreen(s);
                            SGPreviewControls(s, 0.8, NO, nil);
                            CGFloat cy = s.origin.y + 0.8 * s.size.height;
-                           if (!on) SGPreviewFill(CGRectMake(s.origin.x + 5, cy - 2, 6, 4), 0.9, 1);
+                           if (on) SGPreviewFill(CGRectMake(s.origin.x + 5, cy - 2, 6, 4), 0.9, 1);
                            SGPreviewFill(CGRectMake(CGRectGetMaxX(s) - 11, cy - 2, 6, 4), 0.35, 1);
                        }),
-                       SGWithPreview(SGHideRow(@"Hide repeat", nil, SGRKeyPlayerHideRepeat), ^(CGRect s, BOOL on) {
+                       SGWithPreview(SGShowRow(@"Repeat", @"Right of the controls", SGRKeyPlayerHideRepeat), ^(CGRect s, BOOL on) {
                            playerScreen(s);
                            SGPreviewControls(s, 0.8, NO, nil);
                            CGFloat cy = s.origin.y + 0.8 * s.size.height;
                            SGPreviewFill(CGRectMake(s.origin.x + 5, cy - 2, 6, 4), 0.35, 1);
-                           if (!on) SGPreviewFill(CGRectMake(CGRectGetMaxX(s) - 11, cy - 2, 6, 4), 0.9, 1);
+                           if (on) SGPreviewFill(CGRectMake(CGRectGetMaxX(s) - 11, cy - 2, 6, 4), 0.9, 1);
                        }),
-                       SGHideRow(@"Hide the video button", @"Over the title of songs with a video", SGRKeyPlayerHideVideoSwitch)], nil),
+                       SGShowRow(@"Video button", @"Over the title of songs with a video", SGRKeyPlayerHideVideoSwitch)], nil),
         SGNotedSection(@"Mini player", SGRNowPlayingBarRows(),
                        nil), nil];
     if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {

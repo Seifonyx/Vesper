@@ -240,8 +240,8 @@ void SGShowReport(UIImage *screen, NSString *tree) {
     shake.defaultOn = SGFlag(SGKeyUpdateTestBuilds, NO);
     SGReportPage *made = [[SGReportPage alloc] initWithTitle:@"Send a report" intro:nil sections:@[
         SGSection(@"Add", add),
-        SGNotedSection(nil, @[send], @"It holds this build, your iPhone model and iOS version, Vesper's settings and its log "
-                                       @"since Spotify opened. Nothing from your Spotify account."),
+        SGNotedSection(nil, @[send], @"It holds Vesper's version, settings and log, and your iPhone's model and iOS. Nothing from your Spotify "
+                        "account."),
         SGSection(nil, @[shake]),
     ] footer:nil];
     page = made;

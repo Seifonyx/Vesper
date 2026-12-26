@@ -17,7 +17,7 @@ static void showAlert(UIViewController *owner, NSString *title, NSString *messag
 static void tick(UITableViewCell *cell, BOOL on) {
     if (on) {
         UIImageView *tick = SGSymbolView(@"checkmark", 13, UIImageSymbolWeightSemibold, 16);
-        tick.tintColor = SGAccentMark();
+        tick.tintColor = SGStarlight();
         cell.accessoryView = tick;
     }
     cell.accessibilityTraits = on ? UIAccessibilityTraitButton | UIAccessibilityTraitSelected : UIAccessibilityTraitButton;
@@ -159,11 +159,8 @@ static NSArray<NSString *> *userPresetNames(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    _footer = SGNote(@"Picking a preset turns Audio Lab on and replaces the other effects' settings. A built-in "
-                      "preset leaves the Graphic EQ, your headphones' correction, as it is; your own presets keep every "
-                      "effect, the Graphic EQ too. What you had before the first pick is kept under Yours as Before presets. "
-                      "Swipe left on one of yours to export or delete it, and import one someone shared from the row under "
-                      "Save. A preset of the same name is never replaced without a say.");
+    _footer = SGNote(@"Your sound from before the first pick is kept as Before presets. Swipe left on one of yours to share or "
+                      "delete it.");
     self.tableView.tableFooterView = _footer;
 }
 
@@ -390,7 +387,7 @@ typedef NS_ENUM(NSInteger, SGDSPHeadphoneSection) {
         [_search.topAnchor constraintEqualToAnchor:_searchHeader.topAnchor constant:kSearchTop],
         [_search.heightAnchor constraintEqualToConstant:44],
     ]];
-    _header = SGNote(@"Corrections that make your headphones sound neutral, measured by AutoEq. Picking one turns Audio Lab and the Graphic EQ on with it.");
+    _header = SGNote(@"Make your headphones sound neutral, with corrections measured by AutoEq.");
     table.tableHeaderView = _header;
     _footer = SGNote(@"From AutoEq by Jaakko Pasanen, MIT licence. Pull down to fetch the list again.");
     table.tableFooterView = _footer;
@@ -505,8 +502,7 @@ static BOOL headphoneInUse(void) {
 
 - (NSString *)outputFooter {
     NSString *name = SGAutoEqOutputName();
-    return [NSString stringWithFormat:@"With this on, the correction you pick is kept for %@. It comes back each time audio plays through "
-            "%@, and goes off on outputs with none remembered.", name, name];
+    return [NSString stringWithFormat:@"The correction you pick comes on with %@ and goes off with %@.", name, name];
 }
 
 - (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {

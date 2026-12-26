@@ -333,10 +333,52 @@ void SGVesperPlaceMarkBeforeTitle(UIView *mark, UILabel *title, CGRect line) {
 
 static NSString *const kEmptyIdentifier = @"vesper.empty";
 
+// Laid out from its own width: a table hands it another than the one it was made at (the page tour of 26 December had
+// it off the right edge on four pages).
+@interface SGVesperEmptyView : UIView
+@property (nonatomic, strong) UIImageView *mark;
+@property (nonatomic, copy) NSArray<UILabel *> *labels;
+@end
+
+@implementation SGVesperEmptyView {
+    CGFloat _tall;
+}
+
+- (CGFloat)heightLaidOutAt:(CGFloat)width {
+    static const CGFloat kTop = 44, kSide = 40, kBottom = 32;
+    CGFloat y = kTop, room = MAX(0, width - 2 * kSide);
+    CGSize size = self.mark.image.size;
+    self.mark.frame = CGRectMake(round((width - size.width) / 2), y, size.width, size.height);
+    y += size.height + 18;
+    for (UILabel *label in self.labels) {
+        CGFloat height = ceil([label sizeThatFits:CGSizeMake(room, CGFLOAT_MAX)].height);
+        label.frame = CGRectMake(kSide, y, room, height);
+        y += height + 6;
+    }
+    return y + kBottom;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat height = [self heightLaidOutAt:self.bounds.size.width];
+    if (fabs(height - self.bounds.size.height) < 1 || fabs(height - _tall) < 1) return;
+    _tall = height;   // handed back once a height: a footer set on every pass lays the table out again forever
+    UITableView *table = (UITableView *)self.superview;
+    CGRect frame = self.frame;
+    frame.size.height = height;
+    self.frame = frame;
+    if ([table isKindOfClass:UITableView.class] && table.tableFooterView == self) table.tableFooterView = self;
+}
+
+@end
+
 UIView *SGVesperEmptyState(NSString *title, NSString *line, CGFloat width) {
-    static const CGFloat kTop = 44, kMark = 34, kSide = 40, kBottom = 32;
-    UIImageView *mark = [[UIImageView alloc] initWithImage:SGVesperMarkImage(kMark, SGStarlight())];
-    mark.isAccessibilityElement = NO;
+    SGVesperEmptyView *box = [[SGVesperEmptyView alloc] initWithFrame:CGRectMake(0, 0, width, 0)];
+    box.accessibilityIdentifier = kEmptyIdentifier;
+    box.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    box.mark = [[UIImageView alloc] initWithImage:SGVesperMarkImage(34, SGStarlight())];
+    box.mark.isAccessibilityElement = NO;
+    [box addSubview:box.mark];
     UILabel *name = [UILabel new];
     name.text = title;
     name.font = SGDisplayFont(SGEmptyTitleSize);
@@ -346,26 +388,16 @@ UIView *SGVesperEmptyState(NSString *title, NSString *line, CGFloat width) {
     detail.text = line;
     detail.font = [UIFont systemFontOfSize:15];
     detail.textColor = SGQuietGrey();
-    UIView *box = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 0)];
-    box.accessibilityIdentifier = kEmptyIdentifier;
-    box.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    CGFloat y = kTop;
-    CGSize size = mark.image.size;
-    mark.frame = CGRectMake(round((width - size.width) / 2), y, size.width, size.height);
-    mark.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
-    [box addSubview:mark];
-    y += size.height + 18;
+    NSMutableArray<UILabel *> *labels = [NSMutableArray array];
     for (UILabel *label in @[name, detail]) {
         if (!label.text.length) continue;
         label.numberOfLines = 0;
         label.textAlignment = NSTextAlignmentCenter;
-        label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-        CGFloat height = ceil([label sizeThatFits:CGSizeMake(width - 2 * kSide, CGFLOAT_MAX)].height);
-        label.frame = CGRectMake(kSide, y, width - 2 * kSide, height);
         [box addSubview:label];
-        y += height + 6;
+        [labels addObject:label];
     }
-    box.frame = CGRectMake(0, 0, width, y + kBottom);
+    box.labels = labels;
+    box.frame = CGRectMake(0, 0, width, [box heightLaidOutAt:width]);
     return box;
 }
 

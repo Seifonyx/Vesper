@@ -520,8 +520,7 @@ on; a custom icon is drawn the same way, its filled twin (or Encore's Active gly
 Add a tab puts a page of Spotify's or any `spotify:` link on the bar. Spotify's own tabs are kept by the
 name under their icon, so removing one hides it until Use Spotify's order restores it; switching the app's language
 starts the order over. A tab of the mod's own opens its link through Spotify's link dispatcher, so it
-never lights up as the tab you are on. Hide labels, on the same page, leaves the glass bar with its
-icons alone and applies straight away too. Spotify tabs can be hidden with their switches or removed from
+never lights up as the tab you are on. Labels, on the same page and off as Vesper comes, puts each tab's name under its icon and applies straight away too. Spotify tabs can be hidden with their switches or removed from
 the editor; Use Spotify's order restores them. Compact player and tabs is on by default: while scroll-minimization
 is active, the glass bar narrows to the current tab and the wider mini-player fills the remaining row; it
 can be switched off independently from Player > Mini player > Mini player transition animations. That
@@ -582,7 +581,7 @@ See [WEB-JAM-LIVE-2026-11-06.md](WEB-JAM-LIVE-2026-11-06.md) for build evidence 
    switch, use `SGGlassFor`/`SGGlassAt` + `SGShapeGlass` for glass and `SGStripBackgrounds` to clear
    Spotify's paint, and end with `%ctor { %init; SGRequireClasses(@[...]); }`, gated first on the layer's look
    (`SGNativeUI()` or `SGRedesignedUI()`) in Native/ and Redesigned/.
-4. Add `<Feature>Settings.m` returning an `SGModPage` of `SGSection`s of `SGSwitchRow`/`SGHideRow`/
+4. Add `<Feature>Settings.m` returning an `SGModPage` of `SGSection`s of `SGSwitchRow`/`SGShowRow`/
    `SGFlagRow`/`SGChoiceRow`/`SGSliderRow` (Settings/SGModPage.h), and put it on the page of the part of
    Spotify it changes in `App/Pages.m` or `App/ModSettings.x`.
 5. `make install`. Log lines are prefixed `[spotifyglass]`. A FLEX build serves the visible screen's

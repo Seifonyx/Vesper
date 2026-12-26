@@ -2,7 +2,6 @@
 // (download it, download its album, check it, cancel), the quota and device checks, the download status and the
 // diagnostics. Every action is the companion library's (DownloadsBridge.h); this file only draws and asks.
 #import "Core/SGCore.h"
-#import "Core/SGGlass.h"
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
 #import "Downloads.h"
@@ -36,8 +35,6 @@ static NSDictionary *keyMode(void) {
 
 #pragma mark - the card
 
-static char kCardGlassKey;
-
 @interface SGDownloadsCard : UIView
 - (void)update;
 @end
@@ -45,7 +42,7 @@ static char kCardGlassKey;
 @implementation SGDownloadsCard {
     UIImageView *_icon;
     UILabel *_title, *_detail, *_state;
-    UIView *_dot;
+    UIView *_dot, *_card, *_orb, *_pill;
     BOOL _available, _active;
 }
 
@@ -53,6 +50,17 @@ static char kCardGlassKey;
     if (!(self = [super initWithFrame:frame])) return nil;
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     self.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    UIView *(^surface)(UIColor *, CGFloat) = ^UIView *(UIColor *colour, CGFloat corner) {
+        UIView *view = [UIView new];
+        view.backgroundColor = colour;
+        view.layer.cornerRadius = corner;
+        view.layer.cornerCurve = kCACornerCurveContinuous;
+        [self addSubview:view];
+        return view;
+    };
+    _card = surface(SGCardBackground(), SGCornerCard);
+    _orb = surface(SGGraphiteRaised(), 26);   // style: a circle
+    _pill = surface(SGGraphiteRaised(), 15);   // style: a capsule
     _icon = [UIImageView new];
     _icon.contentMode = UIViewContentModeCenter;
     _icon.tintColor = UIColor.whiteColor;
@@ -99,28 +107,22 @@ static char kCardGlassKey;
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGRect card = CGRectInset(self.bounds, 16, 6);
-    UIVisualEffectView *glass = SGGlassFor(self, &kCardGlassKey);
-    glass.frame = card;
-    SGShapeGlass(glass, SGCornerCard, NO);
+    _card.frame = card;
 
     CGFloat pad = 18, orb = 52;
-    UIVisualEffectView *orbGlass = SGGlassAt(self, 1);
-    orbGlass.frame = CGRectMake(CGRectGetMinX(card) + pad, CGRectGetMinY(card) + pad, orb, orb);
-    SGShapeGlass(orbGlass, orb / 2, YES);
-    _icon.frame = orbGlass.frame;
+    _orb.frame = CGRectMake(CGRectGetMinX(card) + pad, CGRectGetMinY(card) + pad, orb, orb);
+    _icon.frame = _orb.frame;
 
-    CGFloat textX = CGRectGetMaxX(orbGlass.frame) + 14, textW = MAX(0, CGRectGetMaxX(card) - pad - textX);
+    CGFloat textX = CGRectGetMaxX(_orb.frame) + 14, textW = MAX(0, CGRectGetMaxX(card) - pad - textX);
     _title.frame = CGRectMake(textX, CGRectGetMinY(card) + pad, textW, 26);
     CGSize detail = [_detail sizeThatFits:CGSizeMake(textW, CGFLOAT_MAX)];
     _detail.frame = CGRectMake(textX, CGRectGetMaxY(_title.frame) + 2, textW, MIN(ceil(detail.height), 58));
 
     CGSize state = [_state sizeThatFits:CGSizeMake(200, 30)];
     CGFloat pillW = ceil(state.width) + 16 + 8 + 12, pillH = 30;
-    UIVisualEffectView *pill = SGGlassAt(self, 2);
-    pill.frame = CGRectMake(CGRectGetMinX(card) + pad, CGRectGetMaxY(card) - pad - pillH, pillW, pillH);
-    SGShapeGlass(pill, pillH / 2, YES);
-    _dot.frame = CGRectMake(CGRectGetMinX(pill.frame) + 12, CGRectGetMidY(pill.frame) - 4, 8, 8);
-    _state.frame = CGRectMake(CGRectGetMaxX(_dot.frame) + 8, CGRectGetMinY(pill.frame), ceil(state.width), pillH);
+    _pill.frame = CGRectMake(CGRectGetMinX(card) + pad, CGRectGetMaxY(card) - pad - pillH, pillW, pillH);
+    _dot.frame = CGRectMake(CGRectGetMinX(_pill.frame) + 12, CGRectGetMidY(_pill.frame) - 4, 8, 8);
+    _state.frame = CGRectMake(CGRectGetMaxX(_dot.frame) + 8, CGRectGetMinY(_pill.frame), ceil(state.width), pillH);
 }
 
 - (CGSize)sizeThatFits:(CGSize)size { return CGSizeMake(size.width, 168); }
@@ -154,7 +156,7 @@ static char kCardGlassKey;
     NSUInteger expected = ++_generation;
     BOOL diagnostics = [companion diagnosticsEnabled];
     if (diagnostics) [companion refreshJournal];
-    else [self show:@"Diagnostics are off, so the log is not kept. Switch Diagnostics on (Downloads > Diagnostics) to collect download history. Checking the current track works without it."];
+    else [self show:@"Turn on Diagnostics to keep a log of downloads. Checking the current song works without it."];
     __weak SGDownloadsDetailsPage *weak = self;
     void (^fetch)(void) = ^{
         [companion loadDetails:YES completion:^(NSDictionary *value) {
@@ -301,7 +303,7 @@ static void manageSlots(void) {
         NSArray *devices = plan[@"active_devices"];
         UIViewController *top = SGTopController();
         UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Occupied offline slots"
-            message:[NSString stringWithFormat:@"Free slots: %@ of %@. Only release registrations to fix download problems. Old copies may lose offline access. Select a registration to review; nothing changes until you confirm.", plan[@"free_licenses"], plan[@"max_licenses"]]
+            message:[NSString stringWithFormat:@"Free slots: %@ of %@. Pick a copy to look at it; nothing changes until you confirm.", plan[@"free_licenses"], plan[@"max_licenses"]]
             preferredStyle:UIAlertControllerStyleActionSheet];
         for (NSDictionary *device in devices) {
             NSString *cache = device[@"cache_id"] ?: @"";
@@ -325,7 +327,7 @@ static void requestModeTapped(void) {
         return;
     }
     UIAlertController *choice = [UIAlertController alertControllerWithTitle:@"Fix the download setting?"
-        message:@"Puts back the setting Spotify needs before it lets songs download. Downloads may still fail for another reason."
+        message:@"Puts back the setting Spotify needs to download songs. Downloads may still fail for another reason."
         preferredStyle:UIAlertControllerStyleAlert];
     [choice addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [choice addAction:[UIAlertAction actionWithTitle:@"Fix it" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {

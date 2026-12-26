@@ -625,6 +625,6 @@ void SGAlphaIndexNoteRow(UIView *row) {
 
 SGModRow *SGAlphaIndexRow(void) {
     return SGSwitchRow(@"Alphabet index",
-                       @"A to Z on a Liquid Glass strip along the edge of long playlists and mixes, with a lens and a letter bubble as you scrub",
+                       @"A to Z down the edge of long playlists",
                        SGKeyAlphaIndex);
 }

@@ -6,8 +6,8 @@
 #import "LockScreenArtwork.h"
 
 static void sayWhatIsMissing(void) {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Animated lock screen"
-        message:[NSString stringWithFormat:@"Animated artwork is the lock screen's own, and iOS takes one only from 26 on. This phone runs iOS %@, where the cover stays still.", UIDevice.currentDevice.systemVersion]
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Animated Lock Screen"
+        message:[NSString stringWithFormat:@"Moving artwork needs iOS 26. This iPhone runs iOS %@.", UIDevice.currentDevice.systemVersion]
         preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
     [SGTopController() presentViewController:alert animated:YES completion:nil];
@@ -16,13 +16,13 @@ static void sayWhatIsMissing(void) {
 static NSArray<SGOrderItem *> *sources(void) {
     return @[
         SGOrderItemMake(SGArtworkSourceApple, @"Apple Music", @"The album's animated cover"),
-        SGOrderItemMake(SGArtworkSourceSpotify, @"Spotify Canvas", @"The track's own clip"),
+        SGOrderItemMake(SGArtworkSourceSpotify, @"Spotify Canvas", @"The song's own clip"),
     ];
 }
 
 NSArray<SGModRow *> *SGAnimatedArtworkRows(void) {
     if (!SGAnimatedArtworkAvailable())
-        return @[SGStatActionRow(@"Animated lock screen", nil, ^NSString *{ return @"Needs iOS 26"; }, ^{ sayWhatIsMissing(); })];
+        return @[SGStatActionRow(@"Animated Lock Screen", nil, ^NSString *{ return @"Needs iOS 26"; }, ^{ sayWhatIsMissing(); })];
     SGModRow *order = SGPageRow(@"Sources", ^UIViewController *{
         return SGOrderPage(@"Artwork sources", sources(), ^NSArray<NSString *> *{ return SGArtworkOrder(); },
                            ^(NSArray<NSString *> *keys) { SGArtworkSetOrder(keys); },
@@ -39,7 +39,7 @@ NSArray<SGModRow *> *SGAnimatedArtworkRows(void) {
     };
     order.visible = ^BOOL { return SGFlag(SGKeyLockScreenArtwork, YES); };
     return @[
-        SGSwitchRow(@"Animated lock screen", @"A moving cover behind the lock screen's controls", SGKeyLockScreenArtwork),
+        SGSwitchRow(@"Animated Lock Screen", @"A moving cover behind its controls", SGKeyLockScreenArtwork),
         order,
     ];
 }

@@ -11,6 +11,6 @@ NSString *SGJamAccountRejection(NSURLRequest *request, NSData *body) {
     BOOL create = sessionPath && social + 3 == parts.count && [request.HTTPMethod.uppercaseString isEqualToString:@"POST"];
     BOOL join = sessionPath && [parts containsObject:@"join"];
     if (create) return @"Spotify: this account cannot host a Jam (FREE_USER_NOT_ALLOWED)";
-    if (join) return @"Spotify declined this account's join request (FREE_USER_NOT_ALLOWED). Free accounts can join in person; remote listening requires Premium on the joining account.";
+    if (join) return @"Spotify said no: a free account can join in person, but listening from far away needs Premium.";
     return @"Spotify did not allow this account's Jam action (FREE_USER_NOT_ALLOWED)";
 }

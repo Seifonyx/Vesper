@@ -65,7 +65,7 @@ static NSString *const kSG3DThemeSelectedKey = @"com.spotifyglass.taurus.theme3d
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
-    return section == 1 ? SGSectionHeaderHeight : CGFLOAT_MIN;
+    return section == 1 ? SGSectionHeaderHeight : SGFirstSectionGap;
 }
 
 - (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section { return CGFLOAT_MIN; }

@@ -29,9 +29,7 @@ SGModSection *SGLyricsSourcesSection(BOOL namingSource) {
     if (namingSource) [rows addObject:SGOptionRow(@"Show source", @"Names where the lyrics came from", SGKeyLyricsCredit)];
     if (SGEeveeLyricsOn()) {
         [rows addObject:SGOptionRow(@"Use these sources anyway", @"Only if EeveeSpotify's lyrics are really off", SGKeyLyricsBesideEevee)];
-        return SGNotedSection(@"Sources", rows, @"EeveeSpotify's lyrics are on, so it answers Spotify's lyrics and these sources stay "
-                                                @"off: both answering froze Spotify after launch. Turn its lyrics off in its own "
-                                                @"settings to use these.");
+        return SGNotedSection(@"Sources", rows, @"EeveeSpotify's lyrics are on, so these stay off. Turn its lyrics off in its settings to use these.");
     }
     return SGSection(@"Sources", rows);
 }

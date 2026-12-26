@@ -6,7 +6,7 @@
 #import "SGLiveActivityPreview.h"
 
 static NSArray<NSString *> *viewNames(void) {
-    return @[@"Lyrics", @"Queue", @"Control menu"];
+    return @[@"Lyrics", @"Queue", @"Controls"];
 }
 
 static NSArray<NSString *> *colorNames(void) {
@@ -18,7 +18,7 @@ static NSArray<NSString *> *textSizeNames(void) {
 }
 
 static NSArray<NSString *> *withoutLyricsNames(void) {
-    return @[@"Title and note", @"Title at line size"];
+    return @[@"Title and a note", @"Title only, large"];
 }
 
 static NSArray<NSString *> *alignNames(void) {
@@ -34,10 +34,10 @@ static NSArray<SGModSection *> *sections(SGLiveActivityPreview *preview) {
     view.chosen = ^(NSInteger index) { [weakPreview reload]; };
     SGModRow *colors = SGChoiceRow(@"Card colour", nil, SGKeyLiveActivityColors, colorNames(), SGLiveActivityColorsSpotify);
     SGModRow *textSize = SGChoiceRow(@"Text size", nil, SGKeyLiveActivityTextSize, textSizeNames(), SGLiveActivityTextMedium);
-    SGModRow *without = SGChoiceRow(@"No lyrics", nil, SGKeyLiveActivityWithoutLyrics, withoutLyricsNames(), SGLiveActivityWithoutLyricsNote);
+    SGModRow *without = SGChoiceRow(@"When there are no lyrics", nil, SGKeyLiveActivityWithoutLyrics, withoutLyricsNames(), SGLiveActivityWithoutLyricsNote);
     SGModRow *align = SGChoiceRow(@"Alignment", nil, SGKeyLiveActivityAlignment, alignNames(), SGLiveActivityAlignCenter);
     SGModRow *translation = SGOptionRow(@"Translation", @"Under the line where the lyrics have one", SGKeyLiveActivityTranslation);
-    SGModRow *artwork = SGOptionRow(@"Artwork", @"The track's cover beside the lines", SGKeyLiveActivityArtwork);
+    SGModRow *artwork = SGOptionRow(@"Artwork", @"The song's cover beside the lines", SGKeyLiveActivityArtwork);
     SGModRow *progress = SGOptionRow(@"Progress bar", @"Under the lines", SGKeyLiveActivityProgressBar);
     for (SGModRow *row in @[colors, textSize, without, align]) row.chosen = ^(NSInteger index) { [weakPreview reload]; };
     for (SGModRow *row in @[translation, artwork, progress]) row.changed = ^(BOOL value) { [weakPreview reload]; };

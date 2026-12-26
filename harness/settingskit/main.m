@@ -13,7 +13,9 @@
 //     not the same line every day
 //   7 a page opens quickly: each row's icon is drawn once and kept (the same picture the second time, for both looks
 //     of row), and opening a page logs how long it took and how many rows it made (on the phone pages took over 100 ms)
-// The screen is kept ("keep the screenshot"). Logs "settingskit checks: n of 7 right -- PASS".
+//   8 a switch named for a thing on a screen (SGShowRow): on at first, off stores the hide, on clears it
+//   9 an empty page's words and mark stay in the middle and whole at a width other than the one they were made at
+// The screen is kept ("keep the screenshot"). Logs "settingskit checks: n of 9 right -- PASS".
 #import <UIKit/UIKit.h>
 #import "Settings/SGModPage.h"
 #import "Settings/SGRestartBar.h"
@@ -23,6 +25,7 @@
 #import "App/About/ReportText.h"
 #import "Redesigned/Home/Home.h"
 #import "Settings/SGPageStyle.h"
+#import "Settings/SGVesperArt.h"
 #import "Core/SGLog.h"
 
 static NSUInteger checks, failures;
@@ -66,13 +69,13 @@ static NSString *const kLabels = @"spotifyglass.redesign.harness.hideLabels";
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     for (NSString *key in @[kCover, kGlass, kLabels]) [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
     SGLiveSetting(kLabels);
-    SGModRow *cover = SGWithPreview(SGHideRow(@"Full screen cover", @"The cover fills the top of the page", kCover), ^(CGRect screen, BOOL on) {
+    SGModRow *cover = SGWithPreview(SGOptionRow(@"Full screen cover", @"The cover fills the top of the page", kCover), ^(CGRect screen, BOOL on) {
         SGPreviewFill(SGPreviewRect(screen, 0, 0, 1, on ? 0.5 : 0.3), on ? 0.9 : 0.18, 0);
         SGPreviewLines(SGPreviewRect(screen, 0.1, 0.6, 0.8, 0.2), 3, 0.18);
     });
     _page = [[SGModPage alloc] initWithTitle:@"Playlists" intro:nil sections:@[
-        SGSection(@"Look", @[cover, SGHideRow(@"Glass behind the top bar", @"A pane of glass under the title", kGlass),
-                             SGHideRow(@"Hide labels", @"Shows the icons without their names", kLabels)]),
+        SGSection(@"Look", @[cover, SGOptionRow(@"Glass behind the top bar", @"A pane of glass under the title", kGlass),
+                             SGShowRow(@"Labels", @"Each tab's name under its icon", kLabels)]),
     ] footer:nil];
     _nav = [[UINavigationController alloc] initWithRootViewController:_page];
     _nav.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
@@ -114,7 +117,15 @@ static NSString *const kLabels = @"spotifyglass.redesign.harness.hideLabels";
             check(one && two, [NSString stringWithFormat:@"restart bar: one change shows it (%@, said \"%@\", bottom %.0f over %.0f), a second counts 2 %d",
                                                          NSStringFromCGRect(frame), said.text, CGRectGetMaxY(frame), floor, two]);
             NSLog(@"[harness] keep the screenshot");
-            [self flip:@"Hide labels" to:YES];
+            // Named for the thing: on shows it, and off stores the hide.
+            BOOL shownFirst = [self switchFor:@"Labels"].on;
+            [self flip:@"Labels" to:NO];
+            BOOL hides = SGFlag(kLabels, NO) && ![self switchFor:@"Labels"].on;
+            [self flip:@"Labels" to:YES];
+            BOOL shows = !SGFlag(kLabels, NO);
+            [self flip:@"Labels" to:NO];
+            check(shownFirst && hides && shows, [NSString stringWithFormat:@"a thing's own switch: on at first %d, off hides it %d, on shows it %d", shownFirst, hides, shows]);
+            [self checkEmpty];
             after(0.4, ^{
                 BOOL liveIgnored = SGPendingRestartKeys().count == 2;
                 [self flip:@"Glass behind the top bar" to:NO];
@@ -130,6 +141,25 @@ static NSString *const kLabels = @"spotifyglass.redesign.harness.hideLabels";
             });
         });
     });
+}
+
+// The empty state made at another width than the table's keeps to the middle, whole (26 December: off the right edge).
+- (void)checkEmpty {
+    CGFloat width = 320;
+    UITableView *table = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, width, 600) style:UITableViewStyleInsetGrouped];
+    table.tableFooterView = SGVesperEmptyState(@"Nothing played yet", @"Songs count once they have run for 30 seconds, or half of a shorter one.", 440);
+    [self.window insertSubview:table atIndex:0];
+    [table layoutIfNeeded];
+    [table.tableFooterView layoutIfNeeded];
+    NSMutableArray<NSString *> *off = [NSMutableArray array];
+    eachView(table.tableFooterView, ^(UIView *view) {
+        if (view == table.tableFooterView) return;
+        CGRect frame = [view convertRect:view.bounds toView:table];
+        if (fabs(CGRectGetMidX(frame) - width / 2) > 1 || CGRectGetMinX(frame) < 0 || CGRectGetMaxX(frame) > width) [off addObject:NSStringFromCGRect(frame)];
+    });
+    check(!off.count && table.tableFooterView.subviews.count == 3, [NSString stringWithFormat:@"empty state: made for 440, shown at %.0f, off the middle: %@", table.tableFooterView.bounds.size.width,
+                                                                                      off.count ? [off componentsJoinedByString:@" "] : @"none"]);
+    [table removeFromSuperview];
 }
 
 #pragma mark - 3 the before and after

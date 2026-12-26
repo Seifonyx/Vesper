@@ -90,7 +90,7 @@ typedef NS_ENUM(NSInteger, SGOrderSection) {
 }
 
 - (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
-    if (section == SGOrderSectionOn) return SGSectionHeader(table, _on.count ? @"Asked in this order" : @"None on");
+    if (section == SGOrderSectionOn) return SGSectionHeader(table, _on.count ? @"Used in this order" : @"None on");
     return _off.count ? SGSectionHeader(table, @"Off") : nil;
 }
 

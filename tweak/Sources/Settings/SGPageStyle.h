@@ -5,10 +5,6 @@ UIColor *SGGrey(void);
 UIColor *SGIconColor(void);     // a row icon's light grey
 UIColor *SGChevronColor(void);  // a row's chevron
 UIColor *SGGreen(void);
-// Vesper's accent (starlight; Spotify's green, which the recolouring turns starlight, where none is set), for a tick.
-UIColor *SGAccentMark(void);
-// A foreground that reads on SGAccentMark, black or white by its brightness.
-UIColor *SGOnAccent(void);
 UIColor *SGRed(void);
 UIColor *SGPageBackground(void);
 UIColor *SGCardBackground(void);
@@ -29,7 +25,8 @@ void SGInsetForBars(UITableView *table);
 CGFloat SGBarsHeight(UIView *view);
 
 extern const CGFloat SGSectionHeaderHeight;
-extern const CGFloat SGSectionGap;   // above a section with no header, so its card does not touch the one before
+extern const CGFloat SGSectionGap;
+extern const CGFloat SGFirstSectionGap;   // 8: over a page's first card, when it has no heading   // above a section with no header, so its card does not touch the one before
 void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UIColor *color, NSString *symbolName);
 UIView *SGSectionHeader(UITableView *table, NSString *title);
 UIView *SGSectionFooter(UITableView *table, NSString *text);

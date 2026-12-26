@@ -14,6 +14,7 @@ the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 - One look for every pop-up: the update, Cut a part, Edit info, song meanings, concerts, AirPods gestures and the rest have the same title and buttons.
 - A page with nothing on it yet says what will show there and how to add it.
 - Lock Screen settings are on one page, and so are the mini player's.
+- Switches for the parts of a screen all read the same way now: on shows it, off hides it. What you had hidden stays hidden.
 - 3D Themes, Radio and Podcasts are redrawn to match, and settings are worded plainly, the same way everywhere.
 ### Fixed
 - Settings that were listed twice are in one place.

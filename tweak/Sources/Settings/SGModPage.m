@@ -33,7 +33,8 @@ static SGModPreviewRow *previewRowOf(SGModRow *row) {
 }
 
 static BOOL previewShowsOn(SGModRow *row) {
-    return row.flag ? (SGFlagOverride(row.key) && [SGFlagOverride(row.key) boolValue] != row.forceOff) : SGFlag(row.key, row.defaultOn);
+    BOOL stored = row.flag ? (SGFlagOverride(row.key) && [SGFlagOverride(row.key) boolValue] != row.forceOff) : SGFlag(row.key, row.defaultOn);
+    return stored != row.inverted;
 }
 
 @implementation SGModSection
@@ -52,6 +53,15 @@ SGModRow *SGHideRow(NSString *title, NSString *subtitle, NSString *key) {
     SGModRow *row = SGSwitchRow(title, subtitle, key);
     row.defaultOn = NO;
     return row;
+}
+
+SGModRow *SGShown(SGModRow *row) {
+    row.inverted = YES;
+    return row;
+}
+
+SGModRow *SGShowRow(NSString *title, NSString *subtitle, NSString *key) {
+    return SGShown(SGHideRow(title, subtitle, key));
 }
 
 // A switch for something the mod adds rather than takes away: off until it is asked for.
@@ -717,7 +727,11 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
     if ([self emptyAt:section]) return CGFLOAT_MIN;
-    if (!_sections[(NSUInteger)section].title) return SGSectionGap;
+    if (!_sections[(NSUInteger)section].title) {
+        // The first card on the page sits close under the title or the search field.
+        for (NSInteger before = 0; before < section; before++) if (![self emptyAt:before]) return SGSectionGap;
+        return self.spotifyStyle ? SGSectionGap : SGFirstSectionGap;
+    }
     return self.spotifyStyle ? SGSpotifySectionHeaderHeight : SGSectionHeaderHeight;
 }
 
@@ -783,6 +797,7 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
         if (locked) SGLockedFlagValue(row.key, &beats);
         BOOL showsLock = locked && (beats || !SGFlagOverride(row.key));
         BOOL on = row.flag ? (showsLock ? lockedRowOn(row) : flagRowOn(row)) : SGFlag(row.key, row.defaultOn);
+        if (row.inverted) on = !on;
         UISwitch *toggle = [UISwitch new];
         toggle.onTintColor = SGStarlight();
         toggle.on = on;
@@ -903,8 +918,10 @@ SGModRow *SGFixedBy(SGModRow *row, NSString *key) {
     NSIndexPath *path = [self pathOf:toggle];
     if (!path) return;
     SGModRow *row = [self rowAt:path];
-    if (row.flag) SGSetFlagOverride(row.key, on ? @(!row.forceOff) : nil);
-    else SGSetEnabled(row.key, on);
+    BOOL stored = on != row.inverted;
+    if (row.flag) SGSetFlagOverride(row.key, stored ? @(!row.forceOff) : nil);
+    else SGSetEnabled(row.key, stored);
+    if (row.inverted) SGLog(@"settings: %@ %@", row.title, on ? @"shown" : @"hidden");
     if (row.changed) row.changed(on);
     [self showPreviewOf:row];
     void (^reload)(void) = ^{

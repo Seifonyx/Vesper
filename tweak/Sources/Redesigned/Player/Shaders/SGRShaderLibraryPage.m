@@ -103,7 +103,8 @@ static void exportProfile(UIViewController *owner, NSDictionary *profile) {
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section { return 1; }
 - (NSString *)headingOf:(NSInteger)section { return @[@"Name", @"Code", @"Check"][(NSUInteger)section]; }
 - (NSString *)noteOf:(NSInteger)section {
-    return section == 1 ? @"Keep the struct and the function names as they are. misc is time, bass, beat and energy; tilt is how the iPhone is held; tints are the cover's colours; spectrum is 24 bands, low to high." : nil;
+    return section == 1 ? @"Keep the struct and the function names as they are, and change the rest. Your code runs as the song "
+                        "plays." : nil;
 }
 - (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section { return SGSectionHeader(table, [self headingOf:section]); }
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section { return SGSectionHeaderHeight; }
@@ -197,7 +198,7 @@ static void exportProfile(UIViewController *owner, NSDictionary *profile) {
 - (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section {
     return [self headingOf:section] ? SGSectionHeader(table, [self headingOf:section]) : nil;
 }
-- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section { return section ? headingHeight([self headingOf:section]) : CGFLOAT_MIN; }
+- (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section { return section ? headingHeight([self headingOf:section]) : SGFirstSectionGap; }
 - (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {
     return [self noteOf:section] ? SGSectionFooter(table, [self noteOf:section]) : nil;
 }
