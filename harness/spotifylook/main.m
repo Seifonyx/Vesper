@@ -5,10 +5,11 @@
 //     picture; a playlist and an artist keep theirs, the artist's round
 //   3 no line drawn between the rows
 //   4 the Local Files row given to a playlist (its cover arrives, then its name): the cover shows again
-//   5 the player's song name in the serif, for short, long and Arabic names: Spotify's frame untouched, no name wider
+//   5 Local Files named only after its row is laid out: drawn all the same
+//   6 the player's song name in the serif, for short, long and Arabic names: Spotify's frame untouched, no name wider
 //     than it, none smaller than 80% of Spotify's size
-//   6 the next song's name, set by Spotify in its own font: in the serif again; nothing done twice
-// The log ends with "spotifylook checks: n of 6 right -- PASS".
+//   7 the next song's name, set by Spotify in its own font: in the serif again; nothing done twice
+// The log ends with "spotifylook checks: n of 7 right -- PASS".
 #import <UIKit/UIKit.h>
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
@@ -58,10 +59,18 @@ static UIImage *solid(UIColor *color) {
 
 #pragma mark Your Library
 
+static char kArtworkKey;
+
 static UIView *makeRow(UIView *page, CGFloat y, NSString *kind, NSString *name, NSString *about, UIColor *cover) {
     UIView *row = box(page, _TtC21YourLibrary_CommonKit47YourLibrarySwipeableCollectionViewCellContainer.class, CGRectMake(0, y, 390, 88), nil);
     UIView *content = box(row, UIView.class, row.bounds, [kind stringByAppendingString:@".Row.Library"]);
-    UIView *artwork = box(content, UIView.class, CGRectMake(16, 12, 64, 64), @"Artwork.Row.Library");
+    // As on the phone: a playlist's and an artist's picture has the recorded name; a folder's has Spotify's other name
+    // and Local Files' none. A button the row isn't showing is a square too.
+    NSString *named = [kind isEqualToString:@"Folder"] ? @"Components.UI.RowLibrary.Artwork" : [name isEqualToString:@"Local Files"] ? nil : @"Artwork.Row.Library";
+    UIView *unseen = box(content, UIView.class, CGRectMake(12, 20, 48, 48), @"Components.UI.ClearButton");
+    unseen.hidden = YES;
+    UIView *artwork = box(content, UIView.class, CGRectMake(16, 12, 64, 64), named);
+    objc_setAssociatedObject(row, &kArtworkKey, artwork, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     artwork.clipsToBounds = YES;
     artwork.layer.cornerRadius = [kind isEqualToString:@"Artist"] ? 32 : 4;
     UIImageView *image = (UIImageView *)box(artwork, UIImageView.class, artwork.bounds, nil);
@@ -79,7 +88,7 @@ static UIView *makeRow(UIView *page, CGFloat y, NSString *kind, NSString *name, 
     return row;
 }
 
-static UIView *artworkOf(UIView *row) { return SGRFindByIdentifier(row, @"Artwork.Row.Library", NULL); }
+static UIView *artworkOf(UIView *row) { return objc_getAssociatedObject(row, &kArtworkKey); }
 
 static UIImageView *pictureOf(UIView *row) {
     UIImageView *picture = (UIImageView *)SGRFindByIdentifier(row, @"vesper.library.picture", NULL);
@@ -180,7 +189,14 @@ static void setName(UIView *marquee, NSString *name) {
     for (UIView *view in artworkOf(reused).subviews) if ([view isKindOfClass:UIImageView.class] && !view.accessibilityIdentifier) cover = (UIImageView *)view;
     cover.image = solid(UIColor.orangeColor);
     ((UILabel *)SGRFindByIdentifier(reused, @"Encore.Label-internal", NULL)).text = @"Arabi";
+    // A row laid out before Spotify gives it its name, and not laid out again.
+    UIView *late = makeRow(page, 700, @"Playlist", @"", @"Playlist", UIColor.blueColor);
+    artworkOf(late).accessibilityIdentifier = nil;
+    ((UILabel *)SGRFindByIdentifier(late, @"Encore.Label-internal", NULL)).text = @"Local Files";
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        NSString *lateWrong = drawnWrong(late, @"music.note");
+        check(@"Local Files named after its layout", lateWrong ? @[lateWrong] : @[], @"drawn");
+        [late removeFromSuperview];
         NSMutableArray *kept = [NSMutableArray array];
         if (!drawn) [kept addObject:@"not drawn at first"];
         if (pictureOf(reused)) [kept addObject:@"the playlist's cover hidden"];

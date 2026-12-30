@@ -6,6 +6,10 @@ Written for the people who use Vesper: what they will see or can now do, in a li
 A release (0.61, 0.62, ...) is the one everyone gets, so its section covers everything since the previous release;
 the test builds between (0.61.0.1, 0.61.0.2, ...) keep their own sections.
 
+## 0.63.0.10
+### Fixed
+- Your Library: folders and Local Files now get their matching dark pictures with a light blue symbol, which 0.63.0.9 promised but did not draw.
+
 ## 0.63.0.9
 ### Improved
 - Home, the player, the song menu and Your Library now match Vesper's own pages: song names, shelf names and menu titles are in Vesper's lettering.

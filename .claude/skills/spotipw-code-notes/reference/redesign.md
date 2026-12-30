@@ -1758,6 +1758,12 @@
 > A folder (id=Folder.Row.Library, named in Spotify's binary beside the recorded ones) and Local Files (known by
 > its name) have a picture drawn over Spotify's: graphite, a starlight glyph. The grid's cards do not say which is
 > a folder, so there only Local Files has it. The hairline between rows went on 26 December 2026.
+>
+> On the phone (0.63.0.9's log, 29 December 2026) neither was drawn: their rows have no id=Artwork.Row.Library, which
+> only playlists' were recorded with. The picture is now looked for as Components.UI.RowLibrary.Artwork next, then as the
+> square at the leading edge (a row also keeps hidden 48pt buttons, so hidden views are left out), and each row is
+> looked at again a turn after its layout, for a name set late. "redesign library: a row of ..." in the log says what
+> each kind of row is made of.
 
 ## `Redesigned/Library/LibrarySearch.x`
 
